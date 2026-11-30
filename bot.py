@@ -179,7 +179,7 @@ async def on_ready():
 
 @bot.tree.command(
     name="language",
-    description="Choose the language you want messages translated into",
+    description="Choose your own translation language",
 )
 @app_commands.choices(
     language=[
@@ -187,7 +187,7 @@ async def on_ready():
         for name, code in LANGUAGES.items()
     ]
 )
-async def set_language(
+async def choose_own_language(
     interaction: discord.Interaction,
     language: app_commands.Choice[str],
 ):
@@ -230,6 +230,100 @@ async def reset_language(interaction: discord.Interaction):
         "Automatic translation is now turned off for you.",
         ephemeral=True,
     )
+
+
+@bot.tree.command(
+    name="set_language",
+    description="Set a translation language for a server member (admins only)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.choices(
+    language=[
+        app_commands.Choice(name=name, value=code)
+        for name, code in LANGUAGES.items()
+    ]
+)
+async def admin_set_language(
+    interaction: discord.Interaction,
+    member: discord.Member,
+    language: app_commands.Choice[str],
+):
+    key = f"{interaction.guild_id}:{member.id}"
+    preferences[key] = language.value
+    save_preferences()
+
+    await interaction.response.send_message(
+        f"🌐 Translation for {member.mention} is now set to **{language.name}**.",
+        ephemeral=True,
+    )
+
+
+@bot.tree.command(
+    name="show_languages",
+    description="Show translation languages set for server members (admins only)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+async def show_languages(interaction: discord.Interaction):
+    prefix = f"{interaction.guild_id}:"
+    entries = [
+        (user_id, code)
+        for key, code in preferences.items()
+        if key.startswith(prefix)
+        for user_id in [key.split(":", 1)[1]]
+        if code in SUPPORTED_CODES
+    ]
+
+    if not entries:
+        await interaction.response.send_message(
+            "No members have selected a translation language yet.",
+            ephemeral=True,
+        )
+        return
+
+    lines = [
+        f"<@{user_id}> — **{LANGUAGE_NAMES[code]}**"
+        for user_id, code in sorted(entries)
+    ]
+    chunks = []
+    current = "🌐 **Translation languages on this server:**\n"
+    for line in lines:
+        if len(current) + len(line) + 1 > 1900:
+            chunks.append(current)
+            current = ""
+        current += line + "\n"
+    if current:
+        chunks.append(current)
+
+    await interaction.response.send_message(chunks[0], ephemeral=True)
+    for chunk in chunks[1:]:
+        await interaction.followup.send(chunk, ephemeral=True)
+
+
+@bot.tree.command(
+    name="reset_user_language",
+    description="Clear a member's translation language (admins only)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+async def reset_user_language(
+    interaction: discord.Interaction,
+    member: discord.Member,
+):
+    key = f"{interaction.guild_id}:{member.id}"
+    existed = preferences.pop(key, None)
+    save_preferences()
+
+    if existed:
+        answer = f"Automatic translation has been turned off for {member.mention}."
+    else:
+        answer = f"{member.mention} did not have a translation language set."
+
+    await interaction.response.send_message(answer, ephemeral=True)
 
 
 @bot.event
