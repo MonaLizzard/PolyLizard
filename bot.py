@@ -3,14 +3,17 @@ import html
 import json
 import logging
 import os
+import random
 import time
 import unicodedata
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import aiohttp
 import discord
 from discord import app_commands
-from discord.ext import commands
+from discord.ext import commands, tasks
 from langdetect import DetectorFactory, LangDetectException, detect
 
 # Make language detection results more consistent.
@@ -20,6 +23,9 @@ TOKEN = os.getenv("DISCORD_BOT_TOKEN") or os.getenv("DISCORD_TOKEN")
 DATA_DIR = Path(os.getenv("DATA_DIR", "/app/data"))
 DATA_FILE = Path(os.getenv("DATA_FILE", str(DATA_DIR / "server_languages.json")))
 CHANNELS_FILE = Path(os.getenv("CHANNELS_FILE", str(DATA_DIR / "translation_channels.json")))
+MORNING_FILE = Path(os.getenv("MORNING_FILE", str(DATA_DIR / "morning_settings.json")))
+MORNING_IMAGES_DIR = Path(__file__).resolve().parent / "morning_images"
+MOSCOW_TZ = ZoneInfo("Europe/Moscow")
 MYMEMORY_URL = "https://api.mymemory.translated.net/get"
 
 LANGUAGES = {
@@ -36,6 +42,18 @@ LANGUAGES = {
 
 SUPPORTED_CODES = set(LANGUAGES.values())
 LANGUAGE_NAMES = {code: name for name, code in LANGUAGES.items()}
+MORNING_GREETINGS = {
+    "ru": "Доброе утро! ☀️",
+    "en": "Good morning! ☀️",
+    "de": "Guten Morgen! ☀️",
+    "fr": "Bonjour ! ☀️",
+    "it": "Buongiorno! ☀️",
+    "nl": "Goedemorgen! ☀️",
+    "es": "¡Buenos días! ☀️",
+    "pt": "Bom dia! ☀️",
+    "hy": "Բարի լույս! ☀️",
+}
+
 LANGUAGE_FLAGS = {
     "ru": "🇷🇺",
     "en": "🇬🇧",
@@ -89,6 +107,21 @@ def load_enabled_channels():
 
 
 enabled_channels = load_enabled_channels()
+
+
+def load_morning_settings():
+    try:
+        with MORNING_FILE.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+            return data if isinstance(data, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except (json.JSONDecodeError, OSError):
+        log.exception("Could not read morning greeting settings")
+        return {}
+
+
+morning_settings = load_morning_settings()
 translation_semaphore = asyncio.Semaphore(3)
 last_translation_at = {}
 HTTP_SESSION = None
@@ -114,6 +147,17 @@ def save_enabled_channels():
         temporary_file.replace(CHANNELS_FILE)
     except OSError:
         log.exception("Could not save translation channel settings")
+
+
+def save_morning_settings():
+    try:
+        MORNING_FILE.parent.mkdir(parents=True, exist_ok=True)
+        temporary_file = MORNING_FILE.with_suffix(".tmp")
+        with temporary_file.open("w", encoding="utf-8") as file:
+            json.dump(morning_settings, file, ensure_ascii=False, indent=2)
+        temporary_file.replace(MORNING_FILE)
+    except OSError:
+        log.exception("Could not save morning greeting settings")
 
 
 def split_for_mymemory(text, max_bytes=450):
@@ -212,6 +256,116 @@ bot = PolyLizardBot(command_prefix="!", intents=intents)
 commands_synced = False
 
 
+@tasks.loop(minutes=1)
+async def morning_greetings_loop():
+    now = datetime.now(MOSCOW_TZ)
+    if now.hour != 9 or now.minute != 0:
+        return
+
+    today = now.date().isoformat()
+    for guild_key, settings in list(morning_settings.items()):
+        if not isinstance(settings, dict) or not settings.get("enabled"):
+            continue
+        if settings.get("last_sent_date") == today:
+            continue
+
+        channel_id = settings.get("channel_id")
+        channel = bot.get_channel(int(channel_id)) if channel_id else None
+        if channel is None:
+            try:
+                channel = await bot.fetch_channel(int(channel_id))
+            except (TypeError, ValueError, discord.NotFound, discord.Forbidden, discord.HTTPException):
+                log.warning("Morning greeting channel unavailable for guild %s", guild_key)
+                continue
+
+        if not isinstance(channel, discord.TextChannel):
+            log.warning("Morning greeting target is not a text channel for guild %s", guild_key)
+            continue
+
+        enabled = [
+            code for code in preferences.get(guild_key, [])
+            if code in MORNING_GREETINGS
+        ]
+        language = random.choice(enabled or list(MORNING_GREETINGS))
+        greeting = f"{LANGUAGE_FLAGS.get(language, '🌐')} {MORNING_GREETINGS[language]}"
+
+        image_files = [
+            path for path in MORNING_IMAGES_DIR.iterdir()
+            if path.is_file() and path.suffix.lower() in {".png", ".jpg", ".jpeg", ".gif", ".webp"}
+        ] if MORNING_IMAGES_DIR.is_dir() else []
+
+        try:
+            if image_files:
+                image_path = random.choice(image_files)
+                await channel.send(greeting, file=discord.File(image_path))
+            else:
+                await channel.send(greeting)
+                log.warning("No images found in %s", MORNING_IMAGES_DIR)
+            settings["last_sent_date"] = today
+            save_morning_settings()
+        except (discord.Forbidden, discord.HTTPException, OSError):
+            log.exception("Could not send morning greeting to guild %s", guild_key)
+
+
+@morning_greetings_loop.before_loop
+async def before_morning_greetings_loop():
+    await bot.wait_until_ready()
+
+
+@bot.tree.command(
+    name="morning_enable",
+    description="Enable daily morning greetings at 09:00 Moscow time (admins only)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+async def morning_enable(interaction: discord.Interaction, channel: discord.TextChannel):
+    guild_key = str(interaction.guild_id)
+    morning_settings[guild_key] = {
+        "enabled": True,
+        "channel_id": str(channel.id),
+        "last_sent_date": morning_settings.get(guild_key, {}).get("last_sent_date"),
+    }
+    save_morning_settings()
+    await interaction.response.send_message(
+        f"☀️ Daily morning greetings enabled in {channel.mention}. They will be sent at 09:00 Moscow time.",
+        ephemeral=True,
+    )
+
+
+@bot.tree.command(
+    name="morning_disable",
+    description="Disable daily morning greetings (admins only)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+async def morning_disable(interaction: discord.Interaction):
+    guild_key = str(interaction.guild_id)
+    settings = morning_settings.get(guild_key, {})
+    settings["enabled"] = False
+    morning_settings[guild_key] = settings
+    save_morning_settings()
+    await interaction.response.send_message("⛔ Daily morning greetings disabled.", ephemeral=True)
+
+
+@bot.tree.command(
+    name="morning_status",
+    description="Show daily morning greeting settings (admins only)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+async def morning_status(interaction: discord.Interaction):
+    settings = morning_settings.get(str(interaction.guild_id), {})
+    if settings.get("enabled"):
+        channel_text = f"<#{settings.get('channel_id')}>" if settings.get("channel_id") else "channel not set"
+        answer = f"☀️ Morning greetings: enabled\nChannel: {channel_text}\nTime: 09:00 Europe/Moscow"
+    else:
+        answer = "Morning greetings are disabled. Use /morning_enable to enable them."
+    await interaction.response.send_message(answer, ephemeral=True)
+
+
 @bot.event
 async def on_ready():
     global commands_synced
@@ -219,6 +373,9 @@ async def on_ready():
     if not commands_synced:
         await bot.tree.sync()
         commands_synced = True
+
+    if not morning_greetings_loop.is_running():
+        morning_greetings_loop.start()
 
     log.info("PolyLizard is online as %s", bot.user)
 
