@@ -335,10 +335,18 @@ async def on_message(message: discord.Message):
     if not text:
         return
 
-    key = f"{message.guild.id}:{message.author.id}"
-    target = preferences.get(key)
+    # Collect every configured member on this server and group them by target language.
+    prefix = f"{message.guild.id}:"
+    language_groups = {}
 
-    if target not in SUPPORTED_CODES:
+    for key, language_code in preferences.items():
+        if not key.startswith(prefix) or language_code not in SUPPORTED_CODES:
+            continue
+
+        member_id = key.split(":", 1)[1]
+        language_groups.setdefault(language_code, []).append(member_id)
+
+    if not language_groups:
         return
 
     # A small cooldown helps avoid flooding the free translation service.
@@ -349,32 +357,56 @@ async def on_message(message: discord.Message):
     last_translation_at[user_id] = now
 
     try:
-        translated, source = await translate_message(text, target)
+        # Detect the source language once for this original message.
+        try:
+            source = detect(text)
+        except LangDetectException:
+            return
 
-        if not translated or not source:
+        if source not in SUPPORTED_CODES:
             return
 
         source_name = LANGUAGE_NAMES.get(source, source.upper())
-        target_name = LANGUAGE_NAMES.get(target, target.upper())
-        reply = (
-            f"🌐 **{source_name} → {target_name}**\n"
-            f"{translated}"
-        )
 
-        # Discord messages have a 2,000-character limit.
-        parts = [
-            reply[index:index + 1900]
-            for index in range(0, len(reply), 1900)
-        ]
-        if parts:
-            await message.reply(parts[0], mention_author=False)
-            for part in parts[1:]:
-                await message.channel.send(part)
+        # Translate once per distinct target language, not once per member.
+        for target, member_ids in language_groups.items():
+            if source == target:
+                # Members whose language matches the original need no duplicate.
+                continue
+
+            translated, detected_source = await translate_message(text, target)
+
+            if not translated:
+                continue
+
+            target_name = LANGUAGE_NAMES.get(target, target.upper())
+            recipients = ", ".join(f"<@{member_id}>" for member_id in member_ids)
+            reply = (
+                f"🌐 **{source_name} → {target_name}**\n"
+                f"**Для:** {recipients}\n"
+                f"{translated}"
+            )
+
+            # Discord messages have a 2,000-character limit.
+            parts = [
+                reply[index:index + 1900]
+                for index in range(0, len(reply), 1900)
+            ]
+            if parts:
+                await message.reply(
+                    parts[0],
+                    mention_author=False,
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
+                for part in parts[1:]:
+                    await message.channel.send(
+                        part,
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
 
     except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError) as error:
         log.warning("Translation failed: %s", error)
     except Exception:
         log.exception("Unexpected error while translating a message")
-
 
 bot.run(TOKEN)
