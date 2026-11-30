@@ -376,12 +376,13 @@ async def on_message(message: discord.Message):
                 continue
 
             if translated:
-                translation_blocks.append(f"-# **{target.upper()}:** {translated}")
+                flags = {"ru": "🇷🇺", "en": "🇬🇧", "de": "🇩🇪", "fr": "🇫🇷", "it": "🇮🇹", "nl": "🇳🇱"}
+                translation_blocks.append(f"-# {flags.get(target, "🌐")} {translated}")
 
         if not translation_blocks:
             return
 
-        combined_message = "\n\n".join(translation_blocks)
+        combined_message = "\n".join(translation_blocks)
 
         # Discord's message content limit is 2,000 characters.
         # Keep all translations in one message by shortening only if necessary.
