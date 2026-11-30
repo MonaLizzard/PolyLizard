@@ -18,6 +18,7 @@ DetectorFactory.seed = 0
 TOKEN = os.getenv("DISCORD_BOT_TOKEN") or os.getenv("DISCORD_TOKEN")
 DATA_DIR = Path(os.getenv("DATA_DIR", "/app/data"))
 DATA_FILE = Path(os.getenv("DATA_FILE", str(DATA_DIR / "server_languages.json")))
+CHANNELS_FILE = Path(os.getenv("CHANNELS_FILE", str(DATA_DIR / "translation_channels.json")))
 MYMEMORY_URL = "https://api.mymemory.translated.net/get"
 
 LANGUAGES = {
@@ -59,6 +60,21 @@ def load_preferences():
 
 
 preferences = load_preferences()
+
+
+def load_enabled_channels():
+    try:
+        with CHANNELS_FILE.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+            return data if isinstance(data, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except (json.JSONDecodeError, OSError):
+        log.exception("Could not read the translation channel settings")
+        return {}
+
+
+enabled_channels = load_enabled_channels()
 translation_semaphore = asyncio.Semaphore(3)
 last_translation_at = {}
 
@@ -72,6 +88,17 @@ def save_preferences():
         temporary_file.replace(DATA_FILE)
     except OSError:
         log.exception("Could not save language settings")
+
+
+def save_enabled_channels():
+    try:
+        CHANNELS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        temporary_file = CHANNELS_FILE.with_suffix(".tmp")
+        with temporary_file.open("w", encoding="utf-8") as file:
+            json.dump(enabled_channels, file, ensure_ascii=False, indent=2)
+        temporary_file.replace(CHANNELS_FILE)
+    except OSError:
+        log.exception("Could not save translation channel settings")
 
 
 def split_for_mymemory(text, max_bytes=450):
@@ -257,6 +284,75 @@ async def translation_languages(interaction: discord.Interaction):
     await interaction.response.send_message(answer, ephemeral=True)
 
 
+@bot.tree.command(
+    name="translation_channel_enable",
+    description="Enable translations in a server channel (admins only)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+async def translation_channel_enable(
+    interaction: discord.Interaction,
+    channel: discord.TextChannel,
+):
+    guild_key = str(interaction.guild_id)
+    channels = set(enabled_channels.get(guild_key, []))
+    channel_id = str(channel.id)
+    if channel_id in channels:
+        answer = f"Translations are already enabled in {channel.mention}."
+    else:
+        channels.add(channel_id)
+        enabled_channels[guild_key] = sorted(channels)
+        save_enabled_channels()
+        answer = f"✅ Translations enabled in {channel.mention}."
+    await interaction.response.send_message(answer, ephemeral=True)
+
+
+@bot.tree.command(
+    name="translation_channel_disable",
+    description="Disable translations in a server channel (admins only)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+async def translation_channel_disable(
+    interaction: discord.Interaction,
+    channel: discord.TextChannel,
+):
+    guild_key = str(interaction.guild_id)
+    channels = set(enabled_channels.get(guild_key, []))
+    channel_id = str(channel.id)
+    if channel_id not in channels:
+        answer = f"Translations are already disabled in {channel.mention}."
+    else:
+        channels.remove(channel_id)
+        enabled_channels[guild_key] = sorted(channels)
+        save_enabled_channels()
+        answer = f"⛔ Translations disabled in {channel.mention}."
+    await interaction.response.send_message(answer, ephemeral=True)
+
+
+@bot.tree.command(
+    name="translation_channels",
+    description="List channels where translations are enabled (admins only)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+async def translation_channels(interaction: discord.Interaction):
+    channels = enabled_channels.get(str(interaction.guild_id), [])
+    if not channels:
+        answer = "No translation channels are enabled. Use /translation_channel_enable."
+    else:
+        mentions = [f"<#{channel_id}>" for channel_id in channels]
+        answer = "🌐 **Translation is enabled in:**\n" + "\n".join(mentions)
+    await interaction.response.send_message(
+        answer,
+        ephemeral=True,
+        allowed_mentions=discord.AllowedMentions.none(),
+    )
+
+
 @bot.event
 async def on_message(message: discord.Message):
     if message.author.bot or message.guild is None:
@@ -273,6 +369,11 @@ async def on_message(message: discord.Message):
     }
 
     if not target_languages:
+        return
+
+    # Only translate messages in channels explicitly enabled by an administrator.
+    allowed_channel_ids = enabled_channels.get(str(message.guild.id), [])
+    if str(message.channel.id) not in allowed_channel_ids:
         return
 
     # A small cooldown helps avoid flooding the free translation service.
