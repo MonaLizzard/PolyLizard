@@ -335,18 +335,15 @@ async def on_message(message: discord.Message):
     if not text:
         return
 
-    # Collect every configured member on this server and group them by target language.
+    # Group configured members by language. We only need the distinct languages.
     prefix = f"{message.guild.id}:"
-    language_groups = {}
+    target_languages = {
+        language_code
+        for key, language_code in preferences.items()
+        if key.startswith(prefix) and language_code in SUPPORTED_CODES
+    }
 
-    for key, language_code in preferences.items():
-        if not key.startswith(prefix) or language_code not in SUPPORTED_CODES:
-            continue
-
-        member_id = key.split(":", 1)[1]
-        language_groups.setdefault(language_code, []).append(member_id)
-
-    if not language_groups:
+    if not target_languages:
         return
 
     # A small cooldown helps avoid flooding the free translation service.
@@ -357,7 +354,6 @@ async def on_message(message: discord.Message):
     last_translation_at[user_id] = now
 
     try:
-        # Detect the source language once for this original message.
         try:
             source = detect(text)
         except LangDetectException:
@@ -366,47 +362,37 @@ async def on_message(message: discord.Message):
         if source not in SUPPORTED_CODES:
             return
 
-        source_name = LANGUAGE_NAMES.get(source, source.upper())
+        # Collect every translation and send them together in one Discord message.
+        translation_blocks = []
 
-        # Translate once per distinct target language, not once per member.
-        for target, member_ids in language_groups.items():
+        for target in sorted(target_languages):
             if source == target:
-                # Members whose language matches the original need no duplicate.
                 continue
 
             try:
-                translated, detected_source = await translate_message(text, target)
+                translated, _ = await translate_message(text, target)
             except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError) as error:
                 log.warning("Translation to %s failed: %s", target, error)
                 continue
 
-            if not translated:
-                continue
+            if translated:
+                translation_blocks.append(f"**{target.upper()}:** {translated}")
 
-            target_name = LANGUAGE_NAMES.get(target, target.upper())
-            recipients = ", ".join(f"<@{member_id}>" for member_id in member_ids)
-            reply = (
-                f"🌐 **{source_name} → {target_name}**\n"
-                f"**Для:** {recipients}\n"
-                f"{translated}"
-            )
+        if not translation_blocks:
+            return
 
-            # Discord messages have a 2,000-character limit.
-            parts = [
-                reply[index:index + 1900]
-                for index in range(0, len(reply), 1900)
-            ]
-            if parts:
-                await message.reply(
-                    parts[0],
-                    mention_author=False,
-                    allowed_mentions=discord.AllowedMentions.none(),
-                )
-                for part in parts[1:]:
-                    await message.channel.send(
-                        part,
-                        allowed_mentions=discord.AllowedMentions.none(),
-                    )
+        combined_message = "\n\n".join(translation_blocks)
+
+        # Discord's message content limit is 2,000 characters.
+        # Keep all translations in one message by shortening only if necessary.
+        if len(combined_message) > 1900:
+            combined_message = combined_message[:1870].rsplit(" ", 1)[0] + "\n\n… (переводы сокращены из-за ограничения Discord)"
+
+        await message.reply(
+            combined_message,
+            mention_author=False,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
 
     except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError) as error:
         log.warning("Translation failed: %s", error)
