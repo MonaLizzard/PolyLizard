@@ -28,11 +28,22 @@ LANGUAGES = {
     "Français": "fr",
     "Italiano": "it",
     "Nederlands": "nl",
+    "Español": "es",
+    "Português": "pt",
 }
 
 SUPPORTED_CODES = set(LANGUAGES.values())
 LANGUAGE_NAMES = {code: name for name, code in LANGUAGES.items()}
-LANGUAGE_FLAGS = {"ru": "🇷🇺", "en": "🇬🇧", "de": "🇩🇪", "fr": "🇫🇷", "it": "🇮🇹", "nl": "🇳🇱"}
+LANGUAGE_FLAGS = {
+    "ru": "🇷🇺",
+    "en": "🇬🇧",
+    "de": "🇩🇪",
+    "fr": "🇫🇷",
+    "it": "🇮🇹",
+    "nl": "🇳🇱",
+    "es": "🇪🇸",
+    "pt": "🇵🇹",
+}
 
 logging.basicConfig(
     level=logging.INFO,
