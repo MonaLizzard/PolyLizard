@@ -30,6 +30,7 @@ LANGUAGES = {
     "Nederlands": "nl",
     "Español": "es",
     "Português": "pt",
+    "Հայերեն": "hy",
 }
 
 SUPPORTED_CODES = set(LANGUAGES.values())
@@ -43,6 +44,7 @@ LANGUAGE_FLAGS = {
     "nl": "🇳🇱",
     "es": "🇪🇸",
     "pt": "🇵🇹",
+    "hy": "🇦🇲",
 }
 
 logging.basicConfig(
