@@ -4,7 +4,7 @@ A multilingual Discord translation bot written in Python.
 
 ## Features
 
-- Members choose their preferred translation language with /language.
+- Members choose a preferred translation language with /language.
 - Automatic source-language detection.
 - Translations are posted as replies to the original message.
 - Supported target languages: Russian, English, German, French, Italian, and Dutch.
@@ -32,16 +32,19 @@ Never commit your Discord token to GitHub.
 
 ## Hosting
 
-Build and run the included Dockerfile. Configure the environment variable:
+Build and run the included Dockerfile. Configure this environment variable:
 
 - DISCORD_TOKEN: your Discord bot token
 
 If the host supports persistent storage, mount it for languages.json so member preferences survive restarts.
 
-## Translation service
+## Translation service and limits
 
-The first version uses the MyMemory translation API. Anonymous use is limited to 5,000 characters per day; providing a valid contact email through the API's de parameter raises the documented limit to 50,000 characters per day. The service also limits each request to 500 bytes, so the bot splits longer messages into smaller pieces.
+The first version uses the MyMemory translation API. Anonymous use is limited to 5,000 characters per day. Each request is limited to 500 bytes, so the bot splits longer messages into smaller requests.
 
-See the official documentation:
+MyMemory is a community translation service, so translations may be imperfect. Avoid using this bot for private or sensitive messages: message text is sent to the external translation provider.
+
+Official documentation:
 - https://mymemory.translated.net/doc/spec.php
 - https://mymemory.translated.net/doc/usagelimits.php
+- https://mymemory.translated.net/terms-and-conditions
