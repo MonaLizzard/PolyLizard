@@ -198,7 +198,7 @@ async def translation_enable(
     guild_key = str(interaction.guild_id)
     enabled = set(preferences.get(guild_key, []))
     if language.value in enabled:
-        answer = f"🇬🇧 Translation into **{language.name}** is already enabled."
+        answer = f"Translation into **{language.name}** is already enabled."
     else:
         enabled.add(language.value)
         preferences[guild_key] = sorted(enabled)
@@ -253,7 +253,7 @@ async def translation_languages(interaction: discord.Interaction):
     else:
         flags = " ".join(LANGUAGE_FLAGS[code] for code in sorted(enabled))
         names = ", ".join(LANGUAGE_NAMES[code] for code in sorted(enabled))
-        answer = f"🌐 **Enabled for this server:** {flags}\\n{names}"
+        answer = f"🌐 **Enabled for this server:** {flags}\n{names}"
     await interaction.response.send_message(answer, ephemeral=True)
 
 
