@@ -92,9 +92,6 @@ enabled_channels = load_enabled_channels()
 translation_semaphore = asyncio.Semaphore(3)
 last_translation_at = {}
 HTTP_SESSION = None
-TRANSLATION_CACHE = {}
-CACHE_TTL = 3600
-CACHE_MAX_ITEMS = 1000
 
 
 def save_preferences():
@@ -180,13 +177,6 @@ async def translate_piece(text, source, target):
 
 
 async def translate_message(text, target, source):
-    cache_key = (source, target, text)
-    cached = TRANSLATION_CACHE.get(cache_key)
-    now = time.monotonic()
-
-    if cached and now - cached[0] < CACHE_TTL:
-        return cached[1], source
-
     chunks = split_for_mymemory(text)
     translated_chunks = []
 
@@ -195,21 +185,6 @@ async def translate_message(text, target, source):
         translated_chunks.append(await translate_piece(chunk, source, target))
 
     translated = " ".join(part for part in translated_chunks if part).strip()
-
-    if translated:
-        if len(TRANSLATION_CACHE) >= CACHE_MAX_ITEMS:
-            expired = [
-                key for key, value in TRANSLATION_CACHE.items()
-                if now - value[0] >= CACHE_TTL
-            ]
-            for key in expired:
-                TRANSLATION_CACHE.pop(key, None)
-
-            if len(TRANSLATION_CACHE) >= CACHE_MAX_ITEMS:
-                TRANSLATION_CACHE.pop(next(iter(TRANSLATION_CACHE)), None)
-
-        TRANSLATION_CACHE[cache_key] = (now, translated)
-
     return translated, source
 
 
