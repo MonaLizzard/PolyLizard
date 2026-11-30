@@ -374,7 +374,11 @@ async def on_message(message: discord.Message):
                 # Members whose language matches the original need no duplicate.
                 continue
 
-            translated, detected_source = await translate_message(text, target)
+            try:
+                translated, detected_source = await translate_message(text, target)
+            except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError) as error:
+                log.warning("Translation to %s failed: %s", target, error)
+                continue
 
             if not translated:
                 continue
