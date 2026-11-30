@@ -287,6 +287,7 @@ async def translate_message(text, target, source):
             translated = await asyncio.to_thread(
                 translate_with_argos_sync, text, source, target
             )
+            log.info("ARGOS: %s -> %s (translation completed)", source, target)
             return translated, source
         except Exception as error:
             log.warning(
@@ -304,6 +305,7 @@ async def translate_message(text, target, source):
         translated_chunks.append(await translate_piece(chunk, source, target))
 
     translated = " ".join(part for part in translated_chunks if part).strip()
+    log.info("MYMEMORY: %s -> %s (translation completed)", source, target)
     return translated, source
 
 
