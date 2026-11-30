@@ -1,10 +1,12 @@
 import asyncio
+import gc
 import html
 import json
 import logging
 import os
 import random
 import time
+import threading
 import unicodedata
 from datetime import datetime
 from pathlib import Path
@@ -21,6 +23,13 @@ DetectorFactory.seed = 0
 
 TOKEN = os.getenv("DISCORD_BOT_TOKEN") or os.getenv("DISCORD_TOKEN")
 DATA_DIR = Path(os.getenv("DATA_DIR", "/app/data"))
+ARGOS_PACKAGES_DIR = DATA_DIR / "argos" / "packages"
+os.environ.setdefault("ARGOS_PACKAGES_DIR", str(ARGOS_PACKAGES_DIR))
+os.environ.setdefault("ARGOS_DEVICE_TYPE", "cpu")
+os.environ.setdefault("ARGOS_COMPUTE_TYPE", "int8")
+os.environ.setdefault("ARGOS_INTER_THREADS", "1")
+os.environ.setdefault("ARGOS_INTRA_THREADS", "1")
+os.environ.setdefault("ARGOS_CHUNK_TYPE", "MINISBD")
 DATA_FILE = Path(os.getenv("DATA_FILE", str(DATA_DIR / "server_languages.json")))
 CHANNELS_FILE = Path(os.getenv("CHANNELS_FILE", str(DATA_DIR / "translation_channels.json")))
 MORNING_FILE = Path(os.getenv("MORNING_FILE", str(DATA_DIR / "morning_settings.json")))
@@ -38,7 +47,6 @@ LANGUAGES = {
     "Nederlands": "nl",
     "Español": "es",
     "Português": "pt",
-    "Հայերեն": "hy",
 }
 
 SUPPORTED_CODES = set(LANGUAGES.values())
@@ -52,7 +60,6 @@ MORNING_GREETINGS = {
     "nl": "Goedemorgen! ☀️",
     "es": "¡Buenos días! ☀️",
     "pt": "Bom dia! ☀️",
-    "hy": "Բարի լույս! ☀️",
 }
 
 LANGUAGE_FLAGS = {
@@ -64,7 +71,6 @@ LANGUAGE_FLAGS = {
     "nl": "🇳🇱",
     "es": "🇪🇸",
     "pt": "🇵🇹",
-    "hy": "🇦🇲",
 }
 
 logging.basicConfig(
@@ -126,6 +132,9 @@ morning_settings = load_morning_settings()
 translation_semaphore = asyncio.Semaphore(3)
 last_translation_at = {}
 HTTP_SESSION = None
+ARGOS_DIRECTIONS = {("ru", "en"), ("en", "ru")}
+ARGOS_LOCK = threading.Lock()
+ARGOS_LOADED_TRANSLATION = None
 
 
 def save_preferences():
@@ -223,7 +232,70 @@ async def translate_piece(text, source, target):
     return html.unescape(translated).strip()
 
 
+def translate_with_argos_sync(text, source, target):
+    """Translate using one direct Argos model, keeping at most one model loaded."""
+    global ARGOS_LOADED_TRANSLATION
+
+    with ARGOS_LOCK:
+        import argostranslate.package as argos_package
+        import argostranslate.translate as argos_translate
+
+        ARGOS_PACKAGES_DIR.mkdir(parents=True, exist_ok=True)
+
+        # This API returns only a directly installed translation, not a pivot route.
+        try:
+            translation = argos_translate.get_translation_from_codes(source, target)
+        except AttributeError:
+            translation = None
+
+        if translation is None:
+            log.info("Downloading Argos model for %s -> %s", source, target)
+            argos_package.update_package_index()
+            package = next(
+                (
+                    item for item in argos_package.get_available_packages()
+                    if item.from_code == source and item.to_code == target
+                ),
+                None,
+            )
+            if package is None:
+                raise RuntimeError(f"No direct Argos model available for {source} -> {target}")
+
+            package.install()
+            translation = argos_translate.get_translation_from_codes(source, target)
+            if translation is None:
+                raise RuntimeError(f"Argos model installation failed for {source} -> {target}")
+
+            log.info("Argos model installed for %s -> %s", source, target)
+
+        # The Bothost plan has 1 GB RAM. Unload the previous direction before
+        # loading another model, so both large models are not kept in memory.
+        if (
+            ARGOS_LOADED_TRANSLATION is not None
+            and ARGOS_LOADED_TRANSLATION is not translation
+        ):
+            ARGOS_LOADED_TRANSLATION.translator = None
+            gc.collect()
+
+        ARGOS_LOADED_TRANSLATION = translation
+        return translation.translate(text)
+
+
 async def translate_message(text, target, source):
+    if (source, target) in ARGOS_DIRECTIONS:
+        try:
+            translated = await asyncio.to_thread(
+                translate_with_argos_sync, text, source, target
+            )
+            return translated, source
+        except Exception as error:
+            log.warning(
+                "Argos translation %s -> %s failed; falling back to MyMemory: %s",
+                source,
+                target,
+                error,
+            )
+
     chunks = split_for_mymemory(text)
     translated_chunks = []
 
