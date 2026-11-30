@@ -392,7 +392,7 @@ async def on_message(message: discord.Message):
         if source not in SUPPORTED_CODES:
             return
 
-        # Collect every translation and send them together in one Discord message.
+        # Collect translations and split them into Discord-sized messages without losing text.
         translation_blocks = []
 
         for target in sorted(target_languages):
@@ -406,23 +406,55 @@ async def on_message(message: discord.Message):
                 continue
 
             if translated:
-                translation_blocks.append(f"-# {LANGUAGE_FLAGS.get(target, '🌐')} {translated}")
+                prefix = f"-# {LANGUAGE_FLAGS.get(target, '🌐')} "
+                max_text_length = 1900 - len(prefix)
+                remaining = translated.strip()
+
+                while remaining:
+                    if len(remaining) <= max_text_length:
+                        piece = remaining
+                        remaining = ""
+                    else:
+                        split_at = remaining.rfind(" ", 0, max_text_length + 1)
+                        if split_at <= 0:
+                            split_at = max_text_length
+                        piece = remaining[:split_at].rstrip()
+                        remaining = remaining[split_at:].lstrip()
+
+                    if piece:
+                        translation_blocks.append(prefix + piece)
 
         if not translation_blocks:
             return
 
-        combined_message = "\n".join(translation_blocks)
+        # Pack whole translation lines into messages under Discord's 2,000-char limit.
+        message_chunks = []
+        current_chunk = ""
 
-        # Discord's message content limit is 2,000 characters.
-        # Keep all translations in one message by shortening only if necessary.
-        if len(combined_message) > 1900:
-            combined_message = combined_message[:1870].rsplit(" ", 1)[0] + "\n\n… (переводы сокращены из-за ограничения Discord)"
+        for block in translation_blocks:
+            candidate = f"{current_chunk}\n{block}" if current_chunk else block
+            if len(candidate) <= 1900:
+                current_chunk = candidate
+            else:
+                if current_chunk:
+                    message_chunks.append(current_chunk)
+                current_chunk = block
 
+        if current_chunk:
+            message_chunks.append(current_chunk)
+
+        # Reply to the original message once, then send any remaining parts normally.
         await message.reply(
-            combined_message,
+            message_chunks[0],
             mention_author=False,
             allowed_mentions=discord.AllowedMentions.none(),
         )
+
+        for chunk in message_chunks[1:]:
+            await message.channel.send(
+                chunk,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
 
     except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError) as error:
         log.warning("Translation failed: %s", error)
