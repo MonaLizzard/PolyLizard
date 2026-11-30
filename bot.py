@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import time
+import unicodedata
 from pathlib import Path
 
 import aiohttp
@@ -395,13 +396,31 @@ async def translation_channels(interaction: discord.Interaction):
     )
 
 
+def is_emoji_only(text: str) -> bool:
+    """Return True when a message contains emoji characters and nothing else."""
+    visible_emoji = False
+
+    for char in text:
+        if char.isspace():
+            continue
+
+        category = unicodedata.category(char)
+        if category not in {"So", "Sk", "Mn", "Me", "Cf"}:
+            return False
+
+        if category == "So":
+            visible_emoji = True
+
+    return visible_emoji
+
+
 @bot.event
 async def on_message(message: discord.Message):
     if message.author.bot or message.guild is None:
         return
 
     text = message.content.strip()
-    if not text:
+    if not text or is_emoji_only(text):
         return
 
     # Translation languages are enabled once for the entire server.
