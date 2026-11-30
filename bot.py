@@ -27,6 +27,7 @@ MORNING_FILE = Path(os.getenv("MORNING_FILE", str(DATA_DIR / "morning_settings.j
 MORNING_IMAGES_DIR = Path(__file__).resolve().parent / "morning_images"
 MOSCOW_TZ = ZoneInfo("Europe/Moscow")
 MYMEMORY_URL = "https://api.mymemory.translated.net/get"
+MYMEMORY_EMAIL = os.getenv("MYMEMORY_EMAIL", "").strip()
 
 LANGUAGES = {
     "Русский": "ru",
@@ -204,6 +205,8 @@ async def translate_piece(text, source, target):
         "q": text,
         "langpair": f"{source}|{target}",
     }
+    if MYMEMORY_EMAIL:
+        params["de"] = MYMEMORY_EMAIL
 
     async with translation_semaphore:
         async with HTTP_SESSION.get(MYMEMORY_URL, params=params) as response:
