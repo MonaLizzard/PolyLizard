@@ -15,8 +15,9 @@ from langdetect import DetectorFactory, LangDetectException, detect
 # Make language detection results more consistent.
 DetectorFactory.seed = 0
 
-TOKEN = os.getenv("DISCORD_TOKEN")
-DATA_FILE = Path(os.getenv("DATA_FILE", "languages.json"))
+TOKEN = os.getenv("DISCORD_BOT_TOKEN") or os.getenv("DISCORD_TOKEN")
+DATA_DIR = Path(os.getenv("DATA_DIR", "/app/data"))
+DATA_FILE = Path(os.getenv("DATA_FILE", str(DATA_DIR / "languages.json")))
 MYMEMORY_URL = "https://api.mymemory.translated.net/get"
 
 LANGUAGES = {
@@ -39,8 +40,8 @@ log = logging.getLogger("polylizard")
 
 if not TOKEN:
     raise RuntimeError(
-        "DISCORD_TOKEN is missing. Add it as an environment variable "
-        "in the hosting panel. Never put the token in GitHub."
+        "Discord token is missing. Configure DISCORD_BOT_TOKEN in Bothost "
+        "or DISCORD_TOKEN for local testing. Never put the token in GitHub."
     )
 
 
