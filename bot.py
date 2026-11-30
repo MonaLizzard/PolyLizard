@@ -376,7 +376,7 @@ async def on_message(message: discord.Message):
                 continue
 
             if translated:
-                translation_blocks.append(f"**{target.upper()}:** {translated}")
+                translation_blocks.append(f"-# **{target.upper()}:** {translated}")
 
         if not translation_blocks:
             return
