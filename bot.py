@@ -77,6 +77,10 @@ def load_enabled_channels():
 enabled_channels = load_enabled_channels()
 translation_semaphore = asyncio.Semaphore(3)
 last_translation_at = {}
+HTTP_SESSION = None
+TRANSLATION_CACHE = {}
+CACHE_TTL = 3600
+CACHE_MAX_ITEMS = 1000
 
 
 def save_preferences():
@@ -137,17 +141,21 @@ def split_for_mymemory(text, max_bytes=450):
     return chunks
 
 
-async def translate_piece(session, text, source, target):
+async def translate_piece(text, source, target):
+    if HTTP_SESSION is None or HTTP_SESSION.closed:
+        raise RuntimeError("HTTP session is not ready")
+
     params = {
         "q": text,
         "langpair": f"{source}|{target}",
     }
 
-    async with session.get(MYMEMORY_URL, params=params) as response:
-        if response.status == 429:
-            raise RuntimeError("MyMemory rate limit reached")
-        response.raise_for_status()
-        data = await response.json(content_type=None)
+    async with translation_semaphore:
+        async with HTTP_SESSION.get(MYMEMORY_URL, params=params) as response:
+            if response.status == 429:
+                raise RuntimeError("MyMemory rate limit reached")
+            response.raise_for_status()
+            data = await response.json(content_type=None)
 
     if data.get("responseStatus") != 200:
         detail = data.get("responseDetails") or "Translation service error"
@@ -157,40 +165,61 @@ async def translate_piece(session, text, source, target):
     return html.unescape(translated).strip()
 
 
-async def translate_message(text, target):
-    try:
-        source = detect(text)
-    except LangDetectException:
-        return None, None
+async def translate_message(text, target, source):
+    cache_key = (source, target, text)
+    cached = TRANSLATION_CACHE.get(cache_key)
+    now = time.monotonic()
 
-    if source not in SUPPORTED_CODES:
-        return None, source
-
-    if source == target:
-        return None, source
+    if cached and now - cached[0] < CACHE_TTL:
+        return cached[1], source
 
     chunks = split_for_mymemory(text)
-    timeout = aiohttp.ClientTimeout(total=25)
-    connector = aiohttp.TCPConnector(limit=3)
+    translated_chunks = []
 
-    async with translation_semaphore:
-        async with aiohttp.ClientSession(
+    # Keep chunks in their original order; different target languages run concurrently.
+    for chunk in chunks:
+        translated_chunks.append(await translate_piece(chunk, source, target))
+
+    translated = " ".join(part for part in translated_chunks if part).strip()
+
+    if translated:
+        if len(TRANSLATION_CACHE) >= CACHE_MAX_ITEMS:
+            expired = [
+                key for key, value in TRANSLATION_CACHE.items()
+                if now - value[0] >= CACHE_TTL
+            ]
+            for key in expired:
+                TRANSLATION_CACHE.pop(key, None)
+
+            if len(TRANSLATION_CACHE) >= CACHE_MAX_ITEMS:
+                TRANSLATION_CACHE.pop(next(iter(TRANSLATION_CACHE)), None)
+
+        TRANSLATION_CACHE[cache_key] = (now, translated)
+
+    return translated, source
+
+
+class PolyLizardBot(commands.Bot):
+    async def setup_hook(self):
+        global HTTP_SESSION
+        timeout = aiohttp.ClientTimeout(total=25)
+        connector = aiohttp.TCPConnector(limit=20, limit_per_host=10)
+        HTTP_SESSION = aiohttp.ClientSession(
             timeout=timeout,
             connector=connector,
-        ) as session:
-            translated_chunks = []
-            for chunk in chunks:
-                translated_chunks.append(
-                    await translate_piece(session, chunk, source, target)
-                )
+        )
 
-    return " ".join(part for part in translated_chunks if part), source
+    async def close(self):
+        global HTTP_SESSION
+        if HTTP_SESSION is not None and not HTTP_SESSION.closed:
+            await HTTP_SESSION.close()
+        await super().close()
 
 
 intents = discord.Intents.default()
 intents.message_content = True
 
-bot = commands.Bot(command_prefix="!", intents=intents)
+bot = PolyLizardBot(command_prefix="!", intents=intents)
 commands_synced = False
 
 
@@ -392,19 +421,27 @@ async def on_message(message: discord.Message):
         if source not in SUPPORTED_CODES:
             return
 
-        # Collect translations and split them into Discord-sized messages without losing text.
-        translation_blocks = []
-
-        for target in sorted(target_languages):
-            if source == target:
-                continue
-
+        # Translate into different languages concurrently.
+        async def translate_target(target):
             try:
-                translated, _ = await translate_message(text, target)
+                translated, _ = await translate_message(text, target, source)
+                return target, translated
             except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError) as error:
                 log.warning("Translation to %s failed: %s", target, error)
-                continue
+                return target, None
+            except Exception:
+                log.exception("Unexpected translation error for %s", target)
+                return target, None
 
+        targets = [target for target in sorted(target_languages) if target != source]
+        results = await asyncio.gather(
+            *(translate_target(target) for target in targets)
+        )
+
+        # Split all successful translations into Discord-sized messages.
+        translation_blocks = []
+
+        for target, translated in results:
             if translated:
                 prefix = f"-# {LANGUAGE_FLAGS.get(target, '🌐')} "
                 max_text_length = 1900 - len(prefix)
