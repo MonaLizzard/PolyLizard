@@ -17,7 +17,7 @@ DetectorFactory.seed = 0
 
 TOKEN = os.getenv("DISCORD_BOT_TOKEN") or os.getenv("DISCORD_TOKEN")
 DATA_DIR = Path(os.getenv("DATA_DIR", "/app/data"))
-DATA_FILE = Path(os.getenv("DATA_FILE", str(DATA_DIR / "languages.json")))
+DATA_FILE = Path(os.getenv("DATA_FILE", str(DATA_DIR / "server_languages.json")))
 MYMEMORY_URL = "https://api.mymemory.translated.net/get"
 
 LANGUAGES = {
@@ -31,6 +31,7 @@ LANGUAGES = {
 
 SUPPORTED_CODES = set(LANGUAGES.values())
 LANGUAGE_NAMES = {code: name for name, code in LANGUAGES.items()}
+LANGUAGE_FLAGS = {"ru": "🇷🇺", "en": "🇬🇧", "de": "🇩🇪", "fr": "🇫🇷", "it": "🇮🇹", "nl": "🇳🇱"}
 
 logging.basicConfig(
     level=logging.INFO,
@@ -178,63 +179,37 @@ async def on_ready():
 
 
 @bot.tree.command(
-    name="language",
-    description="Choose your own translation language",
+    name="translation_enable",
+    description="Enable a translation language for the whole server (admins only)",
 )
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
 @app_commands.choices(
     language=[
         app_commands.Choice(name=name, value=code)
         for name, code in LANGUAGES.items()
     ]
 )
-async def choose_own_language(
+async def translation_enable(
     interaction: discord.Interaction,
     language: app_commands.Choice[str],
 ):
-    key = f"{interaction.guild_id}:{interaction.user.id}"
-    preferences[key] = language.value
-    save_preferences()
-
-    await interaction.response.send_message(
-        f"🌐 Your translation language is now **{language.name}**.",
-        ephemeral=True,
-    )
-
-
-@bot.tree.command(
-    name="mylanguage",
-    description="Show your selected translation language",
-)
-async def my_language(interaction: discord.Interaction):
-    key = f"{interaction.guild_id}:{interaction.user.id}"
-    code = preferences.get(key)
-
-    if code in LANGUAGE_NAMES:
-        answer = f"Your translation language is **{LANGUAGE_NAMES[code]}**."
+    guild_key = str(interaction.guild_id)
+    enabled = set(preferences.get(guild_key, []))
+    if language.value in enabled:
+        answer = f"🇬🇧 Translation into **{language.name}** is already enabled."
     else:
-        answer = "You have not selected a translation language yet. Use /language."
-
+        enabled.add(language.value)
+        preferences[guild_key] = sorted(enabled)
+        save_preferences()
+        answer = f"✅ Translation into **{language.name}** enabled for the whole server."
     await interaction.response.send_message(answer, ephemeral=True)
 
 
 @bot.tree.command(
-    name="language_reset",
-    description="Turn off automatic translation for your messages",
-)
-async def reset_language(interaction: discord.Interaction):
-    key = f"{interaction.guild_id}:{interaction.user.id}"
-    preferences.pop(key, None)
-    save_preferences()
-
-    await interaction.response.send_message(
-        "Automatic translation is now turned off for you.",
-        ephemeral=True,
-    )
-
-
-@bot.tree.command(
-    name="set_language",
-    description="Set a translation language for a server member (admins only)",
+    name="translation_disable",
+    description="Disable a translation language for the whole server (admins only)",
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
@@ -245,84 +220,40 @@ async def reset_language(interaction: discord.Interaction):
         for name, code in LANGUAGES.items()
     ]
 )
-async def admin_set_language(
+async def translation_disable(
     interaction: discord.Interaction,
-    member: discord.Member,
     language: app_commands.Choice[str],
 ):
-    key = f"{interaction.guild_id}:{member.id}"
-    preferences[key] = language.value
-    save_preferences()
-
-    await interaction.response.send_message(
-        f"🌐 Translation for {member.mention} is now set to **{language.name}**.",
-        ephemeral=True,
-    )
+    guild_key = str(interaction.guild_id)
+    enabled = set(preferences.get(guild_key, []))
+    if language.value not in enabled:
+        answer = f"Translation into **{language.name}** is already disabled."
+    else:
+        enabled.remove(language.value)
+        preferences[guild_key] = sorted(enabled)
+        save_preferences()
+        answer = f"⛔ Translation into **{language.name}** disabled for the whole server."
+    await interaction.response.send_message(answer, ephemeral=True)
 
 
 @bot.tree.command(
-    name="show_languages",
-    description="Show translation languages set for server members (admins only)",
+    name="translation_languages",
+    description="Show enabled translation languages for this server (admins only)",
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
 @app_commands.checks.has_permissions(administrator=True)
-async def show_languages(interaction: discord.Interaction):
-    prefix = f"{interaction.guild_id}:"
-    entries = [
-        (user_id, code)
-        for key, code in preferences.items()
-        if key.startswith(prefix)
-        for user_id in [key.split(":", 1)[1]]
+async def translation_languages(interaction: discord.Interaction):
+    enabled = [
+        code for code in preferences.get(str(interaction.guild_id), [])
         if code in SUPPORTED_CODES
     ]
-
-    if not entries:
-        await interaction.response.send_message(
-            "No members have selected a translation language yet.",
-            ephemeral=True,
-        )
-        return
-
-    lines = [
-        f"<@{user_id}> — **{LANGUAGE_NAMES[code]}**"
-        for user_id, code in sorted(entries)
-    ]
-    chunks = []
-    current = "🌐 **Translation languages on this server:**\n"
-    for line in lines:
-        if len(current) + len(line) + 1 > 1900:
-            chunks.append(current)
-            current = ""
-        current += line + "\n"
-    if current:
-        chunks.append(current)
-
-    await interaction.response.send_message(chunks[0], ephemeral=True)
-    for chunk in chunks[1:]:
-        await interaction.followup.send(chunk, ephemeral=True)
-
-
-@bot.tree.command(
-    name="reset_user_language",
-    description="Clear a member's translation language (admins only)",
-)
-@app_commands.guild_only()
-@app_commands.default_permissions(administrator=True)
-@app_commands.checks.has_permissions(administrator=True)
-async def reset_user_language(
-    interaction: discord.Interaction,
-    member: discord.Member,
-):
-    key = f"{interaction.guild_id}:{member.id}"
-    existed = preferences.pop(key, None)
-    save_preferences()
-
-    if existed:
-        answer = f"Automatic translation has been turned off for {member.mention}."
+    if not enabled:
+        answer = "No translation languages are enabled. Use /translation_enable."
     else:
-        answer = f"{member.mention} did not have a translation language set."
-
+        flags = " ".join(LANGUAGE_FLAGS[code] for code in sorted(enabled))
+        names = ", ".join(LANGUAGE_NAMES[code] for code in sorted(enabled))
+        answer = f"🌐 **Enabled for this server:** {flags}\\n{names}"
     await interaction.response.send_message(answer, ephemeral=True)
 
 
@@ -335,12 +266,10 @@ async def on_message(message: discord.Message):
     if not text:
         return
 
-    # Group configured members by language. We only need the distinct languages.
-    prefix = f"{message.guild.id}:"
+    # Translation languages are enabled once for the entire server.
     target_languages = {
-        language_code
-        for key, language_code in preferences.items()
-        if key.startswith(prefix) and language_code in SUPPORTED_CODES
+        code for code in preferences.get(str(message.guild.id), [])
+        if code in SUPPORTED_CODES
     }
 
     if not target_languages:
@@ -376,8 +305,7 @@ async def on_message(message: discord.Message):
                 continue
 
             if translated:
-                flags = {"ru": "🇷🇺", "en": "🇬🇧", "de": "🇩🇪", "fr": "🇫🇷", "it": "🇮🇹", "nl": "🇳🇱"}
-                translation_blocks.append(f"-# {flags.get(target, "🌐")} {translated}")
+                translation_blocks.append(f"-# {LANGUAGE_FLAGS.get(target, '🌐')} {translated}")
 
         if not translation_blocks:
             return
