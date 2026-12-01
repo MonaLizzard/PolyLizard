@@ -133,7 +133,6 @@ morning_settings = load_morning_settings()
 translation_semaphore = asyncio.Semaphore(3)
 last_translation_at = {}
 HTTP_SESSION = None
-ARGOS_DIRECTIONS = {("ru", "en"), ("en", "ru")}
 ARGOS_LOCK = threading.Lock()
 ARGOS_LOADED_TRANSLATION = None
 
@@ -234,7 +233,7 @@ async def translate_piece(text, source, target):
 
 
 def translate_with_argos_sync(text, source, target):
-    """Translate using one direct Argos model, keeping at most one model loaded."""
+    """Use Argos only when an installed or downloadable DIRECT model exists."""
     global ARGOS_LOADED_TRANSLATION
 
     with ARGOS_LOCK:
@@ -243,14 +242,22 @@ def translate_with_argos_sync(text, source, target):
 
         ARGOS_PACKAGES_DIR.mkdir(parents=True, exist_ok=True)
 
-        # This API returns only a directly installed translation, not a pivot route.
-        try:
-            translation = argos_translate.get_translation_from_codes(source, target)
-        except AttributeError:
-            translation = None
+        def get_direct_translation():
+            try:
+                candidate = argos_translate.get_translation_from_codes(source, target)
+            except AttributeError:
+                return None
+
+            # Argos can return CompositeTranslation for an automatic pivot route.
+            # Accept only PackageTranslation, which represents one direct model.
+            if isinstance(candidate, argos_translate.PackageTranslation):
+                return candidate
+            return None
+
+        translation = get_direct_translation()
 
         if translation is None:
-            log.info("Downloading Argos model for %s -> %s", source, target)
+            log.info("Checking direct Argos model availability for %s -> %s", source, target)
             argos_package.update_package_index()
             package = next(
                 (
@@ -259,18 +266,24 @@ def translate_with_argos_sync(text, source, target):
                 ),
                 None,
             )
+
+            # No direct model: return None so the caller can use MyMemory.
+            # Never install or use an intermediate-language route.
             if package is None:
-                raise RuntimeError(f"No direct Argos model available for {source} -> {target}")
+                log.info("No direct Argos model available for %s -> %s", source, target)
+                return None
 
+            log.info("Downloading direct Argos model for %s -> %s", source, target)
             package.install()
-            translation = argos_translate.get_translation_from_codes(source, target)
+            translation = get_direct_translation()
             if translation is None:
-                raise RuntimeError(f"Argos model installation failed for {source} -> {target}")
+                raise RuntimeError(
+                    f"Direct Argos model installation failed for {source} -> {target}"
+                )
 
-            log.info("Argos model installed for %s -> %s", source, target)
+            log.info("Direct Argos model installed for %s -> %s", source, target)
 
-        # The Bothost plan has 1 GB RAM. Unload the previous direction before
-        # loading another model, so both large models are not kept in memory.
+        # Keep at most one model loaded to reduce memory use on the hosting plan.
         if (
             ARGOS_LOADED_TRANSLATION is not None
             and ARGOS_LOADED_TRANSLATION is not translation
@@ -283,20 +296,21 @@ def translate_with_argos_sync(text, source, target):
 
 
 async def translate_message(text, target, source):
-    if (source, target) in ARGOS_DIRECTIONS:
-        try:
-            translated = await asyncio.to_thread(
-                translate_with_argos_sync, text, source, target
-            )
-            log.info("ARGOS: %s -> %s (translation completed)", source, target)
+    try:
+        translated = await asyncio.to_thread(
+            translate_with_argos_sync, text, source, target
+        )
+        if translated is not None:
+            log.info("ARGOS DIRECT: %s -> %s (translation completed)", source, target)
             return translated, source
-        except Exception as error:
-            log.warning(
-                "Argos translation %s -> %s failed; falling back to MyMemory: %s",
-                source,
-                target,
-                error,
-            )
+        log.info("Argos has no direct model for %s -> %s; using MyMemory", source, target)
+    except Exception as error:
+        log.warning(
+            "Argos direct translation %s -> %s failed; using MyMemory: %s",
+            source,
+            target,
+            error,
+        )
 
     chunks = split_for_mymemory(text)
     translated_chunks = []
