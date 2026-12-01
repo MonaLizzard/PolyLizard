@@ -249,10 +249,18 @@ def translate_with_argos_sync(text, source, target):
             except AttributeError:
                 return None
 
-            # Argos can return CompositeTranslation for an automatic pivot route.
-            # Accept only PackageTranslation, which represents one direct model.
+            # Argos wraps installed PackageTranslation objects in CachedTranslation.
+            # Accept that wrapper only when its underlying model is a direct package.
+            # Reject CompositeTranslation so we never use an intermediate-language route.
             if isinstance(candidate, argos_translate.PackageTranslation):
                 return candidate
+            if (
+                isinstance(candidate, argos_translate.CachedTranslation)
+                and isinstance(
+                    candidate.underlying, argos_translate.PackageTranslation
+                )
+            ):
+                return candidate.underlying
             return None
 
         translation = get_direct_translation()
