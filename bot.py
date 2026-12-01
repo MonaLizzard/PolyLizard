@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import random
+import re
 import time
 import threading
 import unicodedata
@@ -606,12 +607,32 @@ async def translation_channels(interaction: discord.Interaction):
 
 
 def is_emoji_only(text: str) -> bool:
-    """Return True when a message contains emoji characters and nothing else."""
-    visible_emoji = False
+    """Return True when a message contains only Unicode or custom Discord emoji."""
+    # Discord represents custom emoji in message.content as <:name:id> or <a:name:id>.
+    text = re.sub(r"<a?:[A-Za-z0-9_]{2,32}:\\d{17,20}>", "", text).strip()
+    if not text:
+        return True
 
-    for char in text:
+    visible_emoji = False
+    index = 0
+
+    while index < len(text):
+        char = text[index]
+
         if char.isspace():
+            index += 1
             continue
+
+        # Keycap emoji: digit, # or *, optional variation selector, then U+20E3.
+        if char in "0123456789#*":
+            next_index = index + 1
+            if next_index < len(text) and text[next_index] == "\\ufe0f":
+                next_index += 1
+            if next_index < len(text) and text[next_index] == "\\u20e3":
+                visible_emoji = True
+                index = next_index + 1
+                continue
+            return False
 
         category = unicodedata.category(char)
         if category not in {"So", "Sk", "Mn", "Me", "Cf"}:
@@ -619,6 +640,8 @@ def is_emoji_only(text: str) -> bool:
 
         if category == "So":
             visible_emoji = True
+
+        index += 1
 
     return visible_emoji
 
