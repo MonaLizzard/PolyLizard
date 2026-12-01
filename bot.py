@@ -135,6 +135,7 @@ last_translation_at = {}
 HTTP_SESSION = None
 ARGOS_LOCK = threading.Lock()
 ARGOS_LOADED_TRANSLATION = None
+ARGOS_AVAILABLE_PACKAGES = None
 
 
 def save_preferences():
@@ -234,7 +235,7 @@ async def translate_piece(text, source, target):
 
 def translate_with_argos_sync(text, source, target):
     """Use Argos only when an installed or downloadable DIRECT model exists."""
-    global ARGOS_LOADED_TRANSLATION
+    global ARGOS_LOADED_TRANSLATION, ARGOS_AVAILABLE_PACKAGES
 
     with ARGOS_LOCK:
         import argostranslate.package as argos_package
@@ -258,10 +259,13 @@ def translate_with_argos_sync(text, source, target):
 
         if translation is None:
             log.info("Checking direct Argos model availability for %s -> %s", source, target)
-            argos_package.update_package_index()
+            if ARGOS_AVAILABLE_PACKAGES is None:
+                argos_package.update_package_index()
+                ARGOS_AVAILABLE_PACKAGES = argos_package.get_available_packages()
+
             package = next(
                 (
-                    item for item in argos_package.get_available_packages()
+                    item for item in ARGOS_AVAILABLE_PACKAGES
                     if item.from_code == source and item.to_code == target
                 ),
                 None,
