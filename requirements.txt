@@ -1,4 +1,4 @@
 discord.py>=2.4,<3.0
 aiohttp>=3.9,<4.0
 langdetect==1.0.9
-argostranslate==1.11.1
+argostranslate==1.11.0
