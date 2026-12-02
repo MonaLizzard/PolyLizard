@@ -1,5 +1,4 @@
 import asyncio
-import gc
 import html
 import json
 import logging
@@ -7,7 +6,6 @@ import os
 import random
 import re
 import time
-import threading
 import unicodedata
 from datetime import datetime
 from pathlib import Path
@@ -24,13 +22,6 @@ DetectorFactory.seed = 0
 
 TOKEN = os.getenv("DISCORD_BOT_TOKEN") or os.getenv("DISCORD_TOKEN")
 DATA_DIR = Path(os.getenv("DATA_DIR", "/app/data"))
-ARGOS_PACKAGES_DIR = DATA_DIR / "argos" / "packages"
-os.environ.setdefault("ARGOS_PACKAGES_DIR", str(ARGOS_PACKAGES_DIR))
-os.environ.setdefault("ARGOS_DEVICE_TYPE", "cpu")
-os.environ.setdefault("ARGOS_COMPUTE_TYPE", "int8")
-os.environ.setdefault("ARGOS_INTER_THREADS", "1")
-os.environ.setdefault("ARGOS_INTRA_THREADS", "1")
-os.environ.setdefault("ARGOS_CHUNK_TYPE", "MINISBD")
 DATA_FILE = Path(os.getenv("DATA_FILE", str(DATA_DIR / "server_languages.json")))
 CHANNELS_FILE = Path(os.getenv("CHANNELS_FILE", str(DATA_DIR / "translation_channels.json")))
 MORNING_FILE = Path(os.getenv("MORNING_FILE", str(DATA_DIR / "morning_settings.json")))
@@ -133,9 +124,6 @@ morning_settings = load_morning_settings()
 translation_semaphore = asyncio.Semaphore(3)
 last_translation_at = {}
 HTTP_SESSION = None
-ARGOS_LOCK = threading.Lock()
-ARGOS_LOADED_TRANSLATION = None
-ARGOS_AVAILABLE_PACKAGES = None
 
 
 def save_preferences():
@@ -233,96 +221,15 @@ async def translate_piece(text, source, target):
     return html.unescape(translated).strip()
 
 
-def translate_with_argos_sync(text, source, target):
-    """Use Argos only when an installed or downloadable DIRECT model exists."""
-    global ARGOS_LOADED_TRANSLATION, ARGOS_AVAILABLE_PACKAGES
-
-    with ARGOS_LOCK:
-        import argostranslate.package as argos_package
-        import argostranslate.translate as argos_translate
-
-        ARGOS_PACKAGES_DIR.mkdir(parents=True, exist_ok=True)
-
-        def get_direct_translation():
-            try:
-                candidate = argos_translate.get_translation_from_codes(source, target)
-            except AttributeError:
-                return None
-
-            # Argos wraps installed PackageTranslation objects in CachedTranslation.
-            # Accept that wrapper only when its underlying model is a direct package.
-            # Reject CompositeTranslation so we never use an intermediate-language route.
-            if isinstance(candidate, argos_translate.PackageTranslation):
-                return candidate
-            if (
-                isinstance(candidate, argos_translate.CachedTranslation)
-                and isinstance(
-                    candidate.underlying, argos_translate.PackageTranslation
-                )
-            ):
-                return candidate.underlying
-            return None
-
-        translation = get_direct_translation()
-
-        if translation is None:
-            log.info("Checking direct Argos model availability for %s -> %s", source, target)
-            if ARGOS_AVAILABLE_PACKAGES is None:
-                argos_package.update_package_index()
-                ARGOS_AVAILABLE_PACKAGES = argos_package.get_available_packages()
-
-            package = next(
-                (
-                    item for item in ARGOS_AVAILABLE_PACKAGES
-                    if item.from_code == source and item.to_code == target
-                ),
-                None,
-            )
-
-            # No direct model: return None so the caller can use MyMemory.
-            # Never install or use an intermediate-language route.
-            if package is None:
-                log.info("No direct Argos model available for %s -> %s", source, target)
-                return None
-
-            log.info("Downloading direct Argos model for %s -> %s", source, target)
-            package.install()
-            translation = get_direct_translation()
-            if translation is None:
-                raise RuntimeError(
-                    f"Direct Argos model installation failed for {source} -> {target}"
-                )
-
-            log.info("Direct Argos model installed for %s -> %s", source, target)
-
-        # Keep at most one model loaded to reduce memory use on the hosting plan.
-        if (
-            ARGOS_LOADED_TRANSLATION is not None
-            and ARGOS_LOADED_TRANSLATION is not translation
-        ):
-            ARGOS_LOADED_TRANSLATION.translator = None
-            gc.collect()
-
-        ARGOS_LOADED_TRANSLATION = translation
-        return translation.translate(text)
-
-
 async def translate_message(text, target, source):
-    try:
-        translated = await asyncio.to_thread(
-            translate_with_argos_sync, text, source, target
-        )
-        if translated is not None:
-            log.info("ARGOS DIRECT: %s -> %s (translation completed)", source, target)
-            return translated, source
-        log.info("Argos has no direct model for %s -> %s; using MyMemory", source, target)
-    except Exception as error:
-        log.warning(
-            "Argos direct translation %s -> %s failed; using MyMemory: %s",
-            source,
-            target,
-            error,
-        )
+    """Translate with MyMemory only."""
+    chunks = split_for_mymemory(text)
+    translated_chunks = []
+    for chunk in chunks:
+        translated_chunks.append(await translate_piece(chunk, source, target))
+    translated = " ".join(part for part in translated_chunks if part).strip()
+    log.info("MYMEMORY: %s -> %s (translation completed)", source, target)
+    return translated, source
 
     chunks = split_for_mymemory(text)
     translated_chunks = []
