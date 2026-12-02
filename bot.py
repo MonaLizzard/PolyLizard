@@ -388,6 +388,66 @@ async def morning_status(interaction: discord.Interaction):
     await interaction.response.send_message(answer, ephemeral=True)
 
 
+@bot.tree.command(
+    name="bot_servers",
+    description="Show all servers where PolyLizard is installed (bot owner only)",
+)
+@app_commands.guild_only()
+async def bot_servers(interaction: discord.Interaction):
+    try:
+        application = await bot.application_info()
+        app_owner = application.owner
+        owner_id = getattr(app_owner, "id", None)
+        if owner_id is None:
+            owner_id = getattr(app_owner, "owner_id", None)
+    except discord.HTTPException:
+        log.exception("Could not retrieve Discord application owner")
+        await interaction.response.send_message(
+            "Не удалось проверить владельца приложения. Попробуй позже.",
+            ephemeral=True,
+        )
+        return
+
+    if interaction.user.id != owner_id:
+        await interaction.response.send_message(
+            "⛔ Эта команда доступна только владельцу PolyLizard.",
+            ephemeral=True,
+        )
+        return
+
+    guilds = sorted(bot.guilds, key=lambda guild: guild.name.casefold())
+    if not guilds:
+        await interaction.response.send_message(
+            "PolyLizard пока не состоит ни на одном сервере.",
+            ephemeral=True,
+        )
+        return
+
+    lines = [
+        f"**{index}. {discord.utils.escape_markdown(guild.name)}**"
+        f"\\nID: `{guild.id}`"
+        f"\\nУчастников: {guild.member_count if guild.member_count is not None else 'неизвестно'}"
+        for index, guild in enumerate(guilds, start=1)
+    ]
+    header = f"🌐 **PolyLizard — список серверов**\\nВсего серверов: **{len(guilds)}**\\n\\n"
+
+    chunks = []
+    current = header
+    for line in lines:
+        candidate = current + line + "\\n\\n"
+        if len(candidate) > 1800 and current != header:
+            chunks.append(current.rstrip())
+            current = line + "\\n\\n"
+        else:
+            current = candidate
+    if current.strip():
+        chunks.append(current.rstrip())
+
+    await interaction.response.send_message(chunks[0], ephemeral=True)
+    for chunk in chunks[1:]:
+        await interaction.followup.send(chunk, ephemeral=True)
+
+
 @bot.event
 async def on_ready():
     global commands_synced
