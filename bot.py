@@ -65,6 +65,28 @@ LANGUAGE_FLAGS = {
     "pt": "🇵🇹",
 }
 
+# Keywords that trigger a heart reaction. Covers the languages currently supported by PolyLizard.
+HEART_KEYWORD_PATTERN = re.compile(
+    r"(?<!\\w)(?:"
+    r"ящер\\w*|ящериц\\w*|переводчик\\w*|переводит\\w*|переводить|перевожу|"
+    r"lizard\\w*|translator\\w*|translat(?:e|es|ed|ing|or|ors|ion)|"
+    r"eidechse\\w*|übersetzer\\w*|übersetzt|übersetzen|"
+    r"lézard\\w*|traducteur\\w*|traduit|traduire|"
+    r"lucertol\\w*|traduttor\\w*|traduce|tradurre|"
+    r"hagedis\\w*|vertaler\\w*|vertaalt|vertalen|"
+    r"lagart\\w*|traductor\\w*|traduz\\w*|"
+    r"ящір\\w*|перекладач\\w*|перекладає|"
+    r"jaszczurk\\w*|tłumacz\\w*|tłumaczy|"
+    r"ödla\\w*|översättare\\w*|översätter|"
+    r"øgle\\w*|oversetter\\w*|"
+    r"lisko\\w*|kääntäjä\\w*|kääntää|"
+    r"kertenkele\\w*|çevirmen\\w*|çeviriyor|"
+    r"蜥蜴|翻译员|翻译|トカゲ|翻訳者|翻訳|도마뱀|번역가|번역"
+    r")(?!\\w)",
+    re.IGNORECASE,
+)
+
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)s | %(message)s",
@@ -227,15 +249,6 @@ async def translate_message(text, target, source):
     translated_chunks = []
     for chunk in chunks:
         translated_chunks.append(await translate_piece(chunk, source, target))
-    translated = " ".join(part for part in translated_chunks if part).strip()
-    log.info("MYMEMORY: %s -> %s (translation completed)", source, target)
-    return translated, source
-    translated_chunks = []
-
-    # Keep chunks in their original order; different target languages run concurrently.
-    for chunk in chunks:
-        translated_chunks.append(await translate_piece(chunk, source, target))
-
     translated = " ".join(part for part in translated_chunks if part).strip()
     log.info("MYMEMORY: %s -> %s (translation completed)", source, target)
     return translated, source
@@ -583,6 +596,11 @@ async def on_message(message: discord.Message):
         return
 
     text = message.content.strip()
+    if text and HEART_KEYWORD_PATTERN.search(text):
+        try:
+            await message.add_reaction("❤️")
+        except (discord.Forbidden, discord.HTTPException):
+            log.exception("Could not add heart reaction to message %s", message.id)
     if not text or is_emoji_only(text):
         return
 
