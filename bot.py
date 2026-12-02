@@ -425,19 +425,19 @@ async def bot_servers(interaction: discord.Interaction):
 
     lines = [
         f"**{index}. {discord.utils.escape_markdown(guild.name)}**"
-        f"\\nID: `{guild.id}`"
-        f"\\nУчастников: {guild.member_count if guild.member_count is not None else 'неизвестно'}"
+        f"\nID: `{guild.id}`"
+        f"\nУчастников: {guild.member_count if guild.member_count is not None else 'неизвестно'}"
         for index, guild in enumerate(guilds, start=1)
     ]
-    header = f"🌐 **PolyLizard — список серверов**\\nВсего серверов: **{len(guilds)}**\\n\\n"
+    header = f"🌐 **PolyLizard — список серверов**\nВсего серверов: **{len(guilds)}**\n\n"
 
     chunks = []
     current = header
     for line in lines:
-        candidate = current + line + "\\n\\n"
+        candidate = current + line + "\n\n"
         if len(candidate) > 1800 and current != header:
             chunks.append(current.rstrip())
-            current = line + "\\n\\n"
+            current = line + "\n\n"
         else:
             current = candidate
     if current.strip():
