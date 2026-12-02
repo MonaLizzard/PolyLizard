@@ -67,22 +67,22 @@ LANGUAGE_FLAGS = {
 
 # Keywords that trigger a heart reaction. Covers the languages currently supported by PolyLizard.
 HEART_KEYWORD_PATTERN = re.compile(
-    r"(?<!\\w)(?:"
-    r"ящер\\w*|ящериц\\w*|переводчик\\w*|переводит\\w*|переводить|перевожу|"
-    r"lizard\\w*|translator\\w*|translat(?:e|es|ed|ing|or|ors|ion)|"
-    r"eidechse\\w*|übersetzer\\w*|übersetzt|übersetzen|"
-    r"lézard\\w*|traducteur\\w*|traduit|traduire|"
-    r"lucertol\\w*|traduttor\\w*|traduce|tradurre|"
-    r"hagedis\\w*|vertaler\\w*|vertaalt|vertalen|"
-    r"lagart\\w*|traductor\\w*|traduz\\w*|"
-    r"ящір\\w*|перекладач\\w*|перекладає|"
-    r"jaszczurk\\w*|tłumacz\\w*|tłumaczy|"
-    r"ödla\\w*|översättare\\w*|översätter|"
-    r"øgle\\w*|oversetter\\w*|"
-    r"lisko\\w*|kääntäjä\\w*|kääntää|"
-    r"kertenkele\\w*|çevirmen\\w*|çeviriyor|"
+    r"(?<!\w)(?:"
+    r"ящер\w*|ящериц\w*|переводчик\w*|переводит\w*|переводить|перевожу|"
+    r"lizard\w*|translator\w*|translat(?:e|es|ed|ing|or|ors|ion)|"
+    r"eidechse\w*|übersetzer\w*|übersetzt|übersetzen|"
+    r"lézard\w*|traducteur\w*|traduit|traduire|"
+    r"lucertol\w*|traduttor\w*|traduce|tradurre|"
+    r"hagedis\w*|vertaler\w*|vertaalt|vertalen|"
+    r"lagart\w*|traductor\w*|traduz\w*|"
+    r"ящір\w*|перекладач\w*|перекладає|"
+    r"jaszczurk\w*|tłumacz\w*|tłumaczy|"
+    r"ödla\w*|översättare\w*|översätter|"
+    r"øgle\w*|oversetter\w*|"
+    r"lisko\w*|kääntäjä\w*|kääntää|"
+    r"kertenkele\w*|çevirmen\w*|çeviriyor|"
     r"蜥蜴|翻译员|翻译|トカゲ|翻訳者|翻訳|도마뱀|번역가|번역"
-    r")(?!\\w)",
+    r")(?!\w)",
     re.IGNORECASE,
 )
 
