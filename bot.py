@@ -553,7 +553,7 @@ async def translation_channels(interaction: discord.Interaction):
 def is_emoji_only(text: str) -> bool:
     """Return True when a message contains only Unicode or custom Discord emoji."""
     # Discord represents custom emoji in message.content as <:name:id> or <a:name:id>.
-    text = re.sub(r"<a?:[A-Za-z0-9_]{2,32}:\\d{17,20}>", "", text).strip()
+    text = re.sub(r"<a?:[A-Za-z0-9_]{2,32}:\d{17,20}>", "", text).strip()
     if not text:
         return True
 
@@ -570,9 +570,9 @@ def is_emoji_only(text: str) -> bool:
         # Keycap emoji: digit, # or *, optional variation selector, then U+20E3.
         if char in "0123456789#*":
             next_index = index + 1
-            if next_index < len(text) and text[next_index] == "\\ufe0f":
+            if next_index < len(text) and text[next_index] == "\ufe0f":
                 next_index += 1
-            if next_index < len(text) and text[next_index] == "\\u20e3":
+            if next_index < len(text) and text[next_index] == "\u20e3":
                 visible_emoji = True
                 index = next_index + 1
                 continue
@@ -590,6 +590,27 @@ def is_emoji_only(text: str) -> bool:
     return visible_emoji
 
 
+def is_single_link(text: str) -> bool:
+    """Return True when a message contains only one URL or Markdown link."""
+    value = text.strip()
+    if not value:
+        return False
+
+    # Discord can display a URL wrapped in angle brackets to suppress embeds.
+    if value.startswith("<") and value.endswith(">"):
+        value = value[1:-1].strip()
+
+    # A Markdown link with no other message content.
+    if re.fullmatch(r"\[[^\]\n]+\]\((?:https?://|www\.)[^)\s]+\)", value, re.IGNORECASE):
+        return True
+
+    # Explicit URLs, www links, and bare domains with an optional path.
+    return bool(re.fullmatch(
+        r"(?:(?:https?://|www\.)\S+|[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?::\d+)?(?:/\S*)?)",
+        value,
+        re.IGNORECASE,
+    ))
+
 @bot.event
 async def on_message(message: discord.Message):
     if message.author.bot or message.guild is None:
@@ -601,7 +622,7 @@ async def on_message(message: discord.Message):
             await message.add_reaction("❤️")
         except (discord.Forbidden, discord.HTTPException):
             log.exception("Could not add heart reaction to message %s", message.id)
-    if not text or is_emoji_only(text):
+    if not text or is_single_link(text) or is_emoji_only(text):
         return
 
     # Translation languages are enabled once for the entire server.
