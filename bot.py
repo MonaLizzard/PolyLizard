@@ -230,8 +230,6 @@ async def translate_message(text, target, source):
     translated = " ".join(part for part in translated_chunks if part).strip()
     log.info("MYMEMORY: %s -> %s (translation completed)", source, target)
     return translated, source
-
-    chunks = split_for_mymemory(text)
     translated_chunks = []
 
     # Keep chunks in their original order; different target languages run concurrently.
