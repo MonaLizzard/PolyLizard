@@ -982,8 +982,36 @@ async def on_message(message: discord.Message):
             source = detect(text)
             log.info("LANGUAGE DETECTED: %s (chars=%s)", source, len(text))
         except LangDetectException:
+            source = None
             log.warning("LANGUAGE DETECTION FAILED: chars=%s", len(text))
-            return
+
+        # langdetect often mistakes very short Cyrillic messages for
+        # Ukrainian, Bulgarian or Macedonian. Russian is PolyLizard's
+        # supported Cyrillic language, so use a conservative fallback
+        # for short Cyrillic text without distinctive Ukrainian/Macedonian letters.
+        cyrillic_letters = [
+            char for char in text
+            if "А" <= char <= "я" or char in "Ёё"
+        ]
+        alphabetic_letters = [char for char in text if char.isalpha()]
+        has_other_cyrillic_markers = any(
+            char.lower() in "іїєґѓќѕјљњџ"
+            for char in text
+        )
+        if (
+            source not in SUPPORTED_CODES
+            and len(text) <= 40
+            and alphabetic_letters
+            and len(cyrillic_letters) / len(alphabetic_letters) >= 0.7
+            and not has_other_cyrillic_markers
+        ):
+            log.info(
+                "LANGUAGE FALLBACK: treating short Cyrillic text as Russian "
+                "(detector=%s, chars=%s)",
+                source or "unknown",
+                len(text),
+            )
+            source = "ru"
 
         if source not in SUPPORTED_CODES:
             log.info("TRANSLATION SKIP: unsupported detected language %s (chars=%s)", source, len(text))
