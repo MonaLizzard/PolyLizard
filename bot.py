@@ -602,8 +602,11 @@ COMMUNITY_SCHEDULE = {
     "morning": (9, 0),
     "word": (12, 0),
     "question": (15, 0),
+    "animal": (19, 0),
     "country": (21, 0),
 }
+
+REDDIT_ANIMAL_URL = "https://www.reddit.com/r/AnimalsBeingDerps/top.json?t=week&limit=50"
 
 COMMUNITY_WORDS = [
     ("уют", "Чувство тепла, спокойствия и защищённости."),
@@ -1050,6 +1053,55 @@ async def send_community_post(channel, content):
         )
 
 
+async def fetch_funny_animal_post():
+    """Pick a safe image post from the public AnimalsBeingDerps subreddit."""
+    if HTTP_SESSION is None or HTTP_SESSION.closed:
+        raise RuntimeError("HTTP session is unavailable")
+
+    headers = {"User-Agent": "PolyLizardDiscordBot/1.0 (daily animal picture)"}
+    async with HTTP_SESSION.get(
+        REDDIT_ANIMAL_URL,
+        headers=headers,
+        timeout=aiohttp.ClientTimeout(total=15),
+    ) as response:
+        response.raise_for_status()
+        payload = await response.json(content_type=None)
+
+    children = payload.get("data", {}).get("children", [])
+    candidates = []
+    for child in children:
+        post = child.get("data", {})
+        image_url = post.get("url", "")
+        if (
+            post.get("post_hint") == "image"
+            and not post.get("over_18", False)
+            and not post.get("is_video", False)
+            and image_url.startswith("https://i.redd.it/")
+            and image_url.lower().split("?")[0].endswith((".jpg", ".jpeg", ".png", ".webp", ".gif"))
+        ):
+            candidates.append(post)
+
+    if not candidates:
+        raise RuntimeError("Reddit returned no suitable animal image posts")
+
+    previous_ids = set(settings.get("recent_animal_post_ids", []))
+    fresh = [post for post in candidates if post.get("id") not in previous_ids]
+    selected = random.choice(fresh or candidates)
+    post_id = selected.get("id")
+    recent_ids = list(previous_ids)
+    if post_id:
+        recent_ids.append(post_id)
+        settings["recent_animal_post_ids"] = recent_ids[-30:]
+
+    return {
+        "title": (selected.get("title") or "Смешное животное дня")[:250],
+        "image_url": selected["url"],
+        "permalink": "https://www.reddit.com" + selected.get("permalink", ""),
+        "author": selected.get("author") or "Reddit",
+        "subreddit": selected.get("subreddit") or "AnimalsBeingDerps",
+    }
+
+
 async def publish_community_activity(guild_key, settings, activity, today):
     channel_id = settings.get("channel_id")
     try:
@@ -1065,6 +1117,18 @@ async def publish_community_activity(guild_key, settings, activity, today):
         return False
 
     try:
+        if activity == "animal":
+            post = await fetch_funny_animal_post()
+            embed = discord.Embed(
+                title=f"🐾 Улыбка дня: {post['title']}",
+                url=post["permalink"],
+                color=discord.Color.blurple(),
+            )
+            embed.set_image(url=post["image_url"])
+            embed.set_footer(text=f"Источник: r/{post['subreddit']} · Автор: u/{post['author']}")
+            await channel.send(embed=embed)
+            return True
+
         if activity == "morning":
             enabled = [
                 code for code in preferences.get(guild_key, [])
@@ -1139,7 +1203,7 @@ async def community_enable(interaction: discord.Interaction, channel: discord.Te
     save_community_settings()
     await interaction.response.send_message(
         f"🌍 Ежедневные активности International Community включены в {channel.mention}.\n"
-        "Публикации: 09:00, 12:00, 15:00 и 21:00 (МСК).",
+        "Публикации: 09:00, 12:00, 15:00, 19:00 и 21:00 (МСК).",
         ephemeral=True,
     )
 
