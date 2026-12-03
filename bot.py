@@ -442,10 +442,10 @@ async def translate_with_yandex(text, target):
 def protect_discord_markup(text):
     """Protect Discord mentions and custom emojis from machine translation."""
     pattern = re.compile(
-        r"<a?:[A-Za-z0-9_]{2,32}:\\d{17,20}>"  # custom emoji
-        r"|<@!?\\d{17,20}>"                    # user mention
-        r"|<@&\\d{17,20}>"                     # role mention
-        r"|<#\\d{17,20}>"                      # channel mention
+        r"<a?:[A-Za-z0-9_]{2,32}:\d{17,20}>"  # custom emoji
+        r"|<@!?\d{17,20}>"                    # user mention
+        r"|<@&\d{17,20}>"                     # role mention
+        r"|<#\d{17,20}>"                      # channel mention
     )
     protected_tokens = {}
 
@@ -1524,7 +1524,7 @@ async def on_message(message: discord.Message):
         # Examples: <:emoji_44:123456789> and <a:animated:123456789>.
         # Keep the original message unchanged for translation.
         detection_source = re.sub(
-            r"<a?:[A-Za-z0-9_~]+:\\d+>",
+            r"<a?:[A-Za-z0-9_~]+:\d+>",
             " ",
             text,
         )
