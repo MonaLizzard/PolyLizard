@@ -597,8 +597,7 @@ intents.message_content = True
 bot = PolyLizardBot(command_prefix="!", intents=intents)
 commands_synced = False
 
-COMMUNITY_SCHEDULE = {
-    "morning": (9, 0),
+COMMUNITY_SCHEDULE = {    "morning": (9, 0),
     "word": (12, 0),
     "question": (15, 0),
     "animal": (19, 0),
@@ -1155,7 +1154,7 @@ async def publish_community_activity(guild_key, settings, activity, today):
                 color=discord.Color.blurple(),
             )
             embed.set_image(url=post["image_url"])
-            embed.set_footer(text=f"Источник: r/{post['subreddit']} · Автор: u/{post['author']}")
+            embed.set_footer(text="Источник: Wikimedia Commons · Оригинал и лицензия — по ссылке")
             await channel.send(embed=embed)
             return True
 
@@ -1197,8 +1196,7 @@ async def community_activities_loop():
         if not isinstance(settings, dict) or not settings.get("enabled"):
             continue
 
-        last_sent = settings.setdefault("last_sent_dates", {})
-        for activity, (hour, minute) in COMMUNITY_SCHEDULE.items():
+        last_sent = settings.setdefault("last_sent_dates", {})        for activity, (hour, minute) in COMMUNITY_SCHEDULE.items():
             if now.hour != hour or now.minute != minute:
                 continue
             if last_sent.get(activity) == today_key:
@@ -1798,13 +1796,3 @@ async def on_message(message: discord.Message):
 
         for chunk in message_chunks[1:]:
             await message.channel.send(
-                chunk,
-                allowed_mentions=discord.AllowedMentions.none(),
-            )
-
-    except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError) as error:
-        log.warning("Translation failed: %s", error)
-    except Exception:
-        log.exception("Unexpected error while translating a message")
-
-bot.run(TOKEN)
