@@ -1194,7 +1194,8 @@ async def community_activities_loop():
         if not isinstance(settings, dict) or not settings.get("enabled"):
             continue
 
-        last_sent = settings.setdefault("last_sent_dates", {})        for activity, (hour, minute) in COMMUNITY_SCHEDULE.items():
+        last_sent = settings.setdefault("last_sent_dates", {})
+        for activity, (hour, minute) in COMMUNITY_SCHEDULE.items():
             if now.hour != hour or now.minute != minute:
                 continue
             if last_sent.get(activity) == today_key:
