@@ -1685,30 +1685,13 @@ async def on_message(message: discord.Message):
                 )
                 source = "ru"
 
-        # Russian-only Cyrillic letters are strong signals even when
-        # langdetect mistakes a short Russian phrase for Macedonian/Bulgarian.
-        has_russian_specific_markers = any(
-            char.lower() in "ёыэ"
-            for char in detection_text
-        )
-        if has_russian_specific_markers and cyrillic_ratio >= 0.5:
+        # This Discord server uses Russian as its only Cyrillic language.
+        # Treat messages written mostly in Cyrillic as Russian instead of
+        # allowing langdetect to misclassify short phrases as Macedonian,
+        # Bulgarian, or another language.
+        if alphabetic_letters and cyrillic_ratio >= 0.5:
             log.info(
-                "LANGUAGE FALLBACK: Russian-specific Cyrillic letters found "
-                "(detector=%s); using ru",
-                source or "unknown",
-            )
-            source = "ru"
-
-        # When Cyrillic clearly dominates and there are no distinctive
-        # non-Russian Cyrillic letters, use Russian as the supported fallback.
-        if (
-            source not in SUPPORTED_CODES
-            and alphabetic_letters
-            and cyrillic_ratio >= 0.7
-            and not has_other_cyrillic_markers
-        ):
-            log.info(
-                "LANGUAGE FALLBACK: treating Cyrillic text as Russian "
+                "LANGUAGE FALLBACK: Cyrillic text treated as Russian "
                 "(detector=%s, chars=%s, cyrillic_ratio=%.2f)",
                 source or "unknown",
                 len(text),
