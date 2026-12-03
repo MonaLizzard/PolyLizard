@@ -3,4 +3,3 @@ aiohttp>=3.9,<4.0
 langdetect==1.0.9
 aiosqlite>=0.20,<1.0
 git+https://github.com/UnBonWhisky/googletrans.git
-aiohttp>=3.9,<4.0
