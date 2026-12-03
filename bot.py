@@ -598,12 +598,12 @@ bot = PolyLizardBot(command_prefix="!", intents=intents)
 commands_synced = False
 
 # Временная глобальная пауза ежедневных активностей.
-COMMUNITY_ACTIVITIES_PAUSED = True
+COMMUNITY_ACTIVITIES_PAUSED = False
 
 COMMUNITY_SCHEDULE = {    "morning": (9, 0),
     "word": (12, 0),
     "question": (15, 0),
-    "animal": (19, 15),
+    "animal": (20, 30),
     "country": (21, 0),
 }
 
