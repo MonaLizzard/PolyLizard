@@ -600,7 +600,7 @@ commands_synced = False
 COMMUNITY_SCHEDULE = {    "morning": (9, 0),
     "word": (12, 0),
     "question": (15, 0),
-    "animal": (19, 10),
+    "animal": (19, 15),
     "country": (21, 0),
 }
 
