@@ -1054,7 +1054,7 @@ async def send_community_post(channel, content):
         )
 
 
-async def fetch_funny_animal_post():
+async def fetch_funny_animal_post(settings):
     """Find a funny animal photo on Wikimedia Commons using its public API."""
     if HTTP_SESSION is None or HTTP_SESSION.closed:
         raise RuntimeError("HTTP session is unavailable")
@@ -1150,7 +1150,7 @@ async def publish_community_activity(guild_key, settings, activity, today):
 
     try:
         if activity == "animal":
-            post = await fetch_funny_animal_post()
+            post = await fetch_funny_animal_post(settings)
             embed = discord.Embed(
                 title=f"🐾 Улыбка дня: {post['title']}",
                 color=discord.Color.blurple(),
