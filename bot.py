@@ -1795,3 +1795,8 @@ async def on_message(message: discord.Message):
 
         for chunk in message_chunks[1:]:
             await message.channel.send(
+                chunk,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+    except Exception:
+        log.exception("Unexpected error while processing message %s", message.id)
