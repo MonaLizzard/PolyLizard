@@ -7,6 +7,7 @@ import os
 import random
 import re
 import time
+from urllib.parse import quote
 import unicodedata
 from datetime import datetime
 from pathlib import Path
@@ -838,6 +839,129 @@ async def community_country_text(today):
         return f"🌍 **Страна дня: {country}**\n{fact}\nИсточник: резервная подборка PolyLizard"
 
 
+DICTIONARY_API_URL = "https://api.dictionaryapi.dev/api/v2/entries/ru"
+DICTIONARY_CACHE_TTL = 30 * 24 * 60 * 60
+
+WIKIDATA_QUESTION_CLASSES = [
+    ("Q571", "книге"),
+    ("Q11424", "фильме"),
+    ("Q7366", "песне"),
+    ("Q515", "городе"),
+    ("Q6256", "стране"),
+    ("Q8502", "горе"),
+    ("Q4022", "реке"),
+    ("Q41176", "здании"),
+    ("Q1004", "картине"),
+]
+
+
+async def community_word_text(today):
+    word, fallback_definition = COMMUNITY_WORDS[today.toordinal() % len(COMMUNITY_WORDS)]
+    dictionary_cache = country_data_cache.setdefault("dictionary", {})
+    cached = dictionary_cache.get(word, {})
+    fetched_at = cached.get("fetched_at", 0) if isinstance(cached, dict) else 0
+    definition = cached.get("definition") if isinstance(cached, dict) else None
+
+    if not definition or time.time() - fetched_at >= DICTIONARY_CACHE_TTL:
+        if HTTP_SESSION is not None and not HTTP_SESSION.closed:
+            try:
+                url = f"{DICTIONARY_API_URL}/{quote(word, safe='')}"
+                async with HTTP_SESSION.get(
+                    url,
+                    headers={"User-Agent": "PolyLizard/1.0 (Discord community bot)"},
+                    timeout=aiohttp.ClientTimeout(total=12),
+                ) as response:
+                    response.raise_for_status()
+                    data = await response.json(content_type=None)
+
+                definitions = []
+                if isinstance(data, list):
+                    for entry in data:
+                        for meaning in entry.get("meanings", []):
+                            for item in meaning.get("definitions", []):
+                                value = item.get("definition", "").strip()
+                                if value and value not in definitions:
+                                    definitions.append(value)
+                if definitions:
+                    definition = definitions[0][:450]
+                    dictionary_cache[word] = {
+                        "fetched_at": time.time(),
+                        "definition": definition,
+                    }
+                    save_country_cache()
+            except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as error:
+                log.warning("Dictionary lookup failed for '%s': %s", word, error)
+
+    definition = definition or fallback_definition
+    source = "Источник: Wiktionary через Free Dictionary API" if cached.get("definition") or definition != fallback_definition else "Источник: резервная подборка PolyLizard"
+    return f"🗣️ **Слово дня: {word}**\\n{definition}\\n{source}"
+
+
+async def community_question_text(today):
+    questions_cache = country_data_cache.setdefault("community_questions", {})
+    day_key = today.isoformat()
+    cached = questions_cache.get(day_key)
+    if isinstance(cached, dict) and cached.get("question"):
+        return cached["question"]
+
+    class_id, topic_type = random.choice(WIKIDATA_QUESTION_CLASSES)
+    sparql = f"""
+    SELECT ?label ?description WHERE {{
+      ?item wdt:P31 wd:{class_id};
+            rdfs:label ?label.
+      FILTER(LANG(?label) = "ru")
+      OPTIONAL {{
+        ?item schema:description ?description.
+        FILTER(LANG(?description) = "ru")
+      }}
+      FILTER(STRLEN(STR(?label)) > 2 && STRLEN(STR(?label)) < 65)
+    }}
+    ORDER BY RAND()
+    LIMIT 1
+    """
+    try:
+        if HTTP_SESSION is None or HTTP_SESSION.closed:
+            raise RuntimeError("HTTP session is not ready")
+
+        headers = {
+            "Accept": "application/sparql-results+json",
+            "User-Agent": "PolyLizard/1.0 (Discord community bot)",
+        }
+        async with HTTP_SESSION.get(
+            WIKIDATA_QUERY_URL,
+            params={"query": sparql, "format": "json"},
+            headers=headers,
+            timeout=aiohttp.ClientTimeout(total=18),
+        ) as response:
+            response.raise_for_status()
+            data = await response.json(content_type=None)
+
+        bindings = data.get("results", {}).get("bindings", [])
+        if bindings:
+            item = bindings[0]
+            label = item.get("label", {}).get("value", "").strip()
+            description = item.get("description", {}).get("value", "").strip()
+            if label:
+                topic = f"**{label}**"
+                if description:
+                    topic += f" — {description[:220]}"
+                question = (
+                    f"💬 **Вопрос дня**\\n"
+                    f"Тема сегодня — {topic}\\n"
+                    f"Что вам известно об этом? Что было бы интересно узнать?"
+                    f"\\nИсточник темы: Wikidata"
+                )
+                questions_cache[day_key] = {"question": question}
+                save_country_cache()
+                return question
+
+        raise ValueError("Wikidata returned no Russian topic")
+    except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError, ValueError) as error:
+        log.warning("Wikidata question lookup failed: %s; using built-in question", error)
+        question = COMMUNITY_QUESTIONS[today.toordinal() % len(COMMUNITY_QUESTIONS)]
+        return f"💬 **Вопрос дня**\\n{question}\\nИсточник: резервная подборка PolyLizard"
+
+
 def save_community_settings():
     try:
         COMMUNITY_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -935,6 +1059,10 @@ async def publish_community_activity(guild_key, settings, activity, today):
         else:
             if activity == "country":
                 base_text = await community_country_text(today)
+            elif activity == "word":
+                base_text = await community_word_text(today)
+            elif activity == "question":
+                base_text = await community_question_text(today)
             else:
                 base_text = community_daily_text(activity, today)
             content = await build_community_translations(base_text, guild_key)
