@@ -439,32 +439,42 @@ async def translate_with_yandex(text, target):
     return "".join(translated_chunks).strip()
 
 
-def protect_custom_emojis(text):
-    """Replace Discord custom emoji markup with stable tokens before translation."""
-    pattern = re.compile(r"<a?:[A-Za-z0-9_]{2,32}:\d{17,20}>")
-    emoji_tokens = {}
+def protect_discord_markup(text):
+    """Protect Discord mentions and custom emojis from machine translation."""
+    pattern = re.compile(
+        r"<a?:[A-Za-z0-9_]{2,32}:\\d{17,20}>"  # custom emoji
+        r"|<@!?\\d{17,20}>"                    # user mention
+        r"|<@&\\d{17,20}>"                     # role mention
+        r"|<#\\d{17,20}>"                      # channel mention
+    )
+    protected_tokens = {}
 
     def replace_match(match):
-        token = f"ZXQPLZEMOJI{len(emoji_tokens):04d}QXZ"
-        emoji_tokens[token] = match.group(0)
+        token = f"ZXQPLZMARKUP{len(protected_tokens):04d}QXZ"
+        protected_tokens[token] = match.group(0)
         return token
 
-    return pattern.sub(replace_match, text), emoji_tokens
+    return pattern.sub(replace_match, text), protected_tokens
 
 
-def restore_custom_emojis(text, emoji_tokens):
-    """Restore exact Discord emoji markup after machine translation."""
-    for token, emoji_markup in emoji_tokens.items():
-        text = re.sub(re.escape(token), lambda _match: emoji_markup, text, flags=re.IGNORECASE)
+def restore_discord_markup(text, protected_tokens):
+    """Restore exact Discord markup after machine translation."""
+    for token, original_markup in protected_tokens.items():
+        text = re.sub(
+            re.escape(token),
+            lambda _match: original_markup,
+            text,
+            flags=re.IGNORECASE,
+        )
     return text
 
 
 async def translate_message(text, target, source):
     """Use cache, then Yandex primary, MyMemory fallback, and Googletrans last."""
     # Protect Discord emoji markup from translation-provider formatting changes.
-    translation_text, emoji_tokens = protect_custom_emojis(text)
+    translation_text, protected_tokens = protect_discord_markup(text)
     # New cache version avoids reusing translations with damaged emoji markup.
-    cache_key = make_translation_cache_key(text, source, target + ":emoji-protected-v1")
+    cache_key = make_translation_cache_key(text, source, target + ":discord-markup-protected-v2")
 
     async with cache_lock:
         cached = get_cached_translation(cache_key)
@@ -549,7 +559,7 @@ async def translate_message(text, target, source):
     if not translated:
         raise RuntimeError("Yandex, MyMemory and Googletrans all failed")
 
-    translated = restore_custom_emojis(translated, emoji_tokens)
+    translated = restore_discord_markup(translated, protected_tokens)
 
     async with cache_lock:
         set_cached_translation(cache_key, translated)
