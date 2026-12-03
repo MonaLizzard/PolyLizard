@@ -861,6 +861,7 @@ async def community_word_text(today):
     cached = dictionary_cache.get(word, {})
     fetched_at = cached.get("fetched_at", 0) if isinstance(cached, dict) else 0
     definition = cached.get("definition") if isinstance(cached, dict) else None
+    external_definition = bool(definition)
 
     if not definition or time.time() - fetched_at >= DICTIONARY_CACHE_TTL:
         if HTTP_SESSION is not None and not HTTP_SESSION.closed:
@@ -884,6 +885,7 @@ async def community_word_text(today):
                                     definitions.append(value)
                 if definitions:
                     definition = definitions[0][:450]
+                    external_definition = True
                     dictionary_cache[word] = {
                         "fetched_at": time.time(),
                         "definition": definition,
@@ -893,7 +895,11 @@ async def community_word_text(today):
                 log.warning("Dictionary lookup failed for '%s': %s", word, error)
 
     definition = definition or fallback_definition
-    source = "Источник: Wiktionary через Free Dictionary API" if isinstance(cached, dict) and cached.get("definition") else ("Источник: Wiktionary через Free Dictionary API" if definition != fallback_definition else "Источник: резервная подборка PolyLizard")
+    source = (
+        "Источник: Wiktionary через Free Dictionary API"
+        if external_definition
+        else "Источник: резервная подборка PolyLizard"
+    )
     return f"🗣️ **Слово дня: {word}**\n{definition}\n{source}"
 
 
