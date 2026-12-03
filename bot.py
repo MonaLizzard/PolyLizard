@@ -47,6 +47,9 @@ LANGUAGES = {
     "Nederlands": "nl",
     "Español": "es",
     "Português": "pt",
+    "Македонски": "mk",
+    "Български": "bg",
+    "Українська": "uk",
 }
 
 SUPPORTED_CODES = set(LANGUAGES.values())
@@ -71,6 +74,9 @@ LANGUAGE_FLAGS = {
     "nl": "🇳🇱",
     "es": "🇪🇸",
     "pt": "🇵🇹",
+    "mk": "🇲🇰",
+    "bg": "🇧🇬",
+    "uk": "🇺🇦",
 }
 
 # Keywords that trigger a heart reaction. Covers the languages currently supported by PolyLizard.
