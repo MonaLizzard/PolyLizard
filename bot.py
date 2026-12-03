@@ -621,17 +621,221 @@ COMMUNITY_QUESTIONS = [
 ]
 
 COMMUNITY_COUNTRIES = [
-    ("Япония", "В Японии есть традиция ханами — любование цветущей сакурой весной. Для многих это время прогулок и встреч на природе."),
-    ("Италия", "Италия известна региональным разнообразием кухни: рецепты пасты, сыра и выпечки заметно отличаются от региона к региону."),
-    ("Нидерланды", "В Нидерландах много велосипедных маршрутов, а велосипеды — привычная часть повседневных поездок во многих городах."),
+    ("Япония", "В Японии есть традиция ханами — любование цветущей сакурой весной."),
+    ("Италия", "Италия известна региональным разнообразием кухни: рецепты заметно отличаются от региона к региону."),
+    ("Нидерланды", "В Нидерландах велосипеды — привычная часть повседневных поездок во многих городах."),
     ("Бразилия", "Бразилия — крупнейшая по площади страна Южной Америки; на её территории находится большая часть Амазонии."),
-    ("Египет", "Египет соединяет Африку и Азию через Синайский полуостров, а река Нил исторически играла важную роль в жизни страны."),
-    ("Индия", "Индия отличается большим языковым и культурным разнообразием; в стране используются десятки крупных языков и множество местных языков."),
-    ("Финляндия", "В Финляндии популярна культура сауны: она считается важной частью отдыха и повседневной жизни."),
-    ("Мексика", "В Мексике находится древний город Теотиуакан, известный монументальными пирамидами Солнца и Луны."),
+    ("Египет", "Египет соединяет Африку и Азию через Синайский полуостров, а Нил исторически играл важную роль в жизни страны."),
+    ("Индия", "Индия отличается большим языковым и культурным разнообразием."),
+    ("Финляндия", "В Финляндии культура сауны считается важной частью отдыха и повседневной жизни."),
+    ("Мексика", "В Мексике находится древний город Теотиуакан, известный монументальными пирамидами."),
     ("Греция", "Греция состоит из тысяч островов и островков, хотя населены далеко не все из них."),
-    ("Новая Зеландия", "Новая Зеландия известна уникальной природой и птицей киви, которая стала одним из символов страны."),
+    ("Новая Зеландия", "Новая Зеландия известна уникальной природой и птицей киви, ставшей одним из символов страны."),
 ]
+
+REST_COUNTRIES_URL = "https://restcountries.com/v3.1/all"
+WIKIDATA_QUERY_URL = "https://query.wikidata.org/sparql"
+COUNTRY_CACHE_FILE = Path(
+    os.getenv("COUNTRY_CACHE_FILE", str(DATA_DIR / "country_data_cache.json"))
+)
+COUNTRY_CACHE_TTL = 7 * 24 * 60 * 60
+WIKIDATA_CACHE_TTL = 30 * 24 * 60 * 60
+
+
+def load_country_cache():
+    try:
+        with COUNTRY_CACHE_FILE.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+        return data if isinstance(data, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except (json.JSONDecodeError, OSError):
+        log.exception("Could not read country data cache")
+        return {}
+
+
+country_data_cache = load_country_cache()
+
+
+def save_country_cache():
+    try:
+        COUNTRY_CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        temporary_file = COUNTRY_CACHE_FILE.with_suffix(".tmp")
+        with temporary_file.open("w", encoding="utf-8") as file:
+            json.dump(country_data_cache, file, ensure_ascii=False)
+        temporary_file.replace(COUNTRY_CACHE_FILE)
+    except OSError:
+        log.exception("Could not save country data cache")
+
+
+def country_flag(cca2):
+    if not isinstance(cca2, str) or len(cca2) != 2 or not cca2.isalpha():
+        return "🌍"
+    return "".join(chr(0x1F1E6 + ord(char.upper()) - ord("A")) for char in cca2)
+
+
+async def fetch_rest_countries():
+    cached = country_data_cache.get("countries", {})
+    fetched_at = cached.get("fetched_at", 0) if isinstance(cached, dict) else 0
+    countries = cached.get("items") if isinstance(cached, dict) else None
+    if (
+        isinstance(countries, list)
+        and countries
+        and time.time() - fetched_at < COUNTRY_CACHE_TTL
+    ):
+        return countries
+
+    if HTTP_SESSION is None or HTTP_SESSION.closed:
+        raise RuntimeError("HTTP session is not ready")
+
+    params = {
+        "fields": (
+            "name,cca2,capital,region,subregion,languages,"
+            "currencies,population,translations"
+        )
+    }
+    async with HTTP_SESSION.get(REST_COUNTRIES_URL, params=params) as response:
+        response.raise_for_status()
+        data = await response.json(content_type=None)
+
+    if not isinstance(data, list) or not data:
+        raise RuntimeError("REST Countries returned an empty country list")
+
+    countries = [
+        item for item in data
+        if isinstance(item, dict)
+        and isinstance(item.get("cca2"), str)
+        and isinstance(item.get("name"), dict)
+    ]
+    countries.sort(
+        key=lambda item: item.get("name", {}).get("common", "").casefold()
+    )
+    if not countries:
+        raise RuntimeError("REST Countries returned no usable countries")
+
+    country_data_cache["countries"] = {
+        "fetched_at": time.time(),
+        "items": countries,
+    }
+    save_country_cache()
+    log.info("REST Countries cache refreshed: %s countries", len(countries))
+    return countries
+
+
+async def fetch_wikidata_country_details(country_code):
+    cached = country_data_cache.setdefault("wikidata", {}).get(country_code, {})
+    fetched_at = cached.get("fetched_at", 0) if isinstance(cached, dict) else 0
+    sites = cached.get("unesco_sites", []) if isinstance(cached, dict) else []
+    if (
+        isinstance(sites, list)
+        and time.time() - fetched_at < WIKIDATA_CACHE_TTL
+    ):
+        return sites
+
+    if HTTP_SESSION is None or HTTP_SESSION.closed:
+        raise RuntimeError("HTTP session is not ready")
+
+    sparql = f"""
+    SELECT ?siteLabel ?siteDescription WHERE {{
+      ?country wdt:P297 "{country_code}".
+      OPTIONAL {{
+        ?site wdt:P17 ?country;
+              wdt:P1435 wd:Q9259.
+        OPTIONAL {{
+          ?site schema:description ?siteDescription.
+          FILTER(LANG(?siteDescription) = "ru" || LANG(?siteDescription) = "en")
+        }}
+      }}
+      SERVICE wikibase:label {{ bd:serviceParam wikibase:language "ru,en". }}
+    }}
+    LIMIT 3
+    """
+    headers = {
+        "Accept": "application/sparql-results+json",
+        "User-Agent": "PolyLizard/1.0 (Discord community bot)",
+    }
+    async with HTTP_SESSION.get(
+        WIKIDATA_QUERY_URL,
+        params={"query": sparql, "format": "json"},
+        headers=headers,
+        timeout=aiohttp.ClientTimeout(total=15),
+    ) as response:
+        response.raise_for_status()
+        data = await response.json(content_type=None)
+
+    bindings = data.get("results", {}).get("bindings", [])
+    sites = []
+    seen = set()
+    for item in bindings:
+        label = item.get("siteLabel", {}).get("value", "").strip()
+        description = item.get("siteDescription", {}).get("value", "").strip()
+        if label and label not in seen:
+            seen.add(label)
+            sites.append({"name": label, "description": description})
+
+    country_data_cache.setdefault("wikidata", {})[country_code] = {
+        "fetched_at": time.time(),
+        "unesco_sites": sites,
+    }
+    save_country_cache()
+    log.info("Wikidata details loaded for %s: %s UNESCO sites", country_code, len(sites))
+    return sites
+
+
+async def community_country_text(today):
+    try:
+        countries = await fetch_rest_countries()
+        country = countries[today.toordinal() % len(countries)]
+        name_data = country.get("name", {})
+        translations = country.get("translations", {})
+        russian_name = translations.get("rus", {}).get("common")
+        name = russian_name or name_data.get("common") or "Неизвестная страна"
+        code = country.get("cca2", "")
+        capital = ", ".join(country.get("capital") or []) or "не указана"
+        region = country.get("region") or "не указан"
+        subregion = country.get("subregion")
+        languages = country.get("languages") or {}
+        language_text = ", ".join(languages.values()) or "не указаны"
+        currencies = country.get("currencies") or {}
+        currency_names = [
+            value.get("name")
+            for value in currencies.values()
+            if isinstance(value, dict) and value.get("name")
+        ]
+        currency_text = ", ".join(currency_names) or "не указана"
+        population = country.get("population")
+        population_text = (
+            f"{population:,}".replace(",", " ")
+            if isinstance(population, int)
+            else "нет данных"
+        )
+
+        lines = [
+            f"{country_flag(code)} **Страна дня: {name}**",
+            f"🏙️ Столица: {capital}",
+            f"🧭 Регион: {region}" + (f" · {subregion}" if subregion else ""),
+            f"🗣️ Языки: {language_text}",
+            f"💱 Валюта: {currency_text}",
+            f"👥 Население: {population_text}",
+        ]
+
+        try:
+            sites = await fetch_wikidata_country_details(code)
+            if sites:
+                lines.append("🏛️ **Объекты Всемирного наследия ЮНЕСКО:**")
+                for site in sites[:2]:
+                    detail = f" — {site['description']}" if site.get("description") else ""
+                    lines.append(f"• {site['name']}{detail}")
+        except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError, ValueError) as error:
+            log.warning("Wikidata lookup failed for %s: %s", code, error)
+
+        lines.append("Источники: REST Countries · Wikidata")
+        return "\\n".join(lines)
+
+    except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError, ValueError) as error:
+        log.warning("REST Countries lookup failed: %s; using built-in country facts", error)
+        country, fact = COMMUNITY_COUNTRIES[today.toordinal() % len(COMMUNITY_COUNTRIES)]
+        return f"🌍 **Страна дня: {country}**\\n{fact}\\nИсточник: резервная подборка PolyLizard"
 
 
 def save_community_settings():
@@ -655,7 +859,7 @@ def community_daily_text(activity, today):
         return f"💬 **Вопрос дня**\n{question}"
     if activity == "country":
         country, fact = COMMUNITY_COUNTRIES[index % len(COMMUNITY_COUNTRIES)]
-        return f"🌍 **Страна дня: {country}**\n{fact}"
+        return f"🌍 **Страна дня: {country}**\\n{fact}"
     raise ValueError(f"Unknown community activity: {activity}")
 
 
@@ -729,7 +933,10 @@ async def publish_community_activity(guild_key, settings, activity, today):
             language = random.choice(enabled or list(MORNING_GREETINGS))
             content = f"{LANGUAGE_FLAGS.get(language, '🌐')} {MORNING_GREETINGS[language]}"
         else:
-            base_text = community_daily_text(activity, today)
+            if activity == "country":
+                base_text = await community_country_text(today)
+            else:
+                base_text = community_daily_text(activity, today)
             content = await build_community_translations(base_text, guild_key)
 
         await send_community_post(channel, content)
