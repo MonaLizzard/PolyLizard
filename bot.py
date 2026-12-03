@@ -1699,6 +1699,24 @@ async def on_message(message: discord.Message):
                 has_other_cyrillic_markers,
             )
 
+        # Short Latin phrases are often misidentified by langdetect
+        # (for example, "Mad cat" may be classified as Catalan).
+        # If the detected language is unsupported and the message is short
+        # and Latin-only, use English as the practical fallback.
+        if (
+            source not in SUPPORTED_CODES
+            and latin_letters
+            and not cyrillic_letters
+            and len(alphabetic_letters) <= 20
+        ):
+            log.info(
+                "LANGUAGE FALLBACK: short Latin text treated as English "
+                "(detector=%s, letters=%s)",
+                source or "unknown",
+                len(alphabetic_letters),
+            )
+            source = "en"
+
         if source not in SUPPORTED_CODES:
             log.info("TRANSLATION SKIP: unsupported detected language %s (chars=%s)", source, len(text))
             return
