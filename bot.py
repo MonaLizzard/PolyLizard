@@ -893,8 +893,8 @@ async def community_word_text(today):
                 log.warning("Dictionary lookup failed for '%s': %s", word, error)
 
     definition = definition or fallback_definition
-    source = "Источник: Wiktionary через Free Dictionary API" if cached.get("definition") or definition != fallback_definition else "Источник: резервная подборка PolyLizard"
-    return f"🗣️ **Слово дня: {word}**\\n{definition}\\n{source}"
+    source = "Источник: Wiktionary через Free Dictionary API" if isinstance(cached, dict) and cached.get("definition") else ("Источник: Wiktionary через Free Dictionary API" if definition != fallback_definition else "Источник: резервная подборка PolyLizard")
+    return f"🗣️ **Слово дня: {word}**\n{definition}\n{source}"
 
 
 async def community_question_text(today):
@@ -904,7 +904,7 @@ async def community_question_text(today):
     if isinstance(cached, dict) and cached.get("question"):
         return cached["question"]
 
-    class_id, topic_type = random.choice(WIKIDATA_QUESTION_CLASSES)
+    class_id, _ = random.choice(WIKIDATA_QUESTION_CLASSES)
     sparql = f"""
     SELECT ?label ?description WHERE {{
       ?item wdt:P31 wd:{class_id};
@@ -946,10 +946,10 @@ async def community_question_text(today):
                 if description:
                     topic += f" — {description[:220]}"
                 question = (
-                    f"💬 **Вопрос дня**\\n"
-                    f"Тема сегодня — {topic}\\n"
+                    f"💬 **Вопрос дня**\n"
+                    f"Тема сегодня — {topic}\n"
                     f"Что вам известно об этом? Что было бы интересно узнать?"
-                    f"\\nИсточник темы: Wikidata"
+                    f"\nИсточник темы: Wikidata"
                 )
                 questions_cache[day_key] = {"question": question}
                 save_country_cache()
@@ -959,7 +959,7 @@ async def community_question_text(today):
     except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError, ValueError) as error:
         log.warning("Wikidata question lookup failed: %s; using built-in question", error)
         question = COMMUNITY_QUESTIONS[today.toordinal() % len(COMMUNITY_QUESTIONS)]
-        return f"💬 **Вопрос дня**\\n{question}\\nИсточник: резервная подборка PolyLizard"
+        return f"💬 **Вопрос дня**\n{question}\nИсточник: резервная подборка PolyLizard"
 
 
 def save_community_settings():
