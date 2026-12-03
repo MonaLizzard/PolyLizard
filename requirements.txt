@@ -1,4 +1,4 @@
 discord.py>=2.4,<3.0
 aiohttp>=3.9,<4.0
 langdetect==1.0.9
-git+https://github.com/UnBonWhisky/googletrans.git
+https://github.com/UnBonWhisky/googletrans/archive/32aa5bc65f2f5e5fbb4334708d5e655529673ef5.zip
