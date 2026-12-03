@@ -28,6 +28,7 @@ DATA_DIR = Path(os.getenv("DATA_DIR", "/app/data"))
 DATA_FILE = Path(os.getenv("DATA_FILE", str(DATA_DIR / "server_languages.json")))
 CHANNELS_FILE = Path(os.getenv("CHANNELS_FILE", str(DATA_DIR / "translation_channels.json")))
 MORNING_FILE = Path(os.getenv("MORNING_FILE", str(DATA_DIR / "morning_settings.json")))
+COMMUNITY_FILE = Path(os.getenv("COMMUNITY_FILE", str(DATA_DIR / "community_settings.json")))
 TRANSLATION_CACHE_FILE = Path(
     os.getenv("TRANSLATION_CACHE_FILE", str(DATA_DIR / "translation_cache.json"))
 )
@@ -63,6 +64,9 @@ MORNING_GREETINGS = {
     "nl": "Goedemorgen! ☀️",
     "es": "¡Buenos días! ☀️",
     "pt": "Bom dia! ☀️",
+    "mk": "Добро утро! ☀️",
+    "bg": "Добро утро! ☀️",
+    "uk": "Доброго ранку! ☀️",
 }
 
 LANGUAGE_FLAGS = {
@@ -157,6 +161,21 @@ def load_morning_settings():
 
 
 morning_settings = load_morning_settings()
+
+
+def load_community_settings():
+    try:
+        with COMMUNITY_FILE.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+            return data if isinstance(data, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except (json.JSONDecodeError, OSError):
+        log.exception("Could not read community activity settings")
+        return {}
+
+
+community_settings = load_community_settings()
 
 
 def load_translation_cache():
@@ -568,114 +587,258 @@ bot = PolyLizardBot(command_prefix="!", intents=intents)
 commands_synced = False
 
 
-@tasks.loop(minutes=1)
-async def morning_greetings_loop():
-    now = datetime.now(MOSCOW_TZ)
-    if now.hour != 9 or now.minute != 0:
-        return
+COMMUNITY_SCHEDULE = {
+    "morning": (9, 0),
+    "word": (12, 0),
+    "question": (15, 0),
+    "country": (21, 0),
+}
 
-    today = now.date().isoformat()
-    for guild_key, settings in list(morning_settings.items()):
+COMMUNITY_WORDS = [
+    ("уют", "Чувство тепла, спокойствия и защищённости."),
+    ("любознательность", "Желание узнавать новое и задавать вопросы."),
+    ("вдохновение", "Состояние, когда появляется желание создавать что-то новое."),
+    ("путешествие", "Поездка в новые места и знакомство с ними."),
+    ("дружелюбие", "Доброе и открытое отношение к окружающим."),
+    ("мелодия", "Последовательность звуков, которая воспринимается как музыкальная тема."),
+    ("необычный", "Такой, который отличается от привычного или ожидаемого."),
+    ("бережно", "Аккуратно, заботливо, стараясь не повредить."),
+    ("сокровище", "Что-то очень ценное, важное или дорогое."),
+    ("впечатление", "Чувство или мысль, которые остаются после события или встречи."),
+]
+
+COMMUNITY_QUESTIONS = [
+    "Какую страну вы мечтаете посетить и почему?",
+    "Какое блюдо из вашей страны стоит попробовать каждому?",
+    "Какой язык вам хотелось бы выучить следующим?",
+    "Какую музыку вы обычно слушаете во время отдыха?",
+    "Как выглядит ваш идеальный выходной?",
+    "Какую книгу, игру или фильм вы могли бы посоветовать другим?",
+    "Какой интересный факт о вашем городе знают не все?",
+    "Если бы можно было на день освоить любой навык, что бы вы выбрали?",
+    "Какой праздник или традицию вашей культуры вы особенно любите?",
+    "Что помогает вам быстро поднять настроение?",
+]
+
+COMMUNITY_COUNTRIES = [
+    ("Япония", "В Японии есть традиция ханами — любование цветущей сакурой весной. Для многих это время прогулок и встреч на природе."),
+    ("Италия", "Италия известна региональным разнообразием кухни: рецепты пасты, сыра и выпечки заметно отличаются от региона к региону."),
+    ("Нидерланды", "В Нидерландах много велосипедных маршрутов, а велосипеды — привычная часть повседневных поездок во многих городах."),
+    ("Бразилия", "Бразилия — крупнейшая по площади страна Южной Америки; на её территории находится большая часть Амазонии."),
+    ("Египет", "Египет соединяет Африку и Азию через Синайский полуостров, а река Нил исторически играла важную роль в жизни страны."),
+    ("Индия", "Индия отличается большим языковым и культурным разнообразием; в стране используются десятки крупных языков и множество местных языков."),
+    ("Финляндия", "В Финляндии популярна культура сауны: она считается важной частью отдыха и повседневной жизни."),
+    ("Мексика", "В Мексике находится древний город Теотиуакан, известный монументальными пирамидами Солнца и Луны."),
+    ("Греция", "Греция состоит из тысяч островов и островков, хотя населены далеко не все из них."),
+    ("Новая Зеландия", "Новая Зеландия известна уникальной природой и птицей киви, которая стала одним из символов страны."),
+]
+
+
+def save_community_settings():
+    try:
+        COMMUNITY_FILE.parent.mkdir(parents=True, exist_ok=True)
+        temporary_file = COMMUNITY_FILE.with_suffix(".tmp")
+        with temporary_file.open("w", encoding="utf-8") as file:
+            json.dump(community_settings, file, ensure_ascii=False, indent=2)
+        temporary_file.replace(COMMUNITY_FILE)
+    except OSError:
+        log.exception("Could not save community activity settings")
+
+
+def community_daily_text(activity, today):
+    index = today.toordinal()
+    if activity == "word":
+        word, definition = COMMUNITY_WORDS[index % len(COMMUNITY_WORDS)]
+        return f"🗣️ **Слово дня: {word}**\\n{definition}"
+    if activity == "question":
+        question = COMMUNITY_QUESTIONS[index % len(COMMUNITY_QUESTIONS)]
+        return f"💬 **Вопрос дня**\\n{question}"
+    if activity == "country":
+        country, fact = COMMUNITY_COUNTRIES[index % len(COMMUNITY_COUNTRIES)]
+        return f"🌍 **Страна дня: {country}**\\n{fact}"
+    raise ValueError(f"Unknown community activity: {activity}")
+
+
+async def build_community_translations(text):
+    enabled = [
+        code for code in preferences.get(current_guild_key, [])
+        if code in SUPPORTED_CODES
+    ]
+    if not enabled:
+        return text
+
+    async def translate_target(target):
+        if target == "ru":
+            return target, text
+        try:
+            translated, _ = await translate_message(text, target, "ru")
+            return target, translated
+        except Exception as error:
+            log.warning("Community post translation failed (ru -> %s): %s", target, error)
+            return target, None
+
+    results = await asyncio.gather(*(translate_target(code) for code in sorted(enabled)))
+    lines = []
+    for language, translated in results:
+        if translated:
+            lines.append(f"{LANGUAGE_FLAGS.get(language, '🌐')} {translated}")
+    return "\\n".join(lines) if lines else text
+
+
+async def send_community_post(channel, content):
+    chunks = []
+    remaining = content.strip()
+    while remaining:
+        if len(remaining) <= 1900:
+            chunks.append(remaining)
+            break
+        split_at = remaining.rfind("\\n", 0, 1900)
+        if split_at < 500:
+            split_at = remaining.rfind(" ", 0, 1900)
+        if split_at < 1:
+            split_at = 1900
+        chunks.append(remaining[:split_at].rstrip())
+        remaining = remaining[split_at:].lstrip()
+    for chunk in chunks:
+        await channel.send(
+            chunk,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+
+
+async def publish_community_activity(guild_key, settings, activity, today):
+    channel_id = settings.get("channel_id")
+    try:
+        channel = bot.get_channel(int(channel_id)) if channel_id else None
+        if channel is None and channel_id:
+            channel = await bot.fetch_channel(int(channel_id))
+    except (TypeError, ValueError, discord.NotFound, discord.Forbidden, discord.HTTPException):
+        log.warning("Community channel unavailable for guild %s", guild_key)
+        return False
+
+    if not isinstance(channel, discord.TextChannel):
+        log.warning("Community target is not a text channel for guild %s", guild_key)
+        return False
+
+    try:
+        if activity == "morning":
+            enabled = [
+                code for code in preferences.get(guild_key, [])
+                if code in MORNING_GREETINGS
+            ]
+            language = random.choice(enabled or list(MORNING_GREETINGS))
+            content = f"{LANGUAGE_FLAGS.get(language, '🌐')} {MORNING_GREETINGS[language]}"
+        else:
+            global current_guild_key
+            current_guild_key = guild_key
+            base_text = community_daily_text(activity, today)
+            content = await build_community_translations(base_text)
+
+        await send_community_post(channel, content)
+        return True
+    except (discord.Forbidden, discord.HTTPException, OSError):
+        log.exception("Could not publish community activity %s for guild %s", activity, guild_key)
+        return False
+    except Exception:
+        log.exception("Unexpected error publishing community activity %s for guild %s", activity, guild_key)
+        return False
+
+
+@tasks.loop(minutes=1)
+async def community_activities_loop():
+    now = datetime.now(MOSCOW_TZ)
+    today = now.date()
+    today_key = today.isoformat()
+
+    for guild_key, settings in list(community_settings.items()):
         if not isinstance(settings, dict) or not settings.get("enabled"):
             continue
-        if settings.get("last_sent_date") == today:
-            continue
 
-        channel_id = settings.get("channel_id")
-        channel = bot.get_channel(int(channel_id)) if channel_id else None
-        if channel is None:
-            try:
-                channel = await bot.fetch_channel(int(channel_id))
-            except (TypeError, ValueError, discord.NotFound, discord.Forbidden, discord.HTTPException):
-                log.warning("Morning greeting channel unavailable for guild %s", guild_key)
+        last_sent = settings.setdefault("last_sent_dates", {})
+        for activity, (hour, minute) in COMMUNITY_SCHEDULE.items():
+            if now.hour != hour or now.minute != minute:
+                continue
+            if last_sent.get(activity) == today_key:
                 continue
 
-        if not isinstance(channel, discord.TextChannel):
-            log.warning("Morning greeting target is not a text channel for guild %s", guild_key)
-            continue
-
-        enabled = [
-            code for code in preferences.get(guild_key, [])
-            if code in MORNING_GREETINGS
-        ]
-        language = random.choice(enabled or list(MORNING_GREETINGS))
-        greeting = f"{LANGUAGE_FLAGS.get(language, '🌐')} {MORNING_GREETINGS[language]}"
-
-        image_files = [
-            path for path in MORNING_IMAGES_DIR.iterdir()
-            if path.is_file() and path.suffix.lower() in {".png", ".jpg", ".jpeg", ".gif", ".webp"}
-        ] if MORNING_IMAGES_DIR.is_dir() else []
-
-        try:
-            if image_files:
-                image_path = random.choice(image_files)
-                await channel.send(greeting, file=discord.File(image_path))
-            else:
-                await channel.send(greeting)
-                log.warning("No images found in %s", MORNING_IMAGES_DIR)
-            settings["last_sent_date"] = today
-            save_morning_settings()
-        except (discord.Forbidden, discord.HTTPException, OSError):
-            log.exception("Could not send morning greeting to guild %s", guild_key)
+            sent = await publish_community_activity(guild_key, settings, activity, today)
+            if sent:
+                last_sent[activity] = today_key
+                save_community_settings()
 
 
-@morning_greetings_loop.before_loop
-async def before_morning_greetings_loop():
+@community_activities_loop.before_loop
+async def before_community_activities_loop():
     await bot.wait_until_ready()
 
 
 @bot.tree.command(
-    name="morning_enable",
-    description="Enable daily morning greetings at 09:00 Moscow time (admins only)",
+    name="community_enable",
+    description="Enable daily International Community activities (admins only)",
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
 @app_commands.checks.has_permissions(administrator=True)
-async def morning_enable(interaction: discord.Interaction, channel: discord.TextChannel):
+async def community_enable(interaction: discord.Interaction, channel: discord.TextChannel):
     guild_key = str(interaction.guild_id)
-    morning_settings[guild_key] = {
+    previous = community_settings.get(guild_key, {})
+    community_settings[guild_key] = {
         "enabled": True,
         "channel_id": str(channel.id),
-        "last_sent_date": morning_settings.get(guild_key, {}).get("last_sent_date"),
+        "last_sent_dates": previous.get("last_sent_dates", {}),
     }
-    save_morning_settings()
+    save_community_settings()
     await interaction.response.send_message(
-        f"☀️ Daily morning greetings enabled in {channel.mention}. They will be sent at 09:00 Moscow time.",
+        f"🌍 Ежедневные активности International Community включены в {channel.mention}.\\n"
+        "Публикации: 09:00, 12:00, 15:00 и 21:00 (МСК).",
         ephemeral=True,
     )
 
 
 @bot.tree.command(
-    name="morning_disable",
-    description="Disable daily morning greetings (admins only)",
+    name="community_disable",
+    description="Disable daily International Community activities (admins only)",
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
 @app_commands.checks.has_permissions(administrator=True)
-async def morning_disable(interaction: discord.Interaction):
+async def community_disable(interaction: discord.Interaction):
     guild_key = str(interaction.guild_id)
-    settings = morning_settings.get(guild_key, {})
+    settings = community_settings.get(guild_key, {})
     settings["enabled"] = False
-    morning_settings[guild_key] = settings
-    save_morning_settings()
-    await interaction.response.send_message("⛔ Daily morning greetings disabled.", ephemeral=True)
+    community_settings[guild_key] = settings
+    save_community_settings()
+    await interaction.response.send_message(
+        "⛔ Ежедневные активности International Community отключены.",
+        ephemeral=True,
+    )
 
 
 @bot.tree.command(
-    name="morning_status",
-    description="Show daily morning greeting settings (admins only)",
+    name="community_status",
+    description="Show daily International Community activity settings (admins only)",
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
 @app_commands.checks.has_permissions(administrator=True)
-async def morning_status(interaction: discord.Interaction):
-    settings = morning_settings.get(str(interaction.guild_id), {})
+async def community_status(interaction: discord.Interaction):
+    settings = community_settings.get(str(interaction.guild_id), {})
     if settings.get("enabled"):
-        channel_text = f"<#{settings.get('channel_id')}>" if settings.get("channel_id") else "channel not set"
-        answer = f"☀️ Morning greetings: enabled\nChannel: {channel_text}\nTime: 09:00 Europe/Moscow"
+        channel_id = settings.get("channel_id")
+        channel_text = f"<#{channel_id}>" if channel_id else "канал не выбран"
+        answer = (
+            f"🌍 **International Community: включено**\\n"
+            f"Канал: {channel_text}\\n"
+            "Расписание (МСК): 09:00 приветствие · 12:00 слово дня · "
+            "15:00 вопрос дня · 21:00 страна дня."
+        )
     else:
-        answer = "Morning greetings are disabled. Use /morning_enable to enable them."
-    await interaction.response.send_message(answer, ephemeral=True)
+        answer = "International Community отключено. Используйте /community_enable."
+    await interaction.response.send_message(
+        answer,
+        ephemeral=True,
+        allowed_mentions=discord.AllowedMentions.none(),
+    )
 
 
 @bot.tree.command(
@@ -746,8 +909,8 @@ async def on_ready():
         await bot.tree.sync()
         commands_synced = True
 
-    if not morning_greetings_loop.is_running():
-        morning_greetings_loop.start()
+    if not community_activities_loop.is_running():
+        community_activities_loop.start()
 
     log.info("PolyLizard is online as %s", bot.user)
 
