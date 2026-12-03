@@ -1648,21 +1648,29 @@ async def on_message(message: discord.Message):
             if translated:
                 prefix = f"-# {LANGUAGE_FLAGS.get(target, '🌐')} "
                 max_text_length = 1900 - len(prefix)
-                remaining = translated.strip()
 
-                while remaining:
-                    if len(remaining) <= max_text_length:
-                        piece = remaining
-                        remaining = ""
-                    else:
-                        split_at = remaining.rfind(" ", 0, max_text_length + 1)
-                        if split_at <= 0:
-                            split_at = max_text_length
-                        piece = remaining[:split_at].rstrip()
-                        remaining = remaining[split_at:].lstrip()
+                # Discord subtext formatting applies line by line, so prefix
+                # every translated line rather than only the first one.
+                for translated_line in translated.strip().splitlines():
+                    remaining = translated_line.strip()
 
-                    if piece:
-                        translation_blocks.append(prefix + piece)
+                    if not remaining:
+                        translation_blocks.append(prefix.rstrip())
+                        continue
+
+                    while remaining:
+                        if len(remaining) <= max_text_length:
+                            piece = remaining
+                            remaining = ""
+                        else:
+                            split_at = remaining.rfind(" ", 0, max_text_length + 1)
+                            if split_at <= 0:
+                                split_at = max_text_length
+                            piece = remaining[:split_at].rstrip()
+                            remaining = remaining[split_at:].lstrip()
+
+                        if piece:
+                            translation_blocks.append(prefix + piece)
 
         if not translation_blocks:
             return
