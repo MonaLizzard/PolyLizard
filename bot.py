@@ -830,12 +830,12 @@ async def community_country_text(today):
             log.warning("Wikidata lookup failed for %s: %s", code, error)
 
         lines.append("Источники: REST Countries · Wikidata")
-        return "\\n".join(lines)
+        return "\n".join(lines)
 
     except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError, ValueError) as error:
         log.warning("REST Countries lookup failed: %s; using built-in country facts", error)
         country, fact = COMMUNITY_COUNTRIES[today.toordinal() % len(COMMUNITY_COUNTRIES)]
-        return f"🌍 **Страна дня: {country}**\\n{fact}\\nИсточник: резервная подборка PolyLizard"
+        return f"🌍 **Страна дня: {country}**\n{fact}\nИсточник: резервная подборка PolyLizard"
 
 
 def save_community_settings():
