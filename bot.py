@@ -978,9 +978,18 @@ async def on_message(message: discord.Message):
     )
 
     try:
-        # Ignore emoji and punctuation during language detection, but keep
-        # the original message unchanged for translation.
-        detection_text = "".join(char for char in text if char.isalpha())
+        # Remove Discord custom emoji markup from the detection copy.
+        # Examples: <:emoji_44:123456789> and <a:animated:123456789>.
+        # Keep the original message unchanged for translation.
+        detection_source = re.sub(
+            r"<a?:[A-Za-z0-9_~]+:\\d+>",
+            " ",
+            text,
+        )
+        # Ignore remaining emoji and punctuation during language detection.
+        detection_text = "".join(
+            char for char in detection_source if char.isalpha()
+        )
         try:
             source = detect(detection_text) if detection_text else None
             log.info(
