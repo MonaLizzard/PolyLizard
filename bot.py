@@ -1150,11 +1150,10 @@ async def publish_community_activity(guild_key, settings, activity, today):
             post = await fetch_funny_animal_post()
             embed = discord.Embed(
                 title=f"🐾 Улыбка дня: {post['title']}",
-                url=post["permalink"],
                 color=discord.Color.blurple(),
             )
             embed.set_image(url=post["image_url"])
-            embed.set_footer(text="Источник: Wikimedia Commons · Оригинал и лицензия — по ссылке")
+            embed.set_footer(text="Источник изображения: Wikimedia Commons")
             await channel.send(embed=embed)
             return True
 
