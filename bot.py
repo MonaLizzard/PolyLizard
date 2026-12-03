@@ -18,6 +18,7 @@ from discord.ext import commands, tasks
 from langdetect import DetectorFactory, LangDetectException, detect
 from googletrans import Translator as GoogleTranslator
 from googletrans import RateLimitError as GoogleRateLimitError
+from translation_cache import TranslationCache
 
 # Make language detection results more consistent.
 DetectorFactory.seed = 0
@@ -149,6 +150,7 @@ translation_semaphore = asyncio.Semaphore(3)
 last_translation_at = {}
 HTTP_SESSION = None
 GOOGLE_TRANSLATOR = None
+TRANSLATION_CACHE = None
 
 
 def save_preferences():
@@ -247,7 +249,16 @@ async def translate_piece(text, source, target):
 
 
 async def translate_message(text, target, source):
-    """Try asynchronous Google Translate first, then fall back to MyMemory."""
+    """Use cached translations before trying Googletrans and MyMemory."""
+    if TRANSLATION_CACHE is not None:
+        try:
+            cached = await TRANSLATION_CACHE.get(text, source, target)
+            if cached:
+                log.info("TRANSLATION CACHE HIT: %s -> %s", source, target)
+                return cached, source
+        except Exception:
+            log.exception("Could not read the SQLite translation cache")
+
     if GOOGLE_TRANSLATOR is not None:
         try:
             result = await GOOGLE_TRANSLATOR.translate(
@@ -258,6 +269,11 @@ async def translate_message(text, target, source):
             translated = (result.text or "").strip()
             if translated:
                 log.info("GOOGLETRANS: %s -> %s", source, target)
+                if TRANSLATION_CACHE is not None:
+                    try:
+                        await TRANSLATION_CACHE.set(text, source, target, translated)
+                    except Exception:
+                        log.exception("Could not write to the SQLite translation cache")
                 return translated, source
             log.warning("Googletrans returned an empty translation (%s -> %s)", source, target)
         except asyncio.CancelledError:
@@ -283,12 +299,17 @@ async def translate_message(text, target, source):
         raise RuntimeError("Both translation services returned an empty result")
 
     log.info("MYMEMORY FALLBACK: %s -> %s", source, target)
+    if TRANSLATION_CACHE is not None:
+        try:
+            await TRANSLATION_CACHE.set(text, source, target, translated)
+        except Exception:
+            log.exception("Could not write to the SQLite translation cache")
     return translated, source
 
 
 class PolyLizardBot(commands.Bot):
     async def setup_hook(self):
-        global HTTP_SESSION, GOOGLE_TRANSLATOR
+        global HTTP_SESSION, GOOGLE_TRANSLATOR, TRANSLATION_CACHE
         timeout = aiohttp.ClientTimeout(total=25)
         connector = aiohttp.TCPConnector(limit=20, limit_per_host=10)
         HTTP_SESSION = aiohttp.ClientSession(
@@ -299,12 +320,17 @@ class PolyLizardBot(commands.Bot):
             timeout=aiohttp.ClientTimeout(total=12),
             connector_limit=10,
         )
+        TRANSLATION_CACHE = TranslationCache(DATA_DIR / "translation_cache.sqlite3")
+        await TRANSLATION_CACHE.open()
 
     async def close(self):
-        global HTTP_SESSION, GOOGLE_TRANSLATOR
+        global HTTP_SESSION, GOOGLE_TRANSLATOR, TRANSLATION_CACHE
         if GOOGLE_TRANSLATOR is not None:
             await GOOGLE_TRANSLATOR.close()
             GOOGLE_TRANSLATOR = None
+        if TRANSLATION_CACHE is not None:
+            await TRANSLATION_CACHE.close()
+            TRANSLATION_CACHE = None
         if HTTP_SESSION is not None and not HTTP_SESSION.closed:
             await HTTP_SESSION.close()
         await super().close()
