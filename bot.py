@@ -183,6 +183,9 @@ translation_semaphore = asyncio.Semaphore(3)
 last_translation_at = {}
 HTTP_SESSION = None
 GOOGLE_TRANSLATOR = None
+YANDEX_URL = "https://api.browser.yandex.com/instaserp/translate"
+YANDEX_LOCK = asyncio.Lock()
+YANDEX_LAST_REQUEST_AT = 0.0
 
 
 def save_preferences():
@@ -332,8 +335,86 @@ async def translate_piece(text, source, target):
     return html.unescape(translated).strip()
 
 
+def split_for_yandex(text, max_units=5000):
+    """Split text into chunks of at most 5000 UTF-16 code units."""
+    chunks = []
+    current = ""
+    units = 0
+    for character in text:
+        character_units = len(character.encode("utf-16-le")) // 2
+        if current and units + character_units > max_units:
+            chunks.append(current)
+            current = ""
+            units = 0
+        current += character
+        units += character_units
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+async def translate_yandex_piece(text, target):
+    """Use Yandex's unofficial browser endpoint. No API key is required."""
+    global YANDEX_LAST_REQUEST_AT
+
+    if HTTP_SESSION is None or HTTP_SESSION.closed:
+        raise RuntimeError("HTTP session is not ready")
+
+    form = {
+        "text": text,
+        "brandID": "int",
+        "statLang": target,
+        "targetLang": "auto",
+        "locale": target,
+        "clid": "2270494",
+        "disable": "serp",
+        "use_llm_srv": "0",
+    }
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/131.0.0.0 Safari/537.36"
+        ),
+        "Accept": "application/json, text/plain, */*",
+    }
+
+    # Serialize requests to this unofficial endpoint and keep a conservative pause.
+    async with YANDEX_LOCK:
+        wait_for = 0.75 - (time.monotonic() - YANDEX_LAST_REQUEST_AT)
+        if wait_for > 0:
+            await asyncio.sleep(wait_for)
+        YANDEX_LAST_REQUEST_AT = time.monotonic()
+
+        async with HTTP_SESSION.post(
+            YANDEX_URL,
+            data=form,
+            headers=headers,
+            allow_redirects=False,
+        ) as response:
+            if response.status in (403, 429):
+                raise RuntimeError(f"Yandex access limited (HTTP {response.status})")
+            response.raise_for_status()
+            data = await response.json(content_type=None)
+
+    if not isinstance(data, list) or not data or not isinstance(data[0], dict):
+        raise RuntimeError("Yandex returned an unexpected response")
+    translated = data[0].get("text")
+    if not isinstance(translated, str) or not translated.strip():
+        raise RuntimeError("Yandex returned an empty translation")
+    return translated.strip()
+
+
+async def translate_with_yandex(text, target):
+    chunks = split_for_yandex(text)
+    translated_chunks = []
+    for chunk in chunks:
+        translated_chunks.append(await translate_yandex_piece(chunk, target))
+    return "".join(translated_chunks).strip()
+
+
 async def translate_message(text, target, source):
-    """Use cached results; try MyMemory first, then Googletrans as fallback."""
+    """Use cache, then MyMemory, Googletrans fallback, and Yandex last."""
     # Version the cache key so old Googletrans-first results are not reused.
     cache_key = make_translation_cache_key(text, source, target + ":mymemory-primary-v1")
 
@@ -401,8 +482,25 @@ async def translate_message(text, target, source):
                 error,
             )
 
+    # Last-resort provider: Yandex web endpoint (unofficial, no API key).
     if not translated:
-        raise RuntimeError("Both MyMemory and Googletrans failed")
+        try:
+            log.info("YANDEX FALLBACK: %s -> %s", source, target)
+            translated = await translate_with_yandex(text, target)
+            if translated:
+                log.info("YANDEX FALLBACK OK: %s -> %s", source, target)
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:
+            log.warning(
+                "Yandex fallback failed (%s -> %s): %s",
+                source,
+                target,
+                error,
+            )
+
+    if not translated:
+        raise RuntimeError("MyMemory, Googletrans and Yandex all failed")
 
     async with cache_lock:
         set_cached_translation(cache_key, translated)
