@@ -321,7 +321,11 @@ class PolyLizardBot(commands.Bot):
             connector_limit=10,
         )
         TRANSLATION_CACHE = TranslationCache(DATA_DIR / "translation_cache.sqlite3")
-        await TRANSLATION_CACHE.open()
+        try:
+            await TRANSLATION_CACHE.open()
+        except Exception:
+            log.exception("SQLite cache is unavailable; translations will continue without caching")
+            TRANSLATION_CACHE = None
 
     async def close(self):
         global HTTP_SESSION, GOOGLE_TRANSLATOR, TRANSLATION_CACHE
