@@ -597,6 +597,9 @@ intents.message_content = True
 bot = PolyLizardBot(command_prefix="!", intents=intents)
 commands_synced = False
 
+# Временная глобальная пауза ежедневных активностей.
+COMMUNITY_ACTIVITIES_PAUSED = True
+
 COMMUNITY_SCHEDULE = {    "morning": (9, 0),
     "word": (12, 0),
     "question": (15, 0),
@@ -1348,7 +1351,9 @@ async def on_ready():
         await bot.tree.sync()
         commands_synced = True
 
-    if not community_activities_loop.is_running():
+    if COMMUNITY_ACTIVITIES_PAUSED:
+        log.info("Community activities are temporarily paused")
+    elif not community_activities_loop.is_running():
         community_activities_loop.start()
 
     log.info("PolyLizard is online as %s", bot.user)
