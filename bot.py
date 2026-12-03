@@ -1542,9 +1542,9 @@ async def on_message(message: discord.Message):
             source = None
             log.warning("LANGUAGE DETECTION FAILED: chars=%s", len(text))
 
-        # langdetect can confuse Russian with Bulgarian/Ukrainian/Macedonian.
-        # When Cyrillic clearly dominates and there are no distinctive
-        # non-Russian Cyrillic letters, use Russian (the supported Cyrillic language).
+        # Mixed Cyrillic/Latin messages can fool langdetect (for example,
+        # "Как с Энн? Who is this Anne?" may be detected as Estonian).
+        # Detect the Cyrillic part separately so the message is not discarded.
         cyrillic_letters = [
             char for char in detection_text
             if "А" <= char <= "я" or char in "Ёё"
@@ -1558,6 +1558,40 @@ async def on_message(message: discord.Message):
             len(cyrillic_letters) / len(alphabetic_letters)
             if alphabetic_letters else 0
         )
+        latin_letters = [
+            char for char in detection_text
+            if ("A" <= char <= "Z") or ("a" <= char <= "z")
+        ]
+        is_mixed_script = bool(cyrillic_letters and latin_letters)
+
+        if is_mixed_script and len(cyrillic_letters) >= 4:
+            cyrillic_text = "".join(cyrillic_letters)
+            try:
+                cyrillic_source = detect(cyrillic_text)
+            except LangDetectException:
+                cyrillic_source = None
+
+            if cyrillic_source in SUPPORTED_CODES:
+                log.info(
+                    "LANGUAGE MIXED-SCRIPT: using Cyrillic segment language %s "
+                    "(detector=%s, cyrillic_letters=%s, latin_letters=%s)",
+                    cyrillic_source,
+                    source,
+                    len(cyrillic_letters),
+                    len(latin_letters),
+                )
+                source = cyrillic_source
+            elif not has_other_cyrillic_markers:
+                log.info(
+                    "LANGUAGE MIXED-SCRIPT FALLBACK: treating Cyrillic segment as Russian "
+                    "(detector=%s, cyrillic_detector=%s)",
+                    source,
+                    cyrillic_source or "unknown",
+                )
+                source = "ru"
+
+        # When Cyrillic clearly dominates and there are no distinctive
+        # non-Russian Cyrillic letters, use Russian as the supported fallback.
         if (
             source not in SUPPORTED_CODES
             and alphabetic_letters
