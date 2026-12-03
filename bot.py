@@ -1710,19 +1710,23 @@ async def on_message(message: discord.Message):
 
         for target, translated in results:
             if translated:
-                prefix = f"-# {LANGUAGE_FLAGS.get(target, '🌐')} "
-                max_text_length = 1900 - len(prefix)
+                first_prefix = f"-# {LANGUAGE_FLAGS.get(target, '🌐')} "
+                continuation_prefix = "-# "
+                flag_pending = True
 
-                # Discord subtext formatting applies line by line, so prefix
-                # every translated line rather than only the first one.
+                # Keep the language flag once per translation; use subtext
+                # formatting on every line without repeating the flag.
                 for translated_line in translated.strip().splitlines():
                     remaining = translated_line.strip()
 
                     if not remaining:
-                        translation_blocks.append(prefix.rstrip())
+                        translation_blocks.append(continuation_prefix.rstrip())
                         continue
 
                     while remaining:
+                        prefix = first_prefix if flag_pending else continuation_prefix
+                        max_text_length = 1900 - len(prefix)
+
                         if len(remaining) <= max_text_length:
                             piece = remaining
                             remaining = ""
@@ -1735,6 +1739,7 @@ async def on_message(message: discord.Message):
 
                         if piece:
                             translation_blocks.append(prefix + piece)
+                            flag_pending = False
 
         if not translation_blocks:
             return
