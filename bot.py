@@ -649,19 +649,19 @@ def community_daily_text(activity, today):
     index = today.toordinal()
     if activity == "word":
         word, definition = COMMUNITY_WORDS[index % len(COMMUNITY_WORDS)]
-        return f"🗣️ **Слово дня: {word}**\\n{definition}"
+        return f"🗣️ **Слово дня: {word}**\n{definition}"
     if activity == "question":
         question = COMMUNITY_QUESTIONS[index % len(COMMUNITY_QUESTIONS)]
-        return f"💬 **Вопрос дня**\\n{question}"
+        return f"💬 **Вопрос дня**\n{question}"
     if activity == "country":
         country, fact = COMMUNITY_COUNTRIES[index % len(COMMUNITY_COUNTRIES)]
-        return f"🌍 **Страна дня: {country}**\\n{fact}"
+        return f"🌍 **Страна дня: {country}**\n{fact}"
     raise ValueError(f"Unknown community activity: {activity}")
 
 
-async def build_community_translations(text):
+async def build_community_translations(text, guild_key):
     enabled = [
-        code for code in preferences.get(current_guild_key, [])
+        code for code in preferences.get(guild_key, [])
         if code in SUPPORTED_CODES
     ]
     if not enabled:
@@ -682,7 +682,7 @@ async def build_community_translations(text):
     for language, translated in results:
         if translated:
             lines.append(f"{LANGUAGE_FLAGS.get(language, '🌐')} {translated}")
-    return "\\n".join(lines) if lines else text
+    return "\n".join(lines) if lines else text
 
 
 async def send_community_post(channel, content):
@@ -692,7 +692,7 @@ async def send_community_post(channel, content):
         if len(remaining) <= 1900:
             chunks.append(remaining)
             break
-        split_at = remaining.rfind("\\n", 0, 1900)
+        split_at = remaining.rfind("\n", 0, 1900)
         if split_at < 500:
             split_at = remaining.rfind(" ", 0, 1900)
         if split_at < 1:
@@ -729,10 +729,8 @@ async def publish_community_activity(guild_key, settings, activity, today):
             language = random.choice(enabled or list(MORNING_GREETINGS))
             content = f"{LANGUAGE_FLAGS.get(language, '🌐')} {MORNING_GREETINGS[language]}"
         else:
-            global current_guild_key
-            current_guild_key = guild_key
             base_text = community_daily_text(activity, today)
-            content = await build_community_translations(base_text)
+            content = await build_community_translations(base_text, guild_key)
 
         await send_community_post(channel, content)
         return True
@@ -789,7 +787,7 @@ async def community_enable(interaction: discord.Interaction, channel: discord.Te
     }
     save_community_settings()
     await interaction.response.send_message(
-        f"🌍 Ежедневные активности International Community включены в {channel.mention}.\\n"
+        f"🌍 Ежедневные активности International Community включены в {channel.mention}.\n"
         "Публикации: 09:00, 12:00, 15:00 и 21:00 (МСК).",
         ephemeral=True,
     )
@@ -827,8 +825,8 @@ async def community_status(interaction: discord.Interaction):
         channel_id = settings.get("channel_id")
         channel_text = f"<#{channel_id}>" if channel_id else "канал не выбран"
         answer = (
-            f"🌍 **International Community: включено**\\n"
-            f"Канал: {channel_text}\\n"
+            f"🌍 **International Community: включено**\n"
+            f"Канал: {channel_text}\n"
             "Расписание (МСК): 09:00 приветствие · 12:00 слово дня · "
             "15:00 вопрос дня · 21:00 страна дня."
         )
