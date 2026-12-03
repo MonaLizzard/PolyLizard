@@ -1805,3 +1805,7 @@ async def on_message(message: discord.Message):
             )
     except Exception:
         log.exception("Unexpected error while processing message %s", message.id)
+
+
+if __name__ == "__main__":
+    bot.run(TOKEN)
