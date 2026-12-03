@@ -12,6 +12,7 @@ A multilingual Discord translation bot written in Python.
 - Daily multilingual morning greetings.
 - Google Translate (unofficial Googletrans client) as the primary translation engine.
 - MyMemory API as a fallback when Googletrans fails or is rate-limited.
+- Persistent SQLite translation cache to avoid repeating successful translations.
 
 ## Requirements
 
@@ -40,7 +41,7 @@ Build and run the included Dockerfile. Configure one of these environment variab
 - DISCORD_BOT_TOKEN or DISCORD_TOKEN: your Discord bot token
 - MYMEMORY_EMAIL: optional MyMemory contact email, if you have one
 
-If the host supports persistent storage, mount the configured DATA_DIR (default: /app/data) so server settings survive restarts.
+If the host supports persistent storage, mount the configured DATA_DIR (default: /app/data) so server settings and the SQLite translation cache survive restarts. The cache database is stored at `/app/data/translation_cache.sqlite3` by default.
 
 ## Translation engines and limitations
 
