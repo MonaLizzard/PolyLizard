@@ -414,9 +414,9 @@ async def translate_with_yandex(text, target):
 
 
 async def translate_message(text, target, source):
-    """Use cache, then MyMemory, Googletrans fallback, and Yandex last."""
-    # Version the cache key so old Googletrans-first results are not reused.
-    cache_key = make_translation_cache_key(text, source, target + ":mymemory-primary-v1")
+    """Use cache, then Yandex primary, MyMemory fallback, and Googletrans last."""
+    # Version the cache key so translations from the previous provider order are not reused.
+    cache_key = make_translation_cache_key(text, source, target + ":yandex-primary-v1")
 
     async with cache_lock:
         cached = get_cached_translation(cache_key)
@@ -426,33 +426,49 @@ async def translate_message(text, target, source):
         return cached, source
 
     log.info("CACHE MISS: %s -> %s", source, target)
-
     translated = None
 
-    # Primary provider: MyMemory.
+    # Primary provider: Yandex unofficial web endpoint (no API key).
     try:
-        log.info("MYMEMORY PRIMARY: %s -> %s", source, target)
-        chunks = split_for_mymemory(text)
-        translated_chunks = []
-        for chunk in chunks:
-            translated_chunks.append(await translate_piece(chunk, source, target))
-
-        translated = " ".join(part for part in translated_chunks if part).strip()
+        log.info("YANDEX PRIMARY: %s -> %s", source, target)
+        translated = await translate_with_yandex(text, target)
         if not translated:
-            raise RuntimeError("MyMemory returned an empty translation")
-
-        log.info("MYMEMORY OK: %s -> %s", source, target)
+            raise RuntimeError("Yandex returned an empty translation")
+        log.info("YANDEX OK: %s -> %s", source, target)
     except asyncio.CancelledError:
         raise
     except Exception as error:
         log.warning(
-            "MyMemory failed (%s -> %s): %s",
+            "Yandex primary failed (%s -> %s): %s",
             source,
             target,
             error,
         )
 
-    # Backup provider: Googletrans, used only if MyMemory fails.
+    # First fallback: MyMemory.
+    if not translated:
+        try:
+            log.info("MYMEMORY FALLBACK: %s -> %s", source, target)
+            chunks = split_for_mymemory(text)
+            translated_chunks = []
+            for chunk in chunks:
+                translated_chunks.append(await translate_piece(chunk, source, target))
+
+            translated = " ".join(part for part in translated_chunks if part).strip()
+            if not translated:
+                raise RuntimeError("MyMemory returned an empty translation")
+            log.info("MYMEMORY FALLBACK OK: %s -> %s", source, target)
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:
+            log.warning(
+                "MyMemory fallback failed (%s -> %s): %s",
+                source,
+                target,
+                error,
+            )
+
+    # Last fallback: Googletrans.
     if not translated and GOOGLE_TRANSLATOR is not None:
         try:
             log.info("GOOGLETRANS FALLBACK: %s -> %s", source, target)
@@ -482,25 +498,8 @@ async def translate_message(text, target, source):
                 error,
             )
 
-    # Last-resort provider: Yandex web endpoint (unofficial, no API key).
     if not translated:
-        try:
-            log.info("YANDEX FALLBACK: %s -> %s", source, target)
-            translated = await translate_with_yandex(text, target)
-            if translated:
-                log.info("YANDEX FALLBACK OK: %s -> %s", source, target)
-        except asyncio.CancelledError:
-            raise
-        except Exception as error:
-            log.warning(
-                "Yandex fallback failed (%s -> %s): %s",
-                source,
-                target,
-                error,
-            )
-
-    if not translated:
-        raise RuntimeError("MyMemory, Googletrans and Yandex all failed")
+        raise RuntimeError("Yandex, MyMemory and Googletrans all failed")
 
     async with cache_lock:
         set_cached_translation(cache_key, translated)
