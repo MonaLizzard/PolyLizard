@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import html
 import json
 import logging
@@ -27,6 +28,11 @@ DATA_DIR = Path(os.getenv("DATA_DIR", "/app/data"))
 DATA_FILE = Path(os.getenv("DATA_FILE", str(DATA_DIR / "server_languages.json")))
 CHANNELS_FILE = Path(os.getenv("CHANNELS_FILE", str(DATA_DIR / "translation_channels.json")))
 MORNING_FILE = Path(os.getenv("MORNING_FILE", str(DATA_DIR / "morning_settings.json")))
+TRANSLATION_CACHE_FILE = Path(
+    os.getenv("TRANSLATION_CACHE_FILE", str(DATA_DIR / "translation_cache.json"))
+)
+TRANSLATION_CACHE_TTL = 30 * 24 * 60 * 60  # 30 days
+TRANSLATION_CACHE_MAX_ENTRIES = 5000
 MORNING_IMAGES_DIR = Path(__file__).resolve().parent / "morning_images"
 MOSCOW_TZ = ZoneInfo("Europe/Moscow")
 MYMEMORY_URL = "https://api.mymemory.translated.net/get"
@@ -145,6 +151,34 @@ def load_morning_settings():
 
 
 morning_settings = load_morning_settings()
+
+
+def load_translation_cache():
+    """Load unexpired translations from persistent JSON storage."""
+    try:
+        with TRANSLATION_CACHE_FILE.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+        if not isinstance(data, dict):
+            return {}
+
+        now = time.time()
+        return {
+            key: item
+            for key, item in data.items()
+            if isinstance(item, dict)
+            and isinstance(item.get("translation"), str)
+            and isinstance(item.get("created_at"), (int, float))
+            and 0 <= now - item["created_at"] < TRANSLATION_CACHE_TTL
+        }
+    except FileNotFoundError:
+        return {}
+    except (json.JSONDecodeError, OSError):
+        log.exception("Could not read translation cache")
+        return {}
+
+
+translation_cache = load_translation_cache()
+cache_lock = asyncio.Lock()
 translation_semaphore = asyncio.Semaphore(3)
 last_translation_at = {}
 HTTP_SESSION = None
@@ -182,6 +216,58 @@ def save_morning_settings():
         temporary_file.replace(MORNING_FILE)
     except OSError:
         log.exception("Could not save morning greeting settings")
+
+
+def make_translation_cache_key(text, source, target):
+    """Hash the input so original Discord messages are not stored in the cache key."""
+    value = json.dumps(
+        [source, target, text],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def get_cached_translation(key):
+    item = translation_cache.get(key)
+    if not item:
+        return None
+
+    age = time.time() - item["created_at"]
+    if age < 0 or age >= TRANSLATION_CACHE_TTL:
+        translation_cache.pop(key, None)
+        return None
+
+    return item["translation"]
+
+
+def save_translation_cache():
+    """Persist cache atomically so a restart does not erase it."""
+    try:
+        TRANSLATION_CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        temporary_file = TRANSLATION_CACHE_FILE.with_suffix(".tmp")
+        with temporary_file.open("w", encoding="utf-8") as file:
+            json.dump(translation_cache, file, ensure_ascii=False, separators=(",", ":"))
+        temporary_file.replace(TRANSLATION_CACHE_FILE)
+    except OSError:
+        log.exception("Could not save translation cache")
+
+
+def set_cached_translation(key, translated):
+    translation_cache[key] = {
+        "translation": translated,
+        "created_at": time.time(),
+    }
+
+    if len(translation_cache) > TRANSLATION_CACHE_MAX_ENTRIES:
+        oldest_keys = sorted(
+            translation_cache,
+            key=lambda cache_key: translation_cache[cache_key]["created_at"],
+        )
+        for old_key in oldest_keys[:len(translation_cache) - TRANSLATION_CACHE_MAX_ENTRIES]:
+            translation_cache.pop(old_key, None)
+
+    save_translation_cache()
 
 
 def split_for_mymemory(text, max_bytes=450):
@@ -247,7 +333,19 @@ async def translate_piece(text, source, target):
 
 
 async def translate_message(text, target, source):
-    """Try asynchronous Google Translate first, then fall back to MyMemory."""
+    """Use cached results; otherwise try Googletrans, then MyMemory fallback."""
+    cache_key = make_translation_cache_key(text, source, target)
+
+    async with cache_lock:
+        cached = get_cached_translation(cache_key)
+
+    if cached is not None:
+        log.info("CACHE HIT: %s -> %s", source, target)
+        return cached, source
+
+    log.info("CACHE MISS: %s -> %s", source, target)
+
+    translated = None
     if GOOGLE_TRANSLATOR is not None:
         try:
             result = await GOOGLE_TRANSLATOR.translate(
@@ -258,8 +356,8 @@ async def translate_message(text, target, source):
             translated = (result.text or "").strip()
             if translated:
                 log.info("GOOGLETRANS: %s -> %s", source, target)
-                return translated, source
-            log.warning("Googletrans returned an empty translation (%s -> %s)", source, target)
+            else:
+                log.warning("Googletrans returned an empty translation (%s -> %s)", source, target)
         except asyncio.CancelledError:
             raise
         except GoogleRateLimitError as error:
@@ -272,17 +370,22 @@ async def translate_message(text, target, source):
                 error,
             )
 
-    log.info("Trying MyMemory fallback: %s -> %s", source, target)
-    chunks = split_for_mymemory(text)
-    translated_chunks = []
-    for chunk in chunks:
-        translated_chunks.append(await translate_piece(chunk, source, target))
-
-    translated = " ".join(part for part in translated_chunks if part).strip()
     if not translated:
-        raise RuntimeError("Both translation services returned an empty result")
+        log.info("Trying MyMemory fallback: %s -> %s", source, target)
+        chunks = split_for_mymemory(text)
+        translated_chunks = []
+        for chunk in chunks:
+            translated_chunks.append(await translate_piece(chunk, source, target))
 
-    log.info("MYMEMORY FALLBACK: %s -> %s", source, target)
+        translated = " ".join(part for part in translated_chunks if part).strip()
+        if not translated:
+            raise RuntimeError("Both translation services returned an empty result")
+
+        log.info("MYMEMORY FALLBACK: %s -> %s", source, target)
+
+    async with cache_lock:
+        set_cached_translation(cache_key, translated)
+
     return translated, source
 
 
