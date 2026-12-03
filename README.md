@@ -4,11 +4,14 @@ A multilingual Discord translation bot written in Python.
 
 ## Features
 
-- Members choose a preferred translation language with /language.
 - Automatic source-language detection.
+- Server-wide target-language configuration by administrators.
+- Optional per-channel translation.
 - Translations are posted as replies to the original message.
-- Supported target languages: Russian, English, German, French, Italian, and Dutch.
-- Preferences are stored in languages.json.
+- Supported target languages: Russian, English, German, French, Italian, Dutch, Spanish, and Portuguese.
+- Daily multilingual morning greetings.
+- Google Translate (unofficial Googletrans client) as the primary translation engine.
+- MyMemory API as a fallback when Googletrans fails or is rate-limited.
 
 ## Requirements
 
@@ -32,19 +35,23 @@ Never commit your Discord token to GitHub.
 
 ## Hosting
 
-Build and run the included Dockerfile. Configure this environment variable:
+Build and run the included Dockerfile. Configure one of these environment variables:
 
-- DISCORD_TOKEN: your Discord bot token
+- DISCORD_BOT_TOKEN or DISCORD_TOKEN: your Discord bot token
+- MYMEMORY_EMAIL: optional MyMemory contact email, if you have one
 
-If the host supports persistent storage, mount it for languages.json so member preferences survive restarts.
+If the host supports persistent storage, mount the configured DATA_DIR (default: /app/data) so server settings survive restarts.
 
-## Translation service and limits
+## Translation engines and limitations
 
-The first version uses the MyMemory translation API. Anonymous use is limited to 5,000 characters per day. Each request is limited to 500 bytes, so the bot splits longer messages into smaller requests.
+PolyLizard tries Googletrans first. Googletrans is an unofficial client for Google Translate's web interface, not the official Google Cloud Translation API. It is not guaranteed to be available, unlimited, or stable; Google may rate-limit requests or change its interface.
 
-MyMemory is a community translation service, so translations may be imperfect. Avoid using this bot for private or sensitive messages: message text is sent to the external translation provider.
+If Googletrans fails, PolyLizard tries MyMemory. MyMemory requests are split to stay below the service's request-size limit. Anonymous MyMemory usage is subject to daily quotas and other service limits.
 
-Official documentation:
-- https://mymemory.translated.net/doc/spec.php
-- https://mymemory.translated.net/doc/usagelimits.php
-- https://mymemory.translated.net/terms-and-conditions
+Both providers receive message text for translation. Do not use the bot to translate private or sensitive information.
+
+Documentation:
+- Googletrans fork: https://github.com/UnBonWhisky/googletrans
+- MyMemory API: https://mymemory.translated.net/doc/spec.php
+- MyMemory usage limits: https://mymemory.translated.net/doc/usagelimits.php
+- MyMemory terms: https://mymemory.translated.net/terms-and-conditions

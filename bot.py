@@ -16,6 +16,8 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 from langdetect import DetectorFactory, LangDetectException, detect
+from googletrans import Translator as GoogleTranslator
+from googletrans import RateLimitError as GoogleRateLimitError
 
 # Make language detection results more consistent.
 DetectorFactory.seed = 0
@@ -146,6 +148,7 @@ morning_settings = load_morning_settings()
 translation_semaphore = asyncio.Semaphore(3)
 last_translation_at = {}
 HTTP_SESSION = None
+GOOGLE_TRANSLATOR = None
 
 
 def save_preferences():
@@ -244,28 +247,64 @@ async def translate_piece(text, source, target):
 
 
 async def translate_message(text, target, source):
-    """Translate with MyMemory only."""
+    """Try asynchronous Google Translate first, then fall back to MyMemory."""
+    if GOOGLE_TRANSLATOR is not None:
+        try:
+            result = await GOOGLE_TRANSLATOR.translate(
+                text,
+                dest=target,
+                src=source,
+            )
+            translated = (result.text or "").strip()
+            if translated:
+                log.info("GOOGLETRANS: %s -> %s", source, target)
+                return translated, source
+            log.warning("Googletrans returned an empty translation (%s -> %s)", source, target)
+        except asyncio.CancelledError:
+            raise
+        except GoogleRateLimitError as error:
+            log.warning("Googletrans rate limit reached: %s", error)
+        except Exception as error:
+            log.warning(
+                "Googletrans failed (%s -> %s): %s",
+                source,
+                target,
+                error,
+            )
+
+    log.info("Trying MyMemory fallback: %s -> %s", source, target)
     chunks = split_for_mymemory(text)
     translated_chunks = []
     for chunk in chunks:
         translated_chunks.append(await translate_piece(chunk, source, target))
+
     translated = " ".join(part for part in translated_chunks if part).strip()
-    log.info("MYMEMORY: %s -> %s (translation completed)", source, target)
+    if not translated:
+        raise RuntimeError("Both translation services returned an empty result")
+
+    log.info("MYMEMORY FALLBACK: %s -> %s", source, target)
     return translated, source
 
 
 class PolyLizardBot(commands.Bot):
     async def setup_hook(self):
-        global HTTP_SESSION
+        global HTTP_SESSION, GOOGLE_TRANSLATOR
         timeout = aiohttp.ClientTimeout(total=25)
         connector = aiohttp.TCPConnector(limit=20, limit_per_host=10)
         HTTP_SESSION = aiohttp.ClientSession(
             timeout=timeout,
             connector=connector,
         )
+        GOOGLE_TRANSLATOR = GoogleTranslator(
+            timeout=aiohttp.ClientTimeout(total=12),
+            connector_limit=10,
+        )
 
     async def close(self):
-        global HTTP_SESSION
+        global HTTP_SESSION, GOOGLE_TRANSLATOR
+        if GOOGLE_TRANSLATOR is not None:
+            await GOOGLE_TRANSLATOR.close()
+            GOOGLE_TRANSLATOR = None
         if HTTP_SESSION is not None and not HTTP_SESSION.closed:
             await HTTP_SESSION.close()
         await super().close()
