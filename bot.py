@@ -1710,6 +1710,29 @@ async def on_message(message: discord.Message):
                 has_other_cyrillic_markers,
             )
 
+        # Short Latin phrases are often misclassified by langdetect
+        # (for example, "Mad cat" may be labelled Catalan). For a small,
+        # explicit set of common English words, use English only when every
+        # token is recognised; otherwise keep the safe skip behaviour.
+        if source not in SUPPORTED_CODES and latin_letters and len(latin_letters) <= 20:
+            english_short_words = {
+                "a", "about", "after", "again", "all", "am", "an", "and",
+                "are", "as", "at", "bad", "be", "beautiful", "big", "bird",
+                "boy", "but", "cat", "cool", "crazy", "cute", "day", "do",
+                "dog", "good", "great", "happy", "he", "hello", "her",
+                "here", "hey", "hi", "his", "how", "i", "is", "it", "love",
+                "mad", "man", "me", "my", "no", "not", "of", "oh", "ok",
+                "on", "one", "or", "our", "please", "pretty", "sad", "she",
+                "small", "so", "the", "this", "to", "very", "we", "what",
+                "who", "why", "yes", "you", "your",
+            }
+            short_tokens = re.findall(r"[a-z]+", "".join(latin_letters).lower())
+            if short_tokens and all(token in english_short_words for token in short_tokens):
+                source = "en"
+                log.info(
+                    "LANGUAGE FALLBACK: short Latin phrase matched English word list"
+                )
+
         if source not in SUPPORTED_CODES:
             log.info(
                 "TRANSLATION SKIP: no supported source language detected "
