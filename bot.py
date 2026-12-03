@@ -603,7 +603,7 @@ COMMUNITY_ACTIVITIES_PAUSED = False
 COMMUNITY_SCHEDULE = {    "morning": (9, 0),
     "word": (12, 0),
     "question": (15, 0),
-    "animal": (20, 30),
+    "animal": (20, 45),
     "country": (21, 0),
 }
 
