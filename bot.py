@@ -419,10 +419,32 @@ async def translate_with_yandex(text, target):
     return "".join(translated_chunks).strip()
 
 
+def protect_custom_emojis(text):
+    """Replace Discord custom emoji markup with stable tokens before translation."""
+    pattern = re.compile(r"<a?:[A-Za-z0-9_~]{1,32}:\\d{17,20}>")
+    emoji_tokens = {}
+
+    def replace_match(match):
+        token = f"ZXQPLZEMOJI{len(emoji_tokens):04d}QXZ"
+        emoji_tokens[token] = match.group(0)
+        return token
+
+    return pattern.sub(replace_match, text), emoji_tokens
+
+
+def restore_custom_emojis(text, emoji_tokens):
+    """Restore exact Discord emoji markup after machine translation."""
+    for token, emoji_markup in emoji_tokens.items():
+        text = re.sub(re.escape(token), lambda _match: emoji_markup, text, flags=re.IGNORECASE)
+    return text
+
+
 async def translate_message(text, target, source):
     """Use cache, then Yandex primary, MyMemory fallback, and Googletrans last."""
-    # Version the cache key so translations from the previous provider order are not reused.
-    cache_key = make_translation_cache_key(text, source, target + ":yandex-primary-v1")
+    # Protect Discord emoji markup from translation-provider formatting changes.
+    translation_text, emoji_tokens = protect_custom_emojis(text)
+    # New cache version avoids reusing translations with damaged emoji markup.
+    cache_key = make_translation_cache_key(text, source, target + ":emoji-protected-v1")
 
     async with cache_lock:
         cached = get_cached_translation(cache_key)
@@ -437,7 +459,7 @@ async def translate_message(text, target, source):
     # Primary provider: Yandex unofficial web endpoint (no API key).
     try:
         log.info("YANDEX PRIMARY: %s -> %s", source, target)
-        translated = await translate_with_yandex(text, target)
+        translated = await translate_with_yandex(translation_text, target)
         if not translated:
             raise RuntimeError("Yandex returned an empty translation")
         log.info("YANDEX OK: %s -> %s", source, target)
@@ -455,7 +477,7 @@ async def translate_message(text, target, source):
     if not translated:
         try:
             log.info("MYMEMORY FALLBACK: %s -> %s", source, target)
-            chunks = split_for_mymemory(text)
+            chunks = split_for_mymemory(translation_text)
             translated_chunks = []
             for chunk in chunks:
                 translated_chunks.append(await translate_piece(chunk, source, target))
@@ -479,7 +501,7 @@ async def translate_message(text, target, source):
         try:
             log.info("GOOGLETRANS FALLBACK: %s -> %s", source, target)
             result = await GOOGLE_TRANSLATOR.translate(
-                text,
+                translation_text,
                 dest=target,
                 src=source,
             )
@@ -506,6 +528,8 @@ async def translate_message(text, target, source):
 
     if not translated:
         raise RuntimeError("Yandex, MyMemory and Googletrans all failed")
+
+    translated = restore_custom_emojis(translated, emoji_tokens)
 
     async with cache_lock:
         set_cached_translation(cache_key, translated)
