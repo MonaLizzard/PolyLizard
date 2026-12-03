@@ -333,8 +333,9 @@ async def translate_piece(text, source, target):
 
 
 async def translate_message(text, target, source):
-    """Use cached results; otherwise try Googletrans, then MyMemory fallback."""
-    cache_key = make_translation_cache_key(text, source, target)
+    """Use cached results; try MyMemory first, then Googletrans as fallback."""
+    # Version the cache key so old Googletrans-first results are not reused.
+    cache_key = make_translation_cache_key(text, source, target + ":mymemory-primary-v1")
 
     async with cache_lock:
         cached = get_cached_translation(cache_key)
@@ -346,32 +347,10 @@ async def translate_message(text, target, source):
     log.info("CACHE MISS: %s -> %s", source, target)
 
     translated = None
-    if GOOGLE_TRANSLATOR is not None:
-        try:
-            result = await GOOGLE_TRANSLATOR.translate(
-                text,
-                dest=target,
-                src=source,
-            )
-            translated = (result.text or "").strip()
-            if translated:
-                log.info("GOOGLETRANS: %s -> %s", source, target)
-            else:
-                log.warning("Googletrans returned an empty translation (%s -> %s)", source, target)
-        except asyncio.CancelledError:
-            raise
-        except GoogleRateLimitError as error:
-            log.warning("Googletrans rate limit reached: %s", error)
-        except Exception as error:
-            log.warning(
-                "Googletrans failed (%s -> %s): %s",
-                source,
-                target,
-                error,
-            )
 
-    if not translated:
-        log.info("Trying MyMemory fallback: %s -> %s", source, target)
+    # Primary provider: MyMemory.
+    try:
+        log.info("MYMEMORY PRIMARY: %s -> %s", source, target)
         chunks = split_for_mymemory(text)
         translated_chunks = []
         for chunk in chunks:
@@ -379,9 +358,51 @@ async def translate_message(text, target, source):
 
         translated = " ".join(part for part in translated_chunks if part).strip()
         if not translated:
-            raise RuntimeError("Both translation services returned an empty result")
+            raise RuntimeError("MyMemory returned an empty translation")
 
-        log.info("MYMEMORY FALLBACK: %s -> %s", source, target)
+        log.info("MYMEMORY OK: %s -> %s", source, target)
+    except asyncio.CancelledError:
+        raise
+    except Exception as error:
+        log.warning(
+            "MyMemory failed (%s -> %s): %s",
+            source,
+            target,
+            error,
+        )
+
+    # Backup provider: Googletrans, used only if MyMemory fails.
+    if not translated and GOOGLE_TRANSLATOR is not None:
+        try:
+            log.info("GOOGLETRANS FALLBACK: %s -> %s", source, target)
+            result = await GOOGLE_TRANSLATOR.translate(
+                text,
+                dest=target,
+                src=source,
+            )
+            translated = (result.text or "").strip()
+            if translated:
+                log.info("GOOGLETRANS FALLBACK OK: %s -> %s", source, target)
+            else:
+                log.warning(
+                    "Googletrans returned an empty translation (%s -> %s)",
+                    source,
+                    target,
+                )
+        except asyncio.CancelledError:
+            raise
+        except GoogleRateLimitError as error:
+            log.warning("Googletrans rate limit reached: %s", error)
+        except Exception as error:
+            log.warning(
+                "Googletrans fallback failed (%s -> %s): %s",
+                source,
+                target,
+                error,
+            )
+
+    if not translated:
+        raise RuntimeError("Both MyMemory and Googletrans failed")
 
     async with cache_lock:
         set_cached_translation(cache_key, translated)
