@@ -978,40 +978,58 @@ async def on_message(message: discord.Message):
     )
 
     try:
+        # Ignore emoji and punctuation during language detection, but keep
+        # the original message unchanged for translation.
+        detection_text = "".join(char for char in text if char.isalpha())
         try:
-            source = detect(text)
-            log.info("LANGUAGE DETECTED: %s (chars=%s)", source, len(text))
+            source = detect(detection_text) if detection_text else None
+            log.info(
+                "LANGUAGE DETECTED: %s (chars=%s, letters=%s)",
+                source, len(text), len(detection_text)
+            )
         except LangDetectException:
             source = None
             log.warning("LANGUAGE DETECTION FAILED: chars=%s", len(text))
 
-        # langdetect often mistakes very short Cyrillic messages for
-        # Ukrainian, Bulgarian or Macedonian. Russian is PolyLizard's
-        # supported Cyrillic language, so use a conservative fallback
-        # for short Cyrillic text without distinctive Ukrainian/Macedonian letters.
+        # langdetect can confuse Russian with Bulgarian/Ukrainian/Macedonian.
+        # When Cyrillic clearly dominates and there are no distinctive
+        # non-Russian Cyrillic letters, use Russian (the supported Cyrillic language).
         cyrillic_letters = [
-            char for char in text
+            char for char in detection_text
             if "А" <= char <= "я" or char in "Ёё"
         ]
-        alphabetic_letters = [char for char in text if char.isalpha()]
+        alphabetic_letters = list(detection_text)
         has_other_cyrillic_markers = any(
             char.lower() in "іїєґѓќѕјљњџ"
-            for char in text
+            for char in detection_text
+        )
+        cyrillic_ratio = (
+            len(cyrillic_letters) / len(alphabetic_letters)
+            if alphabetic_letters else 0
         )
         if (
             source not in SUPPORTED_CODES
-            and len(text) <= 40
             and alphabetic_letters
-            and len(cyrillic_letters) / len(alphabetic_letters) >= 0.7
+            and cyrillic_ratio >= 0.7
             and not has_other_cyrillic_markers
         ):
             log.info(
-                "LANGUAGE FALLBACK: treating short Cyrillic text as Russian "
-                "(detector=%s, chars=%s)",
+                "LANGUAGE FALLBACK: treating Cyrillic text as Russian "
+                "(detector=%s, chars=%s, cyrillic_ratio=%.2f)",
                 source or "unknown",
                 len(text),
+                cyrillic_ratio,
             )
             source = "ru"
+        elif source not in SUPPORTED_CODES:
+            log.info(
+                "LANGUAGE FALLBACK NOT USED: detector=%s, letters=%s, "
+                "cyrillic_ratio=%.2f, other_markers=%s",
+                source or "unknown",
+                len(alphabetic_letters),
+                cyrillic_ratio,
+                has_other_cyrillic_markers,
+            )
 
         if source not in SUPPORTED_CODES:
             log.info("TRANSLATION SKIP: unsupported detected language %s (chars=%s)", source, len(text))
