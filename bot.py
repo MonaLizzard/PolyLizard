@@ -421,7 +421,7 @@ async def translate_with_yandex(text, target):
 
 def protect_custom_emojis(text):
     """Replace Discord custom emoji markup with stable tokens before translation."""
-    pattern = re.compile(r"<a?:[A-Za-z0-9_~]{1,32}:\\d{17,20}>")
+    pattern = re.compile(r"<a?:[A-Za-z0-9_]{2,32}:\d{17,20}>")
     emoji_tokens = {}
 
     def replace_match(match):
