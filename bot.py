@@ -942,37 +942,55 @@ async def on_message(message: discord.Message):
             await message.add_reaction("❤️")
         except (discord.Forbidden, discord.HTTPException):
             log.exception("Could not add heart reaction to message %s", message.id)
-    if not text or is_single_link(text) or is_emoji_only(text):
+    if not text:
+        return
+    if is_single_link(text):
+        log.info("TRANSLATION SKIP: single link in channel %s", message.channel.id)
+        return
+    if is_emoji_only(text):
+        log.info("TRANSLATION SKIP: emoji-only message in channel %s", message.channel.id)
         return
 
-    # Translation languages are enabled once for the entire server.
     target_languages = {
         code for code in preferences.get(str(message.guild.id), [])
         if code in SUPPORTED_CODES
     }
-
     if not target_languages:
+        log.info("TRANSLATION SKIP: no enabled languages for guild %s", message.guild.id)
         return
 
-    # Only translate messages in channels explicitly enabled by an administrator.
     allowed_channel_ids = enabled_channels.get(str(message.guild.id), [])
     if str(message.channel.id) not in allowed_channel_ids:
+        log.info("TRANSLATION SKIP: channel %s is not enabled (guild %s)", message.channel.id, message.guild.id)
         return
 
-    # A small cooldown helps avoid flooding the free translation service.
     now = time.monotonic()
     user_id = message.author.id
-    if now - last_translation_at.get(user_id, 0) < 2:
+    elapsed = now - last_translation_at.get(user_id, 0)
+    if elapsed < 2:
+        log.info("TRANSLATION SKIP: user cooldown (user %s, %.2fs remaining)", user_id, 2 - elapsed)
         return
     last_translation_at[user_id] = now
+
+    log.info(
+        "TRANSLATION RECEIVED: guild=%s channel=%s chars=%s enabled=%s",
+        message.guild.id, message.channel.id, len(text), ",".join(sorted(target_languages))
+    )
 
     try:
         try:
             source = detect(text)
+            log.info("LANGUAGE DETECTED: %s (chars=%s)", source, len(text))
         except LangDetectException:
+            log.warning("LANGUAGE DETECTION FAILED: chars=%s", len(text))
             return
 
         if source not in SUPPORTED_CODES:
+            log.info("TRANSLATION SKIP: unsupported detected language %s (chars=%s)", source, len(text))
+            return
+
+        if len(target_languages - {source}) == 0:
+            log.info("TRANSLATION SKIP: source language %s is the only enabled target", source)
             return
 
         # Translate into different languages concurrently.
