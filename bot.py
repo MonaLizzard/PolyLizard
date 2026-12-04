@@ -362,7 +362,7 @@ def is_duplicate_perceptual_hash(image_hash):
     current = int(image_hash, 16)
     for previous_hash in posted_entity_image_phashes:
         try:
-            if (current ^ int(previous_hash, 16)).bit_count() <= 5:
+            if bin(current ^ int(previous_hash, 16)).count("1") <= 5:
                 return True
         except ValueError:
             continue
