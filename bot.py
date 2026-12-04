@@ -16,6 +16,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import aiohttp
+from PIL import Image
 import discord
 from discord import app_commands
 from discord.ext import commands, tasks
@@ -318,31 +319,78 @@ entity_image_tasks = set()
 ENTITY_IMAGE_HISTORY_FILE = DATA_DIR / "entity_image_history.json"
 ENTITY_IMAGE_HISTORY_LIMIT = 1000
 posted_entity_image_hashes = set()
+posted_entity_image_phashes = []
 try:
     if ENTITY_IMAGE_HISTORY_FILE.exists():
         with ENTITY_IMAGE_HISTORY_FILE.open("r", encoding="utf-8") as history_file:
             history_data = json.load(history_file)
+        # Read the previous SHA-only list format for backward compatibility.
         if isinstance(history_data, list):
             posted_entity_image_hashes = {
                 item for item in history_data if isinstance(item, str)
             }
-except (OSError, json.JSONDecodeError):
+        elif isinstance(history_data, dict):
+            posted_entity_image_hashes = set(history_data.get("sha256", []))
+            posted_entity_image_phashes = [
+                item for item in history_data.get("phash", [])
+                if isinstance(item, str)
+            ]
+except (OSError, json.JSONDecodeError, TypeError):
     log.warning("Could not load entity image history; starting with an empty history")
 
 
-def remember_entity_image(image_hash):
-    """Persist a bounded history of image content hashes."""
+def get_perceptual_image_hash(image_bytes):
+    """Build a 64-bit visual fingerprint that survives resizing/re-encoding."""
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as image:
+            image.seek(0)
+            pixels = list(image.convert("L").resize((8, 8)).getdata())
+        average = sum(pixels) / len(pixels)
+        value = 0
+        for pixel in pixels:
+            value = (value << 1) | int(pixel >= average)
+        return f"{value:016x}"
+    except Exception as error:
+        log.debug("Could not calculate perceptual image hash: %s", error)
+        return None
+
+
+def is_duplicate_perceptual_hash(image_hash):
+    """Treat visually near-identical images as duplicates."""
+    if not image_hash:
+        return False
+    current = int(image_hash, 16)
+    for previous_hash in posted_entity_image_phashes:
+        try:
+            if (current ^ int(previous_hash, 16)).bit_count() <= 5:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def remember_entity_image(image_hash, perceptual_hash):
+    """Persist bounded exact and perceptual image histories."""
     posted_entity_image_hashes.add(image_hash)
+    if perceptual_hash:
+        posted_entity_image_phashes.append(perceptual_hash)
+
     if len(posted_entity_image_hashes) > ENTITY_IMAGE_HISTORY_LIMIT:
         posted_entity_image_hashes.pop()
+    posted_entity_image_phashes[:] = posted_entity_image_phashes[-ENTITY_IMAGE_HISTORY_LIMIT:]
+
     try:
         ENTITY_IMAGE_HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
         temporary_file = ENTITY_IMAGE_HISTORY_FILE.with_suffix(".tmp")
         with temporary_file.open("w", encoding="utf-8") as history_file:
-            json.dump(sorted(posted_entity_image_hashes), history_file)
+            json.dump({
+                "sha256": sorted(posted_entity_image_hashes),
+                "phash": posted_entity_image_phashes,
+            }, history_file)
         temporary_file.replace(ENTITY_IMAGE_HISTORY_FILE)
     except OSError:
         log.exception("Could not save entity image history")
+
 
 class YandexImagesStateParser(HTMLParser):
     """Extract the embedded image-search state from Yandex's public HTML page."""
@@ -798,10 +846,14 @@ async def maybe_post_entity_image(message, text):
                     # Hash the downloaded bytes, not just the URL: different
                     # search engines often expose the same photo under different URLs.
                     image_hash = hashlib.sha256(image_bytes).hexdigest()
-                    if image_hash in posted_entity_image_hashes:
+                    perceptual_hash = get_perceptual_image_hash(image_bytes)
+                    if (
+                        image_hash in posted_entity_image_hashes
+                        or is_duplicate_perceptual_hash(perceptual_hash)
+                    ):
                         log.info(
-                            "ENTITY IMAGE DUPLICATE SKIP: provider=%s query=%r hash=%s",
-                            provider, query, image_hash[:12],
+                            "ENTITY IMAGE DUPLICATE SKIP: provider=%s query=%r sha=%s phash=%s",
+                            provider, query, image_hash[:12], perceptual_hash,
                         )
                         continue
 
@@ -818,7 +870,7 @@ async def maybe_post_entity_image(message, text):
                         ),
                         allowed_mentions=discord.AllowedMentions.none(),
                     )
-                    remember_entity_image(image_hash)
+                    remember_entity_image(image_hash, perceptual_hash)
                     last_entity_image_at[cooldown_key] = time.monotonic()
                     log.info("ENTITY IMAGE POSTED: query=%r source=%s Images hash=%s",
                              query, provider, image_hash[:12])
