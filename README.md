@@ -4,14 +4,38 @@ A multilingual Discord translation bot written in Python.
 
 ## Features
 
-- Automatic source-language detection.
-- Server-wide target-language configuration by administrators.
+- Automatic source-language detection with supported-language filtering.
+- Automatic translation into server-enabled languages.
 - Optional per-channel translation.
 - Translations are posted as replies to the original message.
-- Supported target languages: Russian, English, German, French, Italian, Dutch, Spanish, and Portuguese.
-- Daily multilingual morning greetings.
-- Google Translate (unofficial Googletrans client) as the primary translation engine.
-- MyMemory API as a fallback when Googletrans fails or is rate-limited.
+- Edited source messages update their existing translations instead of creating duplicates.
+- Discord custom emoji and mention markup are protected during translation.
+- Per-server special-terms glossary with slash commands.
+- Translation cache with persistent storage.
+- Optional image lookup for messages containing a short animal, city, or country name. Matching images are posted without a caption.
+- Daily community activities (Moscow time):
+  - 09:00 — morning greeting
+  - 12:00 — word of the day
+  - 15:00 — question of the day
+  - 20:45 — funny animal picture
+  - 21:00 — country of the day
+- Administrative slash commands for language settings, channel settings, glossary management, cache clearing, and community activities.
+
+## Supported languages
+
+Russian, English, German, French, Italian, Dutch, Spanish, and Portuguese.
+
+## Translation engines
+
+PolyLizard tries translation providers in this order:
+
+1. Yandex — primary provider.
+2. Googletrans — first fallback.
+3. MyMemory — final fallback.
+
+Googletrans is an unofficial client for Google Translate's web interface, not the official Google Cloud Translation API. It is not guaranteed to be available, unlimited, or stable; Google may rate-limit requests or change its interface.
+
+MyMemory usage is subject to daily quotas and other service limits. Requests are split to stay below the service's request-size limit.
 
 ## Requirements
 
@@ -38,20 +62,21 @@ Never commit your Discord token to GitHub.
 Build and run the included Dockerfile. Configure one of these environment variables:
 
 - DISCORD_BOT_TOKEN or DISCORD_TOKEN: your Discord bot token
-- MYMEMORY_EMAIL: optional MyMemory contact email, if you have one
+- MYMEMORY_EMAIL: optional MyMemory contact email
 
-If the host supports persistent storage, mount the configured DATA_DIR (default: /app/data) so server settings survive restarts.
+If the host supports persistent storage, mount the configured DATA_DIR (default: /app/data) so server settings, glossary entries, translation mappings, and caches survive restarts.
 
-## Translation engines and limitations
+## Privacy and limitations
 
-PolyLizard tries Googletrans first. Googletrans is an unofficial client for Google Translate's web interface, not the official Google Cloud Translation API. It is not guaranteed to be available, unlimited, or stable; Google may rate-limit requests or change its interface.
+Translation providers receive message text for translation. Wikidata and Wikimedia Commons are queried for entity-image lookup and community information. Do not use the bot to translate private or sensitive information.
 
-If Googletrans fails, PolyLizard tries MyMemory. MyMemory requests are split to stay below the service's request-size limit. Anonymous MyMemory usage is subject to daily quotas and other service limits.
+The entity-image feature only attempts a lookup for short messages that look like a standalone name. Results depend on Wikidata classification and Wikimedia Commons availability.
 
-Both providers receive message text for translation. Do not use the bot to translate private or sensitive information.
+## Documentation
 
-Documentation:
 - Googletrans fork: https://github.com/UnBonWhisky/googletrans
 - MyMemory API: https://mymemory.translated.net/doc/spec.php
 - MyMemory usage limits: https://mymemory.translated.net/doc/usagelimits.php
 - MyMemory terms: https://mymemory.translated.net/terms-and-conditions
+- Wikidata API: https://www.wikidata.org/wiki/Wikidata:Data_access
+- Wikimedia Commons API: https://www.mediawiki.org/wiki/API:Main_page
