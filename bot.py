@@ -33,6 +33,9 @@ COMMUNITY_FILE = Path(os.getenv("COMMUNITY_FILE", str(DATA_DIR / "community_sett
 TRANSLATION_CACHE_FILE = Path(
     os.getenv("TRANSLATION_CACHE_FILE", str(DATA_DIR / "translation_cache.json"))
 )
+TRANSLATION_MESSAGES_FILE = Path(
+    os.getenv("TRANSLATION_MESSAGES_FILE", str(DATA_DIR / "translation_messages.json"))
+)
 TRANSLATION_CACHE_TTL = 30 * 24 * 60 * 60  # 30 days
 TRANSLATION_CACHE_MAX_ENTRIES = 5000
 MORNING_IMAGES_DIR = Path(__file__).resolve().parent / "morning_images"
@@ -195,6 +198,57 @@ def load_translation_cache():
 
 
 translation_cache = load_translation_cache()
+
+
+def load_translation_messages():
+    try:
+        with TRANSLATION_MESSAGES_FILE.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+        if not isinstance(data, dict):
+            return {}
+        return {
+            str(message_id): [int(item) for item in message_ids]
+            for message_id, message_ids in data.items()
+            if isinstance(message_ids, list)
+        }
+    except FileNotFoundError:
+        return {}
+    except (json.JSONDecodeError, OSError, TypeError, ValueError):
+        log.exception("Could not read translation message map")
+        return {}
+
+
+translation_messages = load_translation_messages()
+
+
+def save_translation_messages():
+    try:
+        TRANSLATION_MESSAGES_FILE.parent.mkdir(parents=True, exist_ok=True)
+        temporary_file = TRANSLATION_MESSAGES_FILE.with_suffix(".tmp")
+        with temporary_file.open("w", encoding="utf-8") as file:
+            json.dump(translation_messages, file, ensure_ascii=False)
+        temporary_file.replace(TRANSLATION_MESSAGES_FILE)
+    except OSError:
+        log.exception("Could not save translation message map")
+
+
+async def remove_translation_messages(original_message_id, channel):
+    message_ids = translation_messages.pop(str(original_message_id), [])
+    save_translation_messages()
+    for message_id in message_ids:
+        try:
+            translated_message = await channel.fetch_message(message_id)
+            await translated_message.delete()
+        except discord.NotFound:
+            continue
+        except (discord.Forbidden, discord.HTTPException):
+            log.exception(
+                "Could not remove translated message %s for original %s",
+                message_id,
+                original_message_id,
+            )
+
+
 cache_lock = asyncio.Lock()
 translation_semaphore = asyncio.Semaphore(3)
 last_translation_at = {}
@@ -1602,8 +1656,7 @@ def is_single_link(text: str) -> bool:
         re.IGNORECASE,
     ))
 
-@bot.event
-async def on_message(message: discord.Message):
+async def process_message(message: discord.Message, is_edit=False):
     if message.author.bot or message.guild is None:
         return
 
@@ -1614,12 +1667,18 @@ async def on_message(message: discord.Message):
         except (discord.Forbidden, discord.HTTPException):
             log.exception("Could not add heart reaction to message %s", message.id)
     if not text:
+        if is_edit:
+            await remove_translation_messages(message.id, message.channel)
         return
     if is_single_link(text):
         log.info("TRANSLATION SKIP: single link in channel %s", message.channel.id)
+        if is_edit:
+            await remove_translation_messages(message.id, message.channel)
         return
     if is_emoji_only(text):
         log.info("TRANSLATION SKIP: emoji-only message in channel %s", message.channel.id)
+        if is_edit:
+            await remove_translation_messages(message.id, message.channel)
         return
 
     target_languages = {
@@ -1628,20 +1687,25 @@ async def on_message(message: discord.Message):
     }
     if not target_languages:
         log.info("TRANSLATION SKIP: no enabled languages for guild %s", message.guild.id)
+        if is_edit:
+            await remove_translation_messages(message.id, message.channel)
         return
 
     allowed_channel_ids = enabled_channels.get(str(message.guild.id), [])
     if str(message.channel.id) not in allowed_channel_ids:
         log.info("TRANSLATION SKIP: channel %s is not enabled (guild %s)", message.channel.id, message.guild.id)
+        if is_edit:
+            await remove_translation_messages(message.id, message.channel)
         return
 
-    now = time.monotonic()
-    user_id = message.author.id
-    elapsed = now - last_translation_at.get(user_id, 0)
-    if elapsed < 2:
-        log.info("TRANSLATION SKIP: user cooldown (user %s, %.2fs remaining)", user_id, 2 - elapsed)
-        return
-    last_translation_at[user_id] = now
+    if not is_edit:
+        now = time.monotonic()
+        user_id = message.author.id
+        elapsed = now - last_translation_at.get(user_id, 0)
+        if elapsed < 2:
+            log.info("TRANSLATION SKIP: user cooldown (user %s, %.2fs remaining)", user_id, 2 - elapsed)
+            return
+        last_translation_at[user_id] = now
 
     log.info(
         "TRANSLATION RECEIVED: guild=%s channel=%s chars=%s enabled=%s",
@@ -1846,6 +1910,8 @@ async def on_message(message: discord.Message):
                             flag_pending = False
 
         if not translation_blocks:
+            if is_edit:
+                await remove_translation_messages(message.id, message.channel)
             return
 
         # Pack whole translation lines into messages under Discord's 2,000-char limit.
@@ -1864,20 +1930,105 @@ async def on_message(message: discord.Message):
         if current_chunk:
             message_chunks.append(current_chunk)
 
-        # Reply to the original message once, then send any remaining parts normally.
-        await message.reply(
-            message_chunks[0],
-            mention_author=False,
-            allowed_mentions=discord.AllowedMentions.none(),
-        )
+        # On edits, update the existing translation messages instead of posting duplicates.
+        existing_ids = translation_messages.get(str(message.id), []) if is_edit else []
+        updated_ids = []
 
-        for chunk in message_chunks[1:]:
-            await message.channel.send(
-                chunk,
-                allowed_mentions=discord.AllowedMentions.none(),
-            )
+        for index, chunk in enumerate(message_chunks):
+            translated_message = None
+            if index < len(existing_ids):
+                try:
+                    translated_message = await message.channel.fetch_message(existing_ids[index])
+                    await translated_message.edit(
+                        content=chunk,
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                except discord.NotFound:
+                    translated_message = None
+                except (discord.Forbidden, discord.HTTPException):
+                    log.exception(
+                        "Could not edit translated message %s for original %s",
+                        existing_ids[index],
+                        message.id,
+                    )
+                    translated_message = None
+
+            if translated_message is None:
+                if index == 0 and not updated_ids and not existing_ids:
+                    translated_message = await message.reply(
+                        chunk,
+                        mention_author=False,
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                else:
+                    translated_message = await message.channel.send(
+                        chunk,
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+
+            updated_ids.append(translated_message.id)
+
+        # Remove old continuation messages if the edited text now needs fewer chunks.
+        for old_id in existing_ids[len(message_chunks):]:
+            try:
+                old_message = await message.channel.fetch_message(old_id)
+                await old_message.delete()
+            except discord.NotFound:
+                continue
+            except (discord.Forbidden, discord.HTTPException):
+                log.exception(
+                    "Could not delete obsolete translated message %s for original %s",
+                    old_id,
+                    message.id,
+                )
+
+        translation_messages[str(message.id)] = updated_ids
+        save_translation_messages()
+        log.info(
+            "TRANSLATIONS %s: original=%s updated_messages=%s",
+            "UPDATED" if is_edit else "SAVED",
+            message.id,
+            len(updated_ids),
+        )
     except Exception:
         log.exception("Unexpected error while processing message %s", message.id)
+
+
+@bot.event
+async def on_message(message: discord.Message):
+    await process_message(message, is_edit=False)
+
+
+@bot.event
+async def on_raw_message_edit(payload: discord.RawMessageUpdateEvent):
+    # Ignore edits to messages authored by bots or messages outside servers.
+    message = payload.cached_message
+    if message is None:
+        channel = bot.get_channel(payload.channel_id)
+        if channel is None:
+            try:
+                channel = await bot.fetch_channel(payload.channel_id)
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                return
+        if not isinstance(channel, (discord.TextChannel, discord.Thread)):
+            return
+        try:
+            message = await channel.fetch_message(payload.message_id)
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            return
+
+    if message.guild is None or message.author.bot:
+        return
+
+    log.info("MESSAGE EDIT RECEIVED: message=%s", message.id)
+    await process_message(message, is_edit=True)
+
+
+@bot.event
+async def on_raw_message_delete(payload: discord.RawMessageDeleteEvent):
+    # Forget the mapping when the original is deleted; translated posts are left intact.
+    if translation_messages.pop(str(payload.message_id), None) is not None:
+        save_translation_messages()
 
 
 if __name__ == "__main__":
