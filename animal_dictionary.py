@@ -8,6 +8,8 @@ import unicodedata
 from pathlib import Path
 
 _DICTIONARY_PATH = Path(__file__).resolve().with_name("animal_dictionary.json")
+_RUNTIME_CACHE_PATH = Path("/app/data/animal_dictionary_cache.json")
+_LOCAL_CACHE_PATH = Path(__file__).resolve().with_name("animal_dictionary_cache.json")
 _ANIMALS = None
 _GBIF_API = "https://api.gbif.org/v1"
 _GBIF_CACHE = {}
@@ -52,16 +54,63 @@ def _normalize(value):
     return re.sub(r"\s+", " ", value).strip()
 
 
+def _merge_record(existing, incoming):
+    _merge_names(existing.setdefault("names", {}), incoming.get("names", {}))
+    for alias in incoming.get("synonyms", []):
+        if alias and _normalize(alias) not in {
+            _normalize(value) for value in existing.setdefault("synonyms", [])
+        }:
+            existing["synonyms"].append(alias)
+    for field in ("gbif_key", "source", "image_query", "group"):
+        if incoming.get(field) and not existing.get(field):
+            existing[field] = incoming[field]
+    return existing
+
+
 def _load_animals():
     global _ANIMALS
     if _ANIMALS is not None:
         return _ANIMALS
+
     try:
         with _DICTIONARY_PATH.open("r", encoding="utf-8") as file:
             data = json.load(file)
-        _ANIMALS = data if isinstance(data, list) else []
+        animals = data if isinstance(data, list) else []
     except (OSError, json.JSONDecodeError):
-        _ANIMALS = []
+        animals = []
+
+    # Runtime discoveries are stored separately from the GitHub seed file.
+    # Bothost keeps /app/data across bot restarts and deployments.
+    for cache_path in (_RUNTIME_CACHE_PATH, _LOCAL_CACHE_PATH):
+        try:
+            with cache_path.open("r", encoding="utf-8") as file:
+                cached_records = json.load(file)
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(cached_records, list):
+            continue
+        for incoming in cached_records:
+            if not isinstance(incoming, dict):
+                continue
+            scientific_name = _normalize(incoming.get("scientific_name"))
+            gbif_key = incoming.get("gbif_key")
+            existing = next(
+                (
+                    item for item in animals
+                    if (gbif_key and item.get("gbif_key") == gbif_key)
+                    or (
+                        scientific_name
+                        and _normalize(item.get("scientific_name")) == scientific_name
+                    )
+                ),
+                None,
+            )
+            if existing:
+                _merge_record(existing, incoming)
+            else:
+                animals.append(incoming)
+
+    _ANIMALS = animals
     return _ANIMALS
 
 
@@ -140,11 +189,17 @@ async def _store_animal_record(record):
         else:
             animals.append(record)
 
-        temporary_path = _DICTIONARY_PATH.with_suffix(".json.tmp")
+        cache_path = _RUNTIME_CACHE_PATH
+        try:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            cache_path = _LOCAL_CACHE_PATH
+
+        temporary_path = cache_path.with_suffix(".json.tmp")
         with temporary_path.open("w", encoding="utf-8") as file:
             json.dump(animals, file, ensure_ascii=False, indent=2)
             file.write("\n")
-        temporary_path.replace(_DICTIONARY_PATH)
+        temporary_path.replace(cache_path)
         _ANIMALS = animals
         return existing or record
 
