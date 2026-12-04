@@ -677,29 +677,69 @@ async def is_food_taxon(candidate):
         return False
 
 
-RUSSIAN_FOOD_WIKI_API = "https://ru.wikipedia.org/w/api.php"
-RUSSIAN_FOOD_WIKI_CACHE_SECONDS = 60 * 60
-russian_food_wiki_cache = {}
+FOOD_WIKIPEDIA_SOURCES = {
+    "ru": {
+        "api": "https://ru.wikipedia.org/w/api.php",
+        "markers": ("блюд", "кухн", "пищ", "продукт питания", "напитк",
+                    "десерт", "выпечк", "закуск", "соус", "фрукт",
+                    "овощ", "мяс", "рыб", "молочн"),
+    },
+    "en": {
+        "api": "https://en.wikipedia.org/w/api.php",
+        "markers": ("food", "cuisine", "dish", "dessert", "beverage",
+                    "drink", "baked", "pastry", "fruit", "vegetable",
+                    "meat", "seafood", "sauce", "ingredient"),
+    },
+    "it": {
+        "api": "https://it.wikipedia.org/w/api.php",
+        "markers": ("cibo", "alimento", "cucina", "piatto", "dolce",
+                    "bevanda", "frutta", "verdura", "carne", "pesce",
+                    "salsa", "pasta", "pane"),
+    },
+    "nl": {
+        "api": "https://nl.wikipedia.org/w/api.php",
+        "markers": ("voedsel", "voeding", "keuken", "gerecht", "maaltijd",
+                    "dessert", "drank", "gebak", "fruit", "groente",
+                    "vlees", "vis", "saus", "ingrediënt"),
+    },
+}
+FOOD_WIKIPEDIA_CACHE_SECONDS = 60 * 60
+food_wikipedia_cache = {}
 
 
-async def is_food_in_russian_wikipedia(candidate):
-    """Confirm unfamiliar Russian food names using categories in Russian Wikipedia."""
-    cache_key = unicodedata.normalize("NFKC", candidate).casefold()
-    cached = russian_food_wiki_cache.get(cache_key)
-    now = time.monotonic()
-    if cached and now - cached[0] < RUSSIAN_FOOD_WIKI_CACHE_SECONDS:
-        return cached[1]
-
-    if HTTP_SESSION is None or HTTP_SESSION.closed:
-        return False
-
+async def is_food_in_wikipedia(candidate, language, source):
+    """Check a Wikipedia language edition using search results and food categories."""
     try:
         async with HTTP_SESSION.get(
-            RUSSIAN_FOOD_WIKI_API,
+            source["api"],
             params={
                 "action": "query",
-                "titles": candidate,
-                "redirects": 1,
+                "list": "search",
+                "srsearch": candidate,
+                "srlimit": 5,
+                "format": "json",
+                "formatversion": 2,
+            },
+            headers={
+                "Accept": "application/json",
+                "User-Agent": "PolyLizard Discord bot (food name validation)",
+            },
+            timeout=aiohttp.ClientTimeout(total=7),
+        ) as response:
+            response.raise_for_status()
+            search_payload = await response.json(content_type=None)
+
+        results = search_payload.get("query", {}).get("search", [])
+        page_ids = [str(item.get("pageid")) for item in results if item.get("pageid")]
+        if not page_ids:
+            log.info("WIKIPEDIA FOOD CHECK: lang=%s candidate=%r results=0", language, candidate)
+            return False
+
+        async with HTTP_SESSION.get(
+            source["api"],
+            params={
+                "action": "query",
+                "pageids": "|".join(page_ids),
                 "prop": "categories",
                 "clshow": "!hidden",
                 "cllimit": "max",
@@ -708,51 +748,65 @@ async def is_food_in_russian_wikipedia(candidate):
             },
             headers={
                 "Accept": "application/json",
-                "User-Agent": "PolyLizard Discord bot (Russian food name validation)",
+                "User-Agent": "PolyLizard Discord bot (food name validation)",
             },
             timeout=aiohttp.ClientTimeout(total=7),
         ) as response:
             response.raise_for_status()
-            payload = await response.json(content_type=None)
+            category_payload = await response.json(content_type=None)
 
-        pages = payload.get("query", {}).get("pages", [])
-        food_category_markers = (
-            "блюд", "кухн", "пищ", "продукт питания", "напитк",
-            "десерт", "выпечк", "закуск", "соус", "фрукт",
-            "овощ", "мяс", "рыб", "молочн",
-        )
         matched_category = None
-        for page in pages:
-            if page.get("missing"):
-                continue
+        markers = source["markers"]
+        for page in category_payload.get("query", {}).get("pages", []):
             for category in page.get("categories", []):
                 title = str(category.get("title", "")).casefold()
-                if any(marker in title for marker in food_category_markers):
+                if any(marker in title for marker in markers):
                     matched_category = title
                     break
             if matched_category:
                 break
 
         is_food = matched_category is not None
-        russian_food_wiki_cache[cache_key] = (time.monotonic(), is_food)
         log.info(
-            "RUSSIAN WIKIPEDIA FOOD CHECK: candidate=%r food=%s category=%r",
-            candidate, is_food, matched_category
+            "WIKIPEDIA FOOD CHECK: lang=%s candidate=%r food=%s category=%r",
+            language, candidate, is_food, matched_category
         )
         return is_food
     except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, TypeError) as error:
-        log.warning("RUSSIAN WIKIPEDIA FOOD CHECK FAILED for %r: %s", candidate, error)
+        log.warning("WIKIPEDIA FOOD CHECK FAILED: lang=%s candidate=%r error=%s",
+                    language, candidate, error)
         return False
 
 
+async def is_food_in_wikipedia_sources(candidate):
+    """Check Russian, English, Italian and Dutch Wikipedia editions in parallel."""
+    cache_key = unicodedata.normalize("NFKC", candidate).casefold()
+    cached = food_wikipedia_cache.get(cache_key)
+    now = time.monotonic()
+    if cached and now - cached[0] < FOOD_WIKIPEDIA_CACHE_SECONDS:
+        return cached[1]
+
+    if HTTP_SESSION is None or HTTP_SESSION.closed:
+        return False
+
+    checks = [
+        is_food_in_wikipedia(candidate, language, source)
+        for language, source in FOOD_WIKIPEDIA_SOURCES.items()
+    ]
+    results = await asyncio.gather(*checks, return_exceptions=True)
+    is_food = any(result is True for result in results)
+    food_wikipedia_cache[cache_key] = (time.monotonic(), is_food)
+    return is_food
+
+
 async def extract_dynamic_food_image_query(text):
-    """Recognize unfamiliar foods using FoodOn and Russian Wikipedia."""
+    """Recognize unfamiliar foods using FoodOn and four Wikipedia editions."""
     candidate = get_unknown_food_candidate(text)
     if not candidate:
         return None
     if await is_food_taxon(candidate):
         return candidate
-    if await is_food_in_russian_wikipedia(candidate):
+    if await is_food_in_wikipedia_sources(candidate):
         return candidate
     return None
 
