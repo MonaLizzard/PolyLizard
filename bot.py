@@ -774,9 +774,32 @@ async def is_food_in_wikipedia(candidate, language, source):
             search_payload = await response.json(content_type=None)
 
         results = search_payload.get("query", {}).get("search", [])
-        page_ids = [str(item.get("pageid")) for item in results if item.get("pageid")]
+
+        def normalize_food_title(value):
+            value = str(value or "").replace("_", " ").casefold()
+            # Allow Wikipedia disambiguation suffixes, e.g. "Киш (блюдо)".
+            value = re.sub(r"\\s*\\([^)]*\\)\\s*$", "", value)
+            value = re.sub(r"[^\\w\\s'’-]", " ", value, flags=re.UNICODE)
+            return re.sub(r"\\s+", " ", value).strip()
+
+        normalized_candidate = normalize_food_title(candidate)
+        # Search engines may return pages merely related to one word in a
+        # multi-word message. Only inspect a page whose title matches the
+        # complete candidate (optionally with a disambiguation suffix).
+        exact_results = [
+            item for item in results
+            if normalize_food_title(item.get("title", "")) == normalized_candidate
+        ]
+        page_ids = [
+            str(item.get("pageid"))
+            for item in exact_results
+            if item.get("pageid")
+        ]
         if not page_ids:
-            log.info("WIKIPEDIA FOOD CHECK: lang=%s candidate=%r results=0", language, candidate)
+            log.info(
+                "WIKIPEDIA FOOD CHECK: lang=%s candidate=%r exact_title=no results=%d",
+                language, candidate, len(results)
+            )
             return False
 
         async with HTTP_SESSION.get(
