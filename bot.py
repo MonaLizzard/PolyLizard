@@ -643,6 +643,17 @@ def get_unknown_food_candidate(text):
     if not 1 <= len(words) <= 4 or any(len(word) < 2 for word in words):
         return None
 
+    # Common objects and household terms must never be treated as dishes.
+    blocked_non_food = {
+        "кран", "сифон", "стекло", "стакан", "тарелка", "ложка",
+        "вилка", "нож", "раковина", "труба", "болт", "гайка",
+        "кирпич", "бумага", "телефон", "компьютер",
+        "tap", "faucet", "siphon", "glass", "plate", "spoon",
+        "fork", "knife", "sink", "pipe", "bolt", "nut",
+    }
+    if any(word.casefold() in blocked_non_food for word in words):
+        return None
+
     non_name_words = {
         "я", "ты", "он", "она", "мы", "вы", "они", "мне", "меня",
         "мой", "моя", "мои", "и", "а", "но", "в", "во", "на", "к",
@@ -1094,7 +1105,16 @@ PLACE_IMAGE_NAMES = load_global_place_names()
 def extract_place_image_query(text):
     """Recognize known cities/countries as standalone names or in sentences."""
     cleaned = text.strip()
+    blocked_non_places = {
+        "кран", "сифон", "стекло", "стакан", "тарелка", "ложка",
+        "вилка", "нож", "раковина", "труба", "болт", "гайка",
+        "кирпич", "бумага", "телефон", "компьютер",
+        "tap", "faucet", "siphon", "glass", "plate", "spoon",
+        "fork", "knife", "sink", "pipe", "bolt", "nut",
+    }
     normalized = normalize_place_name(cleaned)
+    if normalized in blocked_non_places:
+        return None
     if normalized in PLACE_IMAGE_NAMES:
         return cleaned.strip(" \t\r\n.,!?;:()[]{}«»'“”")
 
@@ -1110,6 +1130,8 @@ def extract_place_image_query(text):
         for width in range(1, min(4, len(tokens) - i) + 1):
             candidate = " ".join(match.group(0) for match in tokens[i:i + width])
             key = normalize_place_name(candidate)
+            if key in blocked_non_places:
+                continue
             if key not in PLACE_IMAGE_NAMES:
                 continue
             previous = tokens[i - 1].group(0).casefold() if i else ""
