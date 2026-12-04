@@ -807,6 +807,98 @@ def extract_entity_image_query(text):
     return extract_place_image_query(cleaned)
 
 
+
+ANIMAL_TAXON_API = "https://api.inaturalist.org/v1/taxa/autocomplete"
+ANIMAL_TAXON_CACHE_SECONDS = 60 * 60
+animal_taxon_cache = {}
+animal_taxon_semaphore = asyncio.Semaphore(2)
+ANIMAL_ICONIC_TAXA = {
+    "Animalia", "Mammalia", "Aves", "Reptilia", "Amphibia",
+    "Actinopterygii", "Arachnida", "Insecta", "Mollusca",
+}
+
+
+def get_unknown_animal_candidate(text):
+    """Extract a short animal-name candidate, optionally preceded by a known descriptor."""
+    candidate = unicodedata.normalize("NFKC", text).strip()
+    candidate = re.sub(r"^[^\wÀ-ÿА-Яа-яЁё]+|[^\wÀ-ÿА-Яа-яЁё]+$", "", candidate)
+    for pattern, _canonical in ANIMAL_DESCRIPTOR_PATTERNS:
+        candidate = re.sub(pattern, " ", candidate, flags=re.IGNORECASE | re.UNICODE)
+    candidate = re.sub(r"\s+", " ", candidate).strip()
+    words = candidate.split()
+    if not 1 <= len(words) <= 3:
+        return None
+    if any(len(word) < 2 for word in words):
+        return None
+    if not re.fullmatch(r"[\wÀ-ÿА-Яа-яЁё'’ -]+", candidate, flags=re.UNICODE):
+        return None
+    return candidate
+
+
+async def is_animal_taxon(candidate):
+    """Confirm unfamiliar animal names against iNaturalist's public taxonomy."""
+    cache_key = unicodedata.normalize("NFKC", candidate).casefold()
+    cached = animal_taxon_cache.get(cache_key)
+    now = time.monotonic()
+    if cached and now - cached[0] < ANIMAL_TAXON_CACHE_SECONDS:
+        return cached[1]
+
+    if HTTP_SESSION is None or HTTP_SESSION.closed:
+        return False
+
+    try:
+        async with animal_taxon_semaphore:
+            async with HTTP_SESSION.get(
+                ANIMAL_TAXON_API,
+                params={
+                    "q": candidate,
+                    "locale": "ru",
+                    "is_active": "true",
+                    "per_page": 10,
+                },
+                headers={
+                    "Accept": "application/json",
+                    "User-Agent": "PolyLizard Discord bot (animal name validation)",
+                },
+                timeout=aiohttp.ClientTimeout(total=6),
+            ) as response:
+                response.raise_for_status()
+                payload = await response.json(content_type=None)
+
+        taxa = payload if isinstance(payload, list) else payload.get("results", [])
+        is_animal = False
+        for taxon in taxa[:10]:
+            iconic = taxon.get("iconic_taxon") or {}
+            iconic_name = (
+                iconic.get("name") if isinstance(iconic, dict) else None
+            ) or taxon.get("iconic_taxon_name")
+            if iconic_name in ANIMAL_ICONIC_TAXA:
+                is_animal = True
+                break
+
+        animal_taxon_cache[cache_key] = (time.monotonic(), is_animal)
+        log.info(
+            "ANIMAL TAXON CHECK: candidate=%r animal=%s results=%d",
+            candidate, is_animal, len(taxa)
+        )
+        return is_animal
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, TypeError) as error:
+        log.warning("ANIMAL TAXON CHECK FAILED for %r: %s", candidate, error)
+        return False
+
+
+async def extract_dynamic_animal_image_query(text):
+    """Recognize animal names not present in the built-in dictionary."""
+    candidate = get_unknown_animal_candidate(text)
+    if not candidate or not await is_animal_taxon(candidate):
+        return None
+
+    # Keep the original short phrase so color and other descriptors reach image search.
+    query = re.sub(r"\s+", " ", text.strip())
+    query = query.strip(" \\t\\r\\n.,!?;:()[]{}«»'“”")
+    return query if 1 <= len(query.split()) <= 4 else candidate
+
+
     conversational_words = {
         "я", "ты", "он", "она", "оно", "мы", "вы", "они", "мне", "меня",
         "мой", "моя", "моё", "мои", "твой", "наш", "ваш",
@@ -847,6 +939,8 @@ async def maybe_post_entity_image(message, text):
         return
 
     query = extract_entity_image_query(text)
+    if not query:
+        query = await extract_dynamic_animal_image_query(text)
     if not query or not re.fullmatch(
         r"[\wÀ-ÿА-Яа-яЁё'’ -]+", query, flags=re.UNICODE
     ):
