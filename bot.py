@@ -11,6 +11,7 @@ import re
 import time
 from urllib.parse import quote
 import unicodedata
+import zipfile
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -937,8 +938,16 @@ def normalize_place_name(value):
     value = value.replace("’", "'")
     return re.sub(r"\s+", " ", value).strip(" \t\r\n.,!?;:()[]{}«»'“”")
 
+PLACE_NAMES_CACHE_FILE = DATA_DIR / "place_names_cache.json"
+GEONAMES_CITIES_URL = "https://download.geonames.org/export/dump/cities500.zip"
+GEONAMES_COUNTRIES_URL = "https://download.geonames.org/export/dump/countryInfo.txt"
+PLACE_DATA_REFRESH_SECONDS = 7 * 24 * 60 * 60
+PLACE_DATA_MAX_BYTES = 35 * 1024 * 1024
+PLACE_DATA_REFRESH_TASK = None
+
+
 def load_global_place_names():
-    """Load a broad world-city and country name index from installed datasets."""
+    """Load local country and city names plus the last downloaded GeoNames cache."""
     names = set(PLACE_IMAGE_ALIASES)
     try:
         for country in pycountry.countries:
@@ -958,8 +967,123 @@ def load_global_place_names():
                 names.add(normalize_place_name(name))
     except Exception:
         log.exception("Could not load city names from GeoNames cache")
+
+    # Keep the previously downloaded dataset available immediately after restart.
+    try:
+        with PLACE_NAMES_CACHE_FILE.open("r", encoding="utf-8") as cache_file:
+            cached = json.load(cache_file)
+        cached_names = cached.get("names", []) if isinstance(cached, dict) else []
+        if isinstance(cached_names, list):
+            names.update(
+                normalized for item in cached_names
+                if isinstance(item, str)
+                and (normalized := normalize_place_name(item))
+            )
+    except FileNotFoundError:
+        pass
+    except (OSError, json.JSONDecodeError, TypeError):
+        log.exception("Could not load cached GeoNames place names")
+
     log.info("PLACE DATABASE LOADED: %s names", len(names))
     return names
+
+
+def parse_geonames_cities_archive(archive_bytes):
+    """Extract city names and a bounded set of multilingual alternate names."""
+    names = set()
+    with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
+        data_file = next(
+            (name for name in archive.namelist() if name.lower().endswith(".txt")),
+            None,
+        )
+        if not data_file:
+            raise ValueError("GeoNames cities archive contains no text dataset")
+        with archive.open(data_file) as source:
+            for raw_line in source:
+                fields = raw_line.decode("utf-8", errors="replace").rstrip("\r\n").split("\t")
+                if len(fields) < 4:
+                    continue
+                # cities500 contains populated places. Keep canonical names,
+                # ASCII spellings, and up to eight alternate-language forms.
+                candidates = [fields[1], fields[2], *fields[3].split(",")[:8]]
+                for candidate in candidates:
+                    normalized = normalize_place_name(candidate)
+                    if normalized and len(normalized) <= 80:
+                        names.add(normalized)
+    return names
+
+
+async def download_place_source(url, max_bytes=PLACE_DATA_MAX_BYTES):
+    if HTTP_SESSION is None or HTTP_SESSION.closed:
+        raise RuntimeError("HTTP session is not ready")
+    timeout = aiohttp.ClientTimeout(total=120, connect=15, sock_read=45)
+    async with HTTP_SESSION.get(
+        url,
+        timeout=timeout,
+        headers={"User-Agent": "PolyLizard/1.0 (city and country name index)"},
+    ) as response:
+        response.raise_for_status()
+        content_length = response.headers.get("Content-Length")
+        if content_length and int(content_length) > max_bytes:
+            raise ValueError(f"Place dataset is too large: {content_length} bytes")
+        data = await response.read()
+        if len(data) > max_bytes:
+            raise ValueError(f"Place dataset exceeded {max_bytes} bytes")
+        return data
+
+
+async def refresh_global_place_names(force=False):
+    """Refresh city aliases from GeoNames weekly; local indexes remain the fallback."""
+    try:
+        if not force and PLACE_NAMES_CACHE_FILE.exists():
+            age = time.time() - PLACE_NAMES_CACHE_FILE.stat().st_mtime
+            if age < PLACE_DATA_REFRESH_SECONDS:
+                log.info("GEONAMES PLACE DATA: cached dataset is fresh (age=%ss)", int(age))
+                return
+
+        log.info("GEONAMES PLACE DATA: downloading cities500 and countryInfo")
+        archive_bytes = await download_place_source(GEONAMES_CITIES_URL)
+        refreshed_names = parse_geonames_cities_archive(archive_bytes)
+
+        # countryInfo is a compact independent country-name source. pycountry
+        # remains the primary offline ISO country catalogue.
+        try:
+            country_data = await download_place_source(
+                GEONAMES_COUNTRIES_URL, max_bytes=2 * 1024 * 1024
+            )
+            for line in country_data.decode("utf-8", errors="replace").splitlines():
+                if not line or line.startswith("#"):
+                    continue
+                fields = line.split("\t")
+                if len(fields) > 5:
+                    for value in (fields[4], fields[5]):
+                        normalized = normalize_place_name(value)
+                        if normalized:
+                            refreshed_names.add(normalized)
+        except Exception:
+            log.exception("Could not refresh GeoNames countryInfo; keeping existing country catalogue")
+
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        temporary = PLACE_NAMES_CACHE_FILE.with_suffix(".json.tmp")
+        with temporary.open("w", encoding="utf-8") as cache_file:
+            json.dump(
+                {"source": "GeoNames cities500 + countryInfo", "updated_at": int(time.time()),
+                 "names": sorted(refreshed_names)},
+                cache_file,
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
+        temporary.replace(PLACE_NAMES_CACHE_FILE)
+        PLACE_IMAGE_NAMES.update(refreshed_names)
+        log.info(
+            "GEONAMES PLACE DATA: refreshed %s names; total place index=%s",
+            len(refreshed_names), len(PLACE_IMAGE_NAMES),
+        )
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        log.exception("GEONAMES PLACE DATA: refresh failed; local and cached indexes remain active")
+
 
 PLACE_IMAGE_NAMES = load_global_place_names()
 
@@ -1903,9 +2027,21 @@ class PolyLizardBot(commands.Bot):
             timeout=aiohttp.ClientTimeout(total=12),
             connector_limit=10,
         )
+        global PLACE_DATA_REFRESH_TASK
+        PLACE_DATA_REFRESH_TASK = asyncio.create_task(
+            refresh_global_place_names(),
+            name="geonames-place-index-refresh",
+        )
 
     async def close(self):
-        global HTTP_SESSION, GOOGLE_TRANSLATOR
+        global HTTP_SESSION, GOOGLE_TRANSLATOR, PLACE_DATA_REFRESH_TASK
+        if PLACE_DATA_REFRESH_TASK is not None and not PLACE_DATA_REFRESH_TASK.done():
+            PLACE_DATA_REFRESH_TASK.cancel()
+            try:
+                await PLACE_DATA_REFRESH_TASK
+            except asyncio.CancelledError:
+                pass
+        PLACE_DATA_REFRESH_TASK = None
         if GOOGLE_TRANSLATOR is not None:
             await GOOGLE_TRANSLATOR.close()
             GOOGLE_TRANSLATOR = None
