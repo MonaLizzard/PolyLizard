@@ -610,7 +610,7 @@ def restore_glossary(text, replacements):
 
 
 async def translate_message(text, target, source, guild_id=None):
-    """Use server glossary, then MyMemory primary, Yandex and Googletrans fallbacks."""
+    """Use server glossary, then Yandex primary, Googletrans and MyMemory fallbacks."""
     # Protect Discord emoji markup from translation-provider formatting changes.
     translation_text, protected_tokens = protect_discord_markup(text)
     translation_text, glossary_replacements = apply_glossary(
@@ -624,7 +624,7 @@ async def translate_message(text, target, source, guild_id=None):
         ).encode("utf-8")
     ).hexdigest()[:16]
     cache_scope = (
-        f"discord-markup-protected-v5:mymemory-primary:guild-{guild_id}:"
+        f"discord-markup-protected-v6:yandex-primary:guild-{guild_id}:"
         f"glossary-{glossary_signature}"
     )
     cache_key = make_translation_cache_key(
@@ -647,56 +647,32 @@ async def translate_message(text, target, source, guild_id=None):
     log.info("CACHE MISS: %s -> %s", source, target)
     translated = None
 
-    # Primary provider: MyMemory.
-    try:
-        log.info("MYMEMORY PRIMARY: %s -> %s", source, target)
-        chunks = split_for_mymemory(translation_text)
-        translated_chunks = []
-        for chunk in chunks:
-            translated_chunks.append(await translate_piece(chunk, source, target))
-
-        candidate = " ".join(part for part in translated_chunks if part).strip()
-        if not candidate:
-            raise RuntimeError("MyMemory returned an empty translation")
-        if is_suspicious_translation(text, candidate, source, target):
-            raise RuntimeError("MyMemory returned a known incorrect translation")
-        translated = candidate
-        log.info("MYMEMORY PRIMARY OK: %s -> %s", source, target)
-    except asyncio.CancelledError:
-        raise
-    except Exception as error:
-        log.warning(
-            "MyMemory primary failed (%s -> %s): %s",
-            source,
-            target,
-            error,
-        )
-
-    # Second provider: Yandex, used if MyMemory fails.
+    # Primary provider: Yandex.
     if not translated:
         try:
-            log.info("YANDEX FALLBACK: %s -> %s", source, target)
+            log.info("YANDEX PRIMARY: %s -> %s", source, target)
             candidate = await translate_with_yandex(translation_text, target)
             if not candidate:
                 raise RuntimeError("Yandex returned an empty translation")
             if is_suspicious_translation(text, candidate, source, target):
                 raise RuntimeError("Yandex returned a known incorrect translation")
             translated = candidate
-            log.info("YANDEX FALLBACK OK: %s -> %s", source, target)
+            log.info("YANDEX PRIMARY OK: %s -> %s", source, target)
         except asyncio.CancelledError:
             raise
         except Exception as error:
             log.warning(
-                "Yandex fallback failed (%s -> %s): %s",
+                "Yandex primary failed (%s -> %s): %s",
                 source,
                 target,
                 error,
             )
 
-    # Final provider: Googletrans.
+
+    # Second provider: Googletrans, used if Yandex fails.
     if not translated and GOOGLE_TRANSLATOR is not None:
         try:
-            log.info("GOOGLETRANS FINAL FALLBACK: %s -> %s", source, target)
+            log.info("GOOGLETRANS FALLBACK: %s -> %s", source, target)
             result = await GOOGLE_TRANSLATOR.translate(
                 translation_text,
                 dest=target,
@@ -708,21 +684,48 @@ async def translate_message(text, target, source, guild_id=None):
             if not candidate:
                 raise RuntimeError("Googletrans returned an empty translation")
             translated = candidate
-            log.info("GOOGLETRANS FINAL FALLBACK OK: %s -> %s", source, target)
+            log.info("GOOGLETRANS FALLBACK OK: %s -> %s", source, target)
         except asyncio.CancelledError:
             raise
         except GoogleRateLimitError as error:
             log.warning("Googletrans rate limit reached: %s", error)
         except Exception as error:
             log.warning(
-                "Googletrans final fallback failed (%s -> %s): %s",
+                "Googletrans fallback failed (%s -> %s): %s",
+                source,
+                target,
+                error,
+            )
+
+
+    # Final provider: MyMemory.
+    if not translated:
+        try:
+            log.info("MYMEMORY FINAL FALLBACK: %s -> %s", source, target)
+            chunks = split_for_mymemory(translation_text)
+            translated_chunks = []
+            for chunk in chunks:
+                translated_chunks.append(await translate_piece(chunk, source, target))
+
+            candidate = " ".join(part for part in translated_chunks if part).strip()
+            if not candidate:
+                raise RuntimeError("MyMemory returned an empty translation")
+            if is_suspicious_translation(text, candidate, source, target):
+                raise RuntimeError("MyMemory returned a known incorrect translation")
+            translated = candidate
+            log.info("MYMEMORY FINAL FALLBACK OK: %s -> %s", source, target)
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:
+            log.warning(
+                "MyMemory final fallback failed (%s -> %s): %s",
                 source,
                 target,
                 error,
             )
 
     if not translated:
-        raise RuntimeError("MyMemory, Yandex and Googletrans all failed")
+        raise RuntimeError("Yandex, Googletrans and MyMemory all failed")
 
     translated = restore_glossary(translated, glossary_replacements)
     translated = restore_discord_markup(translated, protected_tokens)
