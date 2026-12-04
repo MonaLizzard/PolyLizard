@@ -1899,7 +1899,7 @@ intents.message_content = True
 bot = PolyLizardBot(command_prefix="!", intents=intents)
 commands_synced = False
 
-# Automatic GBIF import: 100 taxa per batch, with a pause between batches.
+# Automatic GBIF import: 10 taxa per batch, with a pause between batches.
 ANIMAL_AUTO_IMPORT_FILE = DATA_DIR / "animal_dictionary_auto_import.json"
 animal_auto_import_task = None
 animal_auto_import_stop_requested = False
@@ -1934,10 +1934,10 @@ async def run_animal_auto_import():
         "running": True, "batches": 0, "added": 0, "imported": 0,
         "skipped": 0, "last_error": None,
     })
-    log.info("Automatic GBIF animal import started: batch_size=100")
+    log.info("Automatic GBIF animal import started: batch_size=10")
     try:
         while not animal_auto_import_stop_requested:
-            result = await expand_gbif_animal_dictionary(HTTP_SESSION, 100)
+            result = await expand_gbif_animal_dictionary(HTTP_SESSION, 10)
             animal_auto_import_status["batches"] += 1
             animal_auto_import_status["added"] += result.get("added", 0)
             animal_auto_import_status["imported"] += result.get("imported", 0)
