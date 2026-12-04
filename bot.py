@@ -667,6 +667,7 @@ PLACE_IMAGE_NAMES = {
     "осака", "osaka", "пекин", "beijing", "шанхай", "shanghai",
     "сеул", "seoul", "сингапур", "singapore", "дубай", "dubai",
     "каир", "cairo", "москва", "moscow", "санкт-петербург", "saint petersburg",
+    "ереван", "yerevan",
 }
 
 def extract_animal_image_query(text):
