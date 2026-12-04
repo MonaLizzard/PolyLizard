@@ -314,6 +314,36 @@ ENTITY_IMAGE_COOLDOWN_SECONDS = 15
 last_entity_image_at = {}
 entity_image_tasks = set()
 
+# Remember posted image content across restarts to avoid repeated photos.
+ENTITY_IMAGE_HISTORY_FILE = DATA_DIR / "entity_image_history.json"
+ENTITY_IMAGE_HISTORY_LIMIT = 1000
+posted_entity_image_hashes = set()
+try:
+    if ENTITY_IMAGE_HISTORY_FILE.exists():
+        with ENTITY_IMAGE_HISTORY_FILE.open("r", encoding="utf-8") as history_file:
+            history_data = json.load(history_file)
+        if isinstance(history_data, list):
+            posted_entity_image_hashes = {
+                item for item in history_data if isinstance(item, str)
+            }
+except (OSError, json.JSONDecodeError):
+    log.warning("Could not load entity image history; starting with an empty history")
+
+
+def remember_entity_image(image_hash):
+    """Persist a bounded history of image content hashes."""
+    posted_entity_image_hashes.add(image_hash)
+    if len(posted_entity_image_hashes) > ENTITY_IMAGE_HISTORY_LIMIT:
+        posted_entity_image_hashes.pop()
+    try:
+        ENTITY_IMAGE_HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
+        temporary_file = ENTITY_IMAGE_HISTORY_FILE.with_suffix(".tmp")
+        with temporary_file.open("w", encoding="utf-8") as history_file:
+            json.dump(sorted(posted_entity_image_hashes), history_file)
+        temporary_file.replace(ENTITY_IMAGE_HISTORY_FILE)
+    except OSError:
+        log.exception("Could not save entity image history")
+
 class YandexImagesStateParser(HTMLParser):
     """Extract the embedded image-search state from Yandex's public HTML page."""
 
@@ -663,6 +693,16 @@ async def maybe_post_entity_image(message, text):
                         if not image_bytes:
                             continue
 
+                    # Hash the downloaded bytes, not just the URL: different
+                    # search engines often expose the same photo under different URLs.
+                    image_hash = hashlib.sha256(image_bytes).hexdigest()
+                    if image_hash in posted_entity_image_hashes:
+                        log.info(
+                            "ENTITY IMAGE DUPLICATE SKIP: provider=%s query=%r hash=%s",
+                            provider, query, image_hash[:12],
+                        )
+                        continue
+
                     extension = {
                         "image/jpeg": "jpg",
                         "image/png": "png",
@@ -676,9 +716,10 @@ async def maybe_post_entity_image(message, text):
                         ),
                         allowed_mentions=discord.AllowedMentions.none(),
                     )
+                    remember_entity_image(image_hash)
                     last_entity_image_at[cooldown_key] = time.monotonic()
-                    log.info("ENTITY IMAGE POSTED: query=%r source=%s Images",
-                             query, provider)
+                    log.info("ENTITY IMAGE POSTED: query=%r source=%s Images hash=%s",
+                             query, provider, image_hash[:12])
                     return
                 except (aiohttp.ClientError, asyncio.TimeoutError, discord.HTTPException, ValueError) as error:
                     log.debug("%s image candidate failed for %r: %s", provider, query, error)
