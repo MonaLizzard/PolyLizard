@@ -592,7 +592,7 @@ food_taxon_semaphore = asyncio.Semaphore(2)
 def get_unknown_food_candidate(text):
     """Accept only short standalone food names not found in the built-in dictionary."""
     candidate = unicodedata.normalize("NFKC", text).strip()
-    candidate = candidate.strip(" \\t\\r\\n.,!?;:()[]{}«»'“”")
+    candidate = candidate.strip(" \t\r\n.,!?;:()[]{}«»'“”")
     words = candidate.split()
     if not 1 <= len(words) <= 4 or any(len(word) < 2 for word in words):
         return None
@@ -610,7 +610,7 @@ def get_unknown_food_candidate(text):
     }
     if any(word.casefold() in non_name_words for word in words):
         return None
-    if not re.fullmatch(r"[\\wÀ-ÿА-Яа-яЁё'’ -]+", candidate, flags=re.UNICODE):
+    if not re.fullmatch(r"[\wÀ-ÿА-Яа-яЁё'’ -]+", candidate, flags=re.UNICODE):
         return None
     return candidate
 
@@ -646,7 +646,7 @@ async def is_food_taxon(candidate):
 
         docs = payload.get("response", {}).get("docs", [])
         normalized_candidate = re.sub(
-            r"\\s+", " ", unicodedata.normalize("NFKC", candidate).casefold()
+            r"\s+", " ", unicodedata.normalize("NFKC", candidate).casefold()
         ).strip()
         is_food = False
         for doc in docs:
@@ -656,7 +656,7 @@ async def is_food_taxon(candidate):
                 labels.extend(synonyms)
             for label in labels:
                 normalized_label = re.sub(
-                    r"\\s+", " ", unicodedata.normalize("NFKC", str(label)).casefold()
+                    r"\s+", " ", unicodedata.normalize("NFKC", str(label)).casefold()
                 ).strip()
                 if normalized_label == normalized_candidate:
                     is_food = True
