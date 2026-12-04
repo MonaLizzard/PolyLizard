@@ -16,6 +16,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import aiohttp
+import geonamescache
+import pycountry
 from PIL import Image
 import discord
 from discord import app_commands
@@ -629,46 +631,103 @@ ANIMAL_IMAGE_PATTERNS = (
     (r"\bfish\b", "fish"),
 )
 
-# Conservative built-in gazetteer. Unknown words are deliberately not treated
-# as places: image search is allowed only for recognized cities/countries.
-PLACE_IMAGE_NAMES = {
-    # Countries: Russian and common English names
+# Global offline gazetteer: GeoNames cities + ISO country names.
+# Keep the hand-written aliases for common Russian names and local spellings.
+PLACE_IMAGE_ALIASES = {
     "россия", "russia", "нидерланды", "netherlands", "holland",
     "германия", "germany", "франция", "france", "италия", "italy",
     "испания", "spain", "португалия", "portugal", "бельгия", "belgium",
     "австрия", "austria", "швейцария", "switzerland", "польша", "poland",
     "украина", "ukraine", "беларусь", "belarus", "чехия", "czechia",
-    "чехия", "czech republic", "сша", "usa", "united states",
-    "америка", "canada", "канада", "мексика", "mexico", "бразилия", "brazil",
+    "czech republic", "сша", "usa", "united states", "америка",
+    "canada", "канада", "мексика", "mexico", "бразилия", "brazil",
     "аргентина", "argentina", "япония", "japan", "китай", "china",
-    "индия", "india", "австралия", "australia", "новая зеландия", "new zealand",
-    "египет", "egypt", "турция", "turkey", "türkiye", "греция", "greece",
-    "швеция", "sweden", "норвегия", "norway", "финляндия", "finland",
-    "дания", "denmark", "ирландия", "ireland", "великобритания",
-    "united kingdom", "uk", "англия", "england", "шотландия", "scotland",
-    "южная корея", "south korea", "северная корея", "north korea",
-    "таиланд", "thailand", "вьетнам", "vietnam", "индонезия", "indonesia",
-    "юар", "south africa", "марокко", "morocco", "израиль", "israel",
-    # Cities
-    "детройт", "detroit", "амстердам", "amsterdam", "роттердам", "rotterdam",
-    "гаага", "the hague", "утрехт", "utrecht", "эйдховен", "eindhoven",
-    "берлин", "berlin", "мюнхен", "munich", "гамбург", "hamburg",
-    "париж", "paris", "рим", "rome", "милан", "milan", "мадрид", "madrid",
-    "барселона", "barcelona", "лиссабон", "lisbon", "лондон", "london",
-    "манчестер", "manchester", "дублин", "dublin", "брюссель", "brussels",
-    "варшава", "warsaw", "краков", "krakow", "прага", "prague",
-    "вена", "vienna", "цюрих", "zurich", "женева", "geneva",
-    "стокгольм", "stockholm", "осло", "oslo", "копенгаген", "copenhagen",
-    "хельсинки", "helsinki", "афины", "athens", "стамбул", "istanbul",
-    "анкара", "ankara", "нью-йорк", "new york", "лос-анджелес", "los angeles",
-    "чикаго", "chicago", "сан-франциско", "san francisco", "вашингтон", "washington",
-    "бостон", "boston", "майами", "miami", "торонто", "toronto",
-    "ванкувер", "vancouver", "мехико", "mexico city", "токио", "tokyo",
-    "осака", "osaka", "пекин", "beijing", "шанхай", "shanghai",
-    "сеул", "seoul", "сингапур", "singapore", "дубай", "dubai",
-    "каир", "cairo", "москва", "moscow", "санкт-петербург", "saint petersburg",
-    "ереван", "yerevan",
+    "индия", "india", "австралия", "australia", "новая зеландия",
+    "new zealand", "египет", "egypt", "турция", "turkey", "türkiye",
+    "греция", "greece", "швеция", "sweden", "норвегия", "norway",
+    "финляндия", "finland", "дания", "denmark", "ирландия", "ireland",
+    "великобритания", "united kingdom", "uk", "англия", "england",
+    "шотландия", "scotland", "южная корея", "south korea",
+    "северная корея", "north korea", "таиланд", "thailand",
+    "вьетнам", "vietnam", "индонезия", "indonesia", "юар",
+    "south africa", "марокко", "morocco", "израиль", "israel",
+    # Russian names and common aliases for cities.
+    "детройт", "амстердам", "роттердам", "гаага", "утрехт",
+    "эйдховен", "берлин", "мюнхен", "гамбург", "париж", "рим",
+    "милан", "мадрид", "барселона", "лиссабон", "лондон",
+    "манчестер", "дублин", "брюссель", "варшава", "краков",
+    "прага", "вена", "цюрих", "женева", "стокгольм", "осло",
+    "копенгаген", "хельсинки", "афины", "стамбул", "анкара",
+    "нью-йорк", "лос-анджелес", "чикаго", "сан-франциско",
+    "вашингтон", "бостон", "майами", "торонто", "ванкувер",
+    "мехико", "токио", "осака", "пекин", "шанхай", "сеул",
+    "сингапур", "дубай", "каир", "москва", "санкт-петербург",
+    "ереван",
 }
+
+def normalize_place_name(value):
+    value = unicodedata.normalize("NFKC", value).casefold()
+    value = value.replace("’", "'")
+    return re.sub(r"\s+", " ", value).strip(" \t\r\n.,!?;:()[]{}«»'“”")
+
+def load_global_place_names():
+    """Load a broad world-city and country name index from installed datasets."""
+    names = set(PLACE_IMAGE_ALIASES)
+    try:
+        for country in pycountry.countries:
+            names.add(normalize_place_name(country.name))
+            for attr in ("official_name", "common_name"):
+                value = getattr(country, attr, None)
+                if value:
+                    names.add(normalize_place_name(value))
+    except Exception:
+        log.exception("Could not load country names from pycountry")
+
+    try:
+        city_cache = geonamescache.GeonamesCache()
+        for city in city_cache.get_cities().values():
+            name = city.get("name")
+            if name:
+                names.add(normalize_place_name(name))
+    except Exception:
+        log.exception("Could not load city names from GeoNames cache")
+    log.info("PLACE DATABASE LOADED: %s names", len(names))
+    return names
+
+PLACE_IMAGE_NAMES = load_global_place_names()
+
+def extract_place_image_query(text):
+    """Recognize known cities/countries as standalone names or in sentences."""
+    cleaned = text.strip()
+    normalized = normalize_place_name(cleaned)
+    if normalized in PLACE_IMAGE_NAMES:
+        return cleaned.strip(" \t\r\n.,!?;:()[]{}«»'“”")
+
+    # Scan up to four adjacent words, matching the offline global gazetteer.
+    tokens = list(re.finditer(r"[A-Za-zÀ-ÖØ-öø-ÿА-Яа-яЁё0-9'’.-]+", cleaned))
+    location_prepositions = {
+        "в", "во", "из", "около", "рядом", "к", "на", "до", "через",
+        "to", "in", "into", "from", "near", "at", "nach", "aus", "à",
+        "au", "en", "vers", "naar", "van",
+    }
+    candidates = []
+    for i in range(len(tokens)):
+        for width in range(1, min(4, len(tokens) - i) + 1):
+            candidate = " ".join(match.group(0) for match in tokens[i:i + width])
+            key = normalize_place_name(candidate)
+            if key not in PLACE_IMAGE_NAMES:
+                continue
+            previous = tokens[i - 1].group(0).casefold() if i else ""
+            starts_upper = tokens[i].group(0)[:1].isupper()
+            # In running text require either a location preposition or a
+            # capitalized proper-name occurrence to avoid random-word matches.
+            if previous in location_prepositions or starts_upper:
+                candidates.append((i, width, candidate))
+    if not candidates:
+        return None
+    # Prefer the longest matching place name, then the last occurrence.
+    _, _, result = max(candidates, key=lambda item: (item[1], item[0]))
+    return result
 
 def extract_animal_image_query(text):
     """Return a canonical animal name only when an animal term is recognized."""
@@ -690,27 +749,7 @@ def extract_entity_image_query(text):
     if animal_query:
         return animal_query
 
-    # Place names must be in the explicit gazetteer; arbitrary capitalized
-    # nouns (e.g. chess pieces) are never sent to image search.
-    normalized = unicodedata.normalize("NFKC", cleaned)
-    normalized = re.sub(r"^[\W_]+|[\W_]+$", "", normalized, flags=re.UNICODE)
-    normalized = re.sub(r"\s+", " ", normalized).casefold()
-    if normalized in PLACE_IMAGE_NAMES:
-        return cleaned.strip(" \t\r\n.,!?;:()[]{}«»'“”")
-
-    # Extract a known city/country from a sentence after a location preposition.
-    place_pattern = re.compile(
-        r"(?i)(?:\bв(?:о)?|\bиз|\bоколо|\bрядом\s+с|\bк|\bна|"
-        r"\bдо|\bчерез|\bto|\bin|\binto|\bfrom|\bnear|\bat|\bnach|\baus|\bà|\bau|\ben|\bvers)"
-        r"\s+([A-ZА-ЯЁÀ-ÖØ-Þ][\wÀ-ÿА-Яа-яЁё'’.-]*(?:\s+[\wÀ-ÿА-Яа-яЁё'’.-]+){0,2})"
-    )
-    for match in reversed(list(place_pattern.finditer(cleaned))):
-        candidate = re.sub(r"[.,!?;:()]+$", "", match.group(1)).strip()
-        candidate_key = unicodedata.normalize("NFKC", candidate).casefold()
-        if candidate_key in PLACE_IMAGE_NAMES:
-            return candidate
-
-    return None
+    return extract_place_image_query(cleaned)
 
 
     conversational_words = {
