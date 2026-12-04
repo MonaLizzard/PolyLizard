@@ -463,8 +463,8 @@ def restore_discord_markup(text, protected_tokens):
 def is_suspicious_translation(original, translated, source, target):
     """Reject a known incorrect provider result without blocking normal translations."""
     if source == "en" and target == "de":
-        source_text = re.sub(r"[.!?\\s]+$", "", original).strip().casefold()
-        translated_text = re.sub(r"[.!?\\s]+$", "", translated).strip().casefold()
+        source_text = re.sub(r"[.!?\s]+$", "", original).strip().casefold()
+        translated_text = re.sub(r"[.!?\s]+$", "", translated).strip().casefold()
         return source_text == "pretty" and translated_text == "achtung"
     return False
 
