@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 import aiohttp
 import geonamescache
 import pycountry
+from animal_dictionary import find_animal
 from PIL import Image
 import discord
 from discord import app_commands
@@ -1042,7 +1043,29 @@ ANIMAL_DESCRIPTOR_PATTERNS = (
 )
 
 def extract_animal_image_query(text):
-    """Keep recognized animal descriptors in the image-search query."""
+    """Recognize local multilingual animal names and preserve known descriptors."""
+    descriptors = []
+    for pattern, canonical in ANIMAL_DESCRIPTOR_PATTERNS:
+        if re.search(pattern, text, flags=re.IGNORECASE | re.UNICODE):
+            if canonical not in descriptors:
+                descriptors.append(canonical)
+
+    # First check the growing local multilingual dictionary. Remove only
+    # known descriptors before exact matching, so ordinary sentences do not
+    # accidentally become animal-image requests.
+    dictionary_candidate = unicodedata.normalize("NFKC", text).strip()
+    for pattern, _canonical in ANIMAL_DESCRIPTOR_PATTERNS:
+        dictionary_candidate = re.sub(
+            pattern, " ", dictionary_candidate,
+            flags=re.IGNORECASE | re.UNICODE
+        )
+    dictionary_candidate = re.sub(r"\\s+", " ", dictionary_candidate).strip()
+    dictionary_match = find_animal(dictionary_candidate)
+    if dictionary_match:
+        animal = dictionary_match["image_query"]
+        return " ".join(descriptors + [animal])
+
+    # Keep the existing breed and animal patterns as a compatibility layer.
     animal = None
     for pattern, query in ANIMAL_IMAGE_PATTERNS:
         if re.search(pattern, text, flags=re.IGNORECASE | re.UNICODE):
@@ -1050,12 +1073,6 @@ def extract_animal_image_query(text):
             break
     if not animal:
         return None
-
-    descriptors = []
-    for pattern, canonical in ANIMAL_DESCRIPTOR_PATTERNS:
-        if re.search(pattern, text, flags=re.IGNORECASE | re.UNICODE):
-            if canonical not in descriptors:
-                descriptors.append(canonical)
 
     # Descriptors are retained while unrelated sentence text is excluded.
     return " ".join(descriptors + [animal])
