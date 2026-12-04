@@ -318,9 +318,9 @@ async def maybe_post_entity_image(message, text):
     if HTTP_SESSION is None or HTTP_SESSION.closed:
         return
 
-    query = text.strip().strip(" \\t\\r\\n.,!?;:()[]{}«»\\"'“”")
+    query = text.strip().strip(" \t\r\n.,!?;:()[]{}«»'“”")
     if not query or len(query) > 80 or not re.fullmatch(
-        r"[\\wÀ-ÿА-Яа-яЁё'’ -]+", query, flags=re.UNICODE
+        r"[\wÀ-ÿА-Яа-яЁё'’ -]+", flags=re.UNICODE
     ):
         return
     words = query.split()
@@ -354,7 +354,7 @@ async def maybe_post_entity_image(message, text):
 
             for item in search_data.get("search", []):
                 candidate_id = item.get("id", "")
-                if not re.fullmatch(r"Q\\d+", candidate_id):
+                if not re.fullmatch(r"Q\d+", candidate_id):
                     continue
                 entity_params = {
                     "action": "wbgetentities",
