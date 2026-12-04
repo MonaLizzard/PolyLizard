@@ -339,11 +339,11 @@ async def resolve_gbif_animal(candidate, session):
 
 
 async def expand_gbif_animal_dictionary(session, limit=20):
-    """Import the next small page of accepted animal species from GBIF."""
+    """Import the next batch of up to 100 accepted animal species from GBIF."""
     if session is None or session.closed:
         raise RuntimeError("HTTP session is not ready")
 
-    limit = max(1, min(int(limit), 25))
+    limit = max(1, min(int(limit), 100))
     state_path = _RUNTIME_CACHE_PATH.with_name("animal_dictionary_import_state.json")
     local_state_path = _DICTIONARY_PATH.with_name("animal_dictionary_import_state.json")
     state = {}
