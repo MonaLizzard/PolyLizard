@@ -530,37 +530,139 @@ def extract_food_image_query(text):
     return None
 
 
+ANIMAL_IMAGE_PATTERNS = (
+    # Russian
+    (r"\bкош\w*", "кошка"), (r"\bкот\w*", "кот"),
+    (r"\bсобак\w*", "собака"), (r"\bщен\w*", "щенок"),
+    (r"\bмедвед\w*", "медведь"), (r"\bлиса\b|\bлис[аыуеой]\b", "лиса"),
+    (r"\bволк\w*", "волк"), (r"\bзайц\w*|\bкролик\w*", "кролик"),
+    (r"\bёж\w*|\bеж\w*", "ёж"), (r"\bёжик\w*|\bежик\w*", "ёжик"),
+    (r"\bтигр\w*", "тигр"), (r"\bльв\w*", "лев"),
+    (r"\bслон\w*", "слон"), (r"\bжираф\w*", "жираф"),
+    (r"\bобезьян\w*", "обезьяна"), (r"\bшимпанзе\b", "шимпанзе"),
+    (r"\bгорилл\w*", "горилла"), (r"\bпанд\w*", "панда"),
+    (r"\bкоал\w*", "коала"), (r"\bкенгуру\b", "кенгуру"),
+    (r"\bкапибар\w*", "капибара"), (r"\bвыдр\w*", "выдра"),
+    (r"\bбобр\w*", "бобр"), (r"\bбелк\w*", "белка"),
+    (r"\bмыш\w*", "мышь"), (r"\bкры[сс]\w*", "крыса"),
+    (r"\bхомяк\w*", "хомяк"), (r"\bлетуч\w+\s+мыш\w*", "летучая мышь"),
+    (r"\bпингвин\w*", "пингвин"), (r"\bфламинг\w*", "фламинго"),
+    (r"\bпопуга\w*", "попугай"), (r"\bсова\b|\bсовы\b", "сова"),
+    (r"\bор[её]л\w*", "орёл"), (r"\bворон\w*", "ворон"),
+    (r"\bутк\w*", "утка"), (r"\bгус\w*", "гусь"),
+    (r"\bкуриц\w*", "курица"), (r"\bпетух\w*", "петух"),
+    (r"\bлошад\w*", "лошадь"), (r"\bкоров\w*", "корова"),
+    (r"\bовц\w*", "овца"), (r"\bкоз[аы]\w*", "коза"),
+    (r"\bсвин\w*", "свинья"), (r"\bдельфин\w*", "дельфин"),
+    (r"\bкит\w*", "кит"), (r"\bакул\w*", "акула"),
+    (r"\bосьминог\w*", "осьминог"), (r"\bчерепах\w*", "черепаха"),
+    (r"\bкрокодил\w*", "крокодил"), (r"\bзме[яи]\w*", "змея"),
+    (r"\bящериц\w*", "ящерица"), (r"\bлягуш\w*", "лягушка"),
+    (r"\bрыб\w*", "рыба"),
+    # English
+    (r"\bcat(s)?\b", "cat"), (r"\bdog(s)?\b", "dog"),
+    (r"\bfox(es)?\b", "fox"), (r"\bbear(s)?\b", "bear"),
+    (r"\bwolf\b", "wolf"), (r"\brabbit(s)?\b", "rabbit"),
+    (r"\bhedgehog(s)?\b", "hedgehog"), (r"\btiger(s)?\b", "tiger"),
+    (r"\blion(s)?\b", "lion"), (r"\belephant(s)?\b", "elephant"),
+    (r"\bgiraffe(s)?\b", "giraffe"), (r"\bmonkey(s)?\b", "monkey"),
+    (r"\bpanda(s)?\b", "panda"), (r"\bkoala(s)?\b", "koala"),
+    (r"\bkangaroo(s)?\b", "kangaroo"), (r"\bcapybara(s)?\b", "capybara"),
+    (r"\botter(s)?\b", "otter"), (r"\bbeaver(s)?\b", "beaver"),
+    (r"\bsquirrel(s)?\b", "squirrel"), (r"\bmouse\b|\bmice\b", "mouse"),
+    (r"\brat(s)?\b", "rat"), (r"\bhamster(s)?\b", "hamster"),
+    (r"\bpenguin(s)?\b", "penguin"), (r"\bowl(s)?\b", "owl"),
+    (r"\bparrot(s)?\b", "parrot"), (r"\bduck(s)?\b", "duck"),
+    (r"\bhorse(s)?\b", "horse"), (r"\bcow(s)?\b", "cow"),
+    (r"\bpig(s)?\b", "pig"), (r"\bdolphin(s)?\b", "dolphin"),
+    (r"\bwhale(s)?\b", "whale"), (r"\bshark(s)?\b", "shark"),
+    (r"\bturtle(s)?\b", "turtle"), (r"\bcrocodile(s)?\b", "crocodile"),
+    (r"\bsnake(s)?\b", "snake"), (r"\bfrog(s)?\b", "frog"),
+    (r"\bfish\b", "fish"),
+)
+
+# Conservative built-in gazetteer. Unknown words are deliberately not treated
+# as places: image search is allowed only for recognized cities/countries.
+PLACE_IMAGE_NAMES = {
+    # Countries: Russian and common English names
+    "россия", "russia", "нидерланды", "netherlands", "holland",
+    "германия", "germany", "франция", "france", "италия", "italy",
+    "испания", "spain", "португалия", "portugal", "бельгия", "belgium",
+    "австрия", "austria", "швейцария", "switzerland", "польша", "poland",
+    "украина", "ukraine", "беларусь", "belarus", "чехия", "czechia",
+    "чехия", "czech republic", "сша", "usa", "united states",
+    "америка", "canada", "канада", "мексика", "mexico", "бразилия", "brazil",
+    "аргентина", "argentina", "япония", "japan", "китай", "china",
+    "индия", "india", "австралия", "australia", "новая зеландия", "new zealand",
+    "египет", "egypt", "турция", "turkey", "türkiye", "греция", "greece",
+    "швеция", "sweden", "норвегия", "norway", "финляндия", "finland",
+    "дания", "denmark", "ирландия", "ireland", "великобритания",
+    "united kingdom", "uk", "англия", "england", "шотландия", "scotland",
+    "южная корея", "south korea", "северная корея", "north korea",
+    "таиланд", "thailand", "вьетнам", "vietnam", "индонезия", "indonesia",
+    "юар", "south africa", "марокко", "morocco", "израиль", "israel",
+    # Cities
+    "детройт", "detroit", "амстердам", "amsterdam", "роттердам", "rotterdam",
+    "гаага", "the hague", "утрехт", "utrecht", "эйдховен", "eindhoven",
+    "берлин", "berlin", "мюнхен", "munich", "гамбург", "hamburg",
+    "париж", "paris", "рим", "rome", "милан", "milan", "мадрид", "madrid",
+    "барселона", "barcelona", "лиссабон", "lisbon", "лондон", "london",
+    "манчестер", "manchester", "дублин", "dublin", "брюссель", "brussels",
+    "варшава", "warsaw", "краков", "krakow", "прага", "prague",
+    "вена", "vienna", "цюрих", "zurich", "женева", "geneva",
+    "стокгольм", "stockholm", "осло", "oslo", "копенгаген", "copenhagen",
+    "хельсинки", "helsinki", "афины", "athens", "стамбул", "istanbul",
+    "анкара", "ankara", "нью-йорк", "new york", "лос-анджелес", "los angeles",
+    "чикаго", "chicago", "сан-франциско", "san francisco", "вашингтон", "washington",
+    "бостон", "boston", "майами", "miami", "торонто", "toronto",
+    "ванкувер", "vancouver", "мехико", "mexico city", "токио", "tokyo",
+    "осaka", "osaka", "пекин", "beijing", "шанхай", "shanghai",
+    "сеул", "seoul", "сингапур", "singapore", "дубай", "dubai",
+    "каир", "cairo", "москва", "moscow", "санкт-петербург", "saint petersburg",
+}
+
+def extract_animal_image_query(text):
+    """Return a canonical animal name only when an animal term is recognized."""
+    for pattern, query in ANIMAL_IMAGE_PATTERNS:
+        if re.search(pattern, text, flags=re.IGNORECASE | re.UNICODE):
+            return query
+    return None
+
+
 def extract_entity_image_query(text):
-    """Extract a food, named place/entity, or likely standalone entity name."""
+    """Allow image searches only for food, recognized animals, cities and countries."""
     cleaned = text.strip()
 
-    # Food detection takes priority and works inside complete sentences.
     food_query = extract_food_image_query(cleaned)
     if food_query:
         return food_query
 
-    # Check location phrases before standalone-name handling.
-    # This extracts only the place name from messages such as
-    # "На каникулах мы поедем в Детройт" and "И в Нидерланды".
-    name = r"[A-ZА-ЯЁÀ-ÖØ-Þ][\wÀ-ÿА-Яа-яЁё'’.-]*"
-    pattern = re.compile(
-        r"(?i:(?:\bв(?:о)?|\bиз|\bоколо|\bрядом\s+с|\bк|\bна|"
-        r"\bдо|\bчерез|\bto|\bin|\binto|\bfrom|\bnear|"
-        r"\bat|\bnach|\baus|\bà|\bau|\ben|\bvers))"
-        r"\s+(" + name + r"(?:\s+" + name + r"){0,2})"
+    animal_query = extract_animal_image_query(cleaned)
+    if animal_query:
+        return animal_query
+
+    # Place names must be in the explicit gazetteer; arbitrary capitalized
+    # nouns (e.g. chess pieces) are never sent to image search.
+    normalized = unicodedata.normalize("NFKC", cleaned)
+    normalized = re.sub(r"^[\W_]+|[\W_]+$", "", normalized, flags=re.UNICODE)
+    normalized = re.sub(r"\s+", " ", normalized).casefold()
+    if normalized in PLACE_IMAGE_NAMES:
+        return cleaned.strip(" \t\r\n.,!?;:()[]{}«»'“”")
+
+    # Extract a known city/country from a sentence after a location preposition.
+    place_pattern = re.compile(
+        r"(?i)(?:\bв(?:о)?|\bиз|\bоколо|\bрядом\s+с|\bк|\bна|"
+        r"\bдо|\bчерез|\bto|\bin|\binto|\bfrom|\bnear|\bat|\bnach|\baus|\bà|\bau|\ben|\bvers)"
+        r"\s+([A-ZА-ЯЁÀ-ÖØ-Þ][\wÀ-ÿА-Яа-яЁё'’.-]*(?:\s+[\wÀ-ÿА-Яа-яЁё'’.-]+){0,2})"
     )
-    matches = pattern.findall(cleaned)
-    if matches:
-        candidate = matches[-1].strip(" \t\r\n.,!?;:()[]{}«»'“”")
-        if candidate and len(candidate) <= 80:
+    for match in reversed(list(place_pattern.finditer(cleaned))):
+        candidate = re.sub(r"[.,!?;:()]+$", "", match.group(1)).strip()
+        candidate_key = unicodedata.normalize("NFKC", candidate).casefold()
+        if candidate_key in PLACE_IMAGE_NAMES:
             return candidate
 
-    # A one-word standalone query can be lowercase (e.g. "capybara"),
-    # but common conversational words should not trigger image searches.
-    short_query = cleaned.strip(" \t\r\n.,!?;:()[]{}«»'“”")
-    words = short_query.split()
-    if not 1 <= len(words) <= 3 or len(short_query) > 80:
-        return None
+    return None
+
 
     conversational_words = {
         "я", "ты", "он", "она", "оно", "мы", "вы", "они", "мне", "меня",
