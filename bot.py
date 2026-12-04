@@ -316,6 +316,7 @@ last_entity_image_at = {}
 async def maybe_post_entity_image(message, text):
     """Post one uncaptioned Commons image for a clearly named animal, city, or country."""
     if HTTP_SESSION is None or HTTP_SESSION.closed:
+        log.warning("ENTITY IMAGE SKIP: HTTP session is not ready")
         return
 
     query = text.strip().strip(" \t\r\n.,!?;:()[]{}«»'“”")
@@ -330,6 +331,7 @@ async def maybe_post_entity_image(message, text):
     channel_id = message.channel.id
     now = time.monotonic()
     if now - last_entity_image_at.get(channel_id, 0) < ENTITY_IMAGE_COOLDOWN_SECONDS:
+        log.info("ENTITY IMAGE SKIP: channel cooldown for %r", query)
         return
 
     headers = {"User-Agent": "PolyLizardDiscordBot/1.0 (Wikidata and Wikimedia Commons image lookup)"}
@@ -373,7 +375,7 @@ async def maybe_post_entity_image(message, text):
                     claim.get("mainsnak", {}).get("datavalue", {}).get("value", {}).get("id")
                     for claim in claims.get("P31", [])
                 }
-                if instance_ids.intersection({"Q16521", "Q729", "Q515", "Q6256"}):
+                if instance_ids.intersection({"Q16521", "Q729", "Q515", "Q6256", "Q3624078", "Q15284", "Q486972", "Q3957", "Q532", "Q56061"}):
                     entity_id = candidate_id
                     break
             if entity_id:
@@ -382,6 +384,7 @@ async def maybe_post_entity_image(message, text):
             log.debug("Wikidata lookup failed for '%s' (%s): %s", query, language, error)
 
     if not entity_id:
+        log.info("ENTITY IMAGE NOT FOUND: no supported Wikidata entity for %r", query)
         return
 
     try:
@@ -417,6 +420,7 @@ async def maybe_post_entity_image(message, text):
                 image_url, image_mime = candidate_url, mime
                 break
         if not image_url:
+            log.info("ENTITY IMAGE NOT FOUND: Commons has no suitable image for %r", query)
             return
 
         async with HTTP_SESSION.get(image_url, headers=headers) as response:
