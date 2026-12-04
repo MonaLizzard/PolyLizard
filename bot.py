@@ -1274,6 +1274,24 @@ async def extract_dynamic_animal_image_query(text):
     if any(word.casefold() in blocked_words for word in candidate.split()):
         return None
 
+    # First check whether a known animal name is embedded in a short
+    # descriptive phrase, e.g. "Лондонский лось". This accepts only a
+    # verified dictionary alias, not an arbitrary fuzzy taxonomy result.
+    candidate_words = candidate.split()
+    for span_size in range(min(3, len(candidate_words)), 0, -1):
+        for start in range(len(candidate_words) - span_size + 1):
+            animal_name = " ".join(candidate_words[start:start + span_size])
+            dictionary_record = find_animal(animal_name)
+            if dictionary_record:
+                query = re.sub(r"\\s+", " ", text.strip())
+                query = query.strip(" \\t\\r\\n.,!?;:()[]{}«»'“”")
+                if 1 <= len(query.split()) <= 4:
+                    log.info(
+                        "ANIMAL PHRASE MATCH: candidate=%r animal_name=%r image_query=%r",
+                        candidate, animal_name, query,
+                    )
+                    return query
+
     gbif_record = await resolve_gbif_animal(candidate, HTTP_SESSION)
     if gbif_record:
         descriptors = []
