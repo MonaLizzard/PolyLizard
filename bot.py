@@ -329,8 +329,82 @@ class YandexImagesStateParser(HTMLParser):
             self.data_state = attributes.get("data-state")
 
 
+def extract_image_urls_from_html(page_html, provider):
+    """Extract direct image URLs from a search engine's public HTML results."""
+    urls = []
+
+    if provider == "Yandex":
+        parser = YandexImagesStateParser()
+        parser.feed(page_html)
+        if not parser.data_state:
+            return urls
+        try:
+            state = json.loads(parser.data_state)
+            items = state["initialState"]["serpList"]["items"]
+            keys = items["keys"]
+            entities = items["entities"]
+        except (json.JSONDecodeError, KeyError, TypeError):
+            return urls
+
+        for image_id in keys:
+            item = entities.get(image_id)
+            if not isinstance(item, dict):
+                continue
+            viewer_data = item.get("viewerData")
+            if not isinstance(viewer_data, dict):
+                viewer_data = {}
+            candidates = (
+                item.get("origUrl"),
+                viewer_data.get("img_href"),
+                item.get("image"),
+            )
+            for candidate in candidates:
+                if isinstance(candidate, str):
+                    candidate = candidate.strip()
+                    if candidate.startswith("//"):
+                        candidate = "https:" + candidate
+                    if candidate.startswith("https://") and candidate not in urls:
+                        urls.append(candidate)
+            if len(urls) >= 8:
+                break
+
+    elif provider == "Bing":
+        # Bing's public image results commonly embed the original URL as murl.
+        patterns = (
+            r'"murl"\s*:\s*"(https?://[^"]+)"',
+            r'&quot;murl&quot;\s*:\s*&quot;(https?://[^&]+?)&quot;',
+        )
+        for pattern in patterns:
+            for match in re.findall(pattern, page_html, flags=re.IGNORECASE):
+                candidate = html.unescape(match).replace("\\/", "/")
+                if candidate.startswith("https://") and candidate not in urls:
+                    urls.append(candidate)
+                if len(urls) >= 8:
+                    break
+            if urls:
+                break
+
+    elif provider == "Google":
+        # Google Images pages may expose original image URLs in "ou" fields.
+        patterns = (
+            r'"ou"\s*:\s*"(https?://[^"]+)"',
+            r'"imgurl"\s*:\s*"(https?://[^"]+)"',
+        )
+        for pattern in patterns:
+            for match in re.findall(pattern, page_html, flags=re.IGNORECASE):
+                candidate = html.unescape(match).replace("\\/", "/")
+                if candidate.startswith("https://") and candidate not in urls:
+                    urls.append(candidate)
+                if len(urls) >= 8:
+                    break
+            if urls:
+                break
+
+    return urls[:8]
+
+
 async def maybe_post_entity_image(message, text):
-    """Post one uncaptioned image found through public Yandex Images results."""
+    """Post one uncaptioned image using Yandex, Bing, then Google Images."""
     if HTTP_SESSION is None or HTTP_SESSION.closed:
         log.warning("ENTITY IMAGE SKIP: HTTP session is not ready")
         return
@@ -354,121 +428,103 @@ async def maybe_post_entity_image(message, text):
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "ru,en;q=0.9",
     }
+    search_providers = (
+        ("Yandex", "https://yandex.com/images/search", {"text": query}),
+        ("Bing", "https://www.bing.com/images/search", {"q": query}),
+        ("Google", "https://www.google.com/search", {"tbm": "isch", "q": query}),
+    )
 
-    try:
-        search_url = "https://yandex.com/images/search"
-        async with HTTP_SESSION.get(
-            search_url,
-            params={"text": query},
-            headers=headers,
-            timeout=aiohttp.ClientTimeout(total=18),
-        ) as response:
-            response.raise_for_status()
-            page_html = await response.text(errors="replace")
-
-        lowered_html = page_html[:500_000].lower()
-        if any(marker in lowered_html for marker in (
-            "smartcaptcha", "showcaptcha", "captcha__image", "checkboxcaptcha",
-        )):
-            log.warning("ENTITY IMAGE SKIP: Yandex returned a CAPTCHA/challenge for %r", query)
-            return
-
-        parser = YandexImagesStateParser()
-        parser.feed(page_html)
-        if not parser.data_state:
-            log.warning("ENTITY IMAGE NOT FOUND: Yandex Images state missing for %r", query)
-            return
-
+    seen_urls = set()
+    for provider, search_url, params in search_providers:
         try:
-            state = json.loads(parser.data_state)
-            items = state["initialState"]["serpList"]["items"]
-            keys = items["keys"]
-            entities = items["entities"]
-        except (json.JSONDecodeError, KeyError, TypeError) as error:
-            log.warning("ENTITY IMAGE NOT FOUND: could not parse Yandex results for %r: %s", query, error)
-            return
+            async with HTTP_SESSION.get(
+                search_url,
+                params=params,
+                headers=headers,
+                timeout=aiohttp.ClientTimeout(total=18),
+            ) as response:
+                response.raise_for_status()
+                page_html = await response.text(errors="replace")
 
-        image_urls = []
-        for image_id in keys:
-            item = entities.get(image_id)
-            if not isinstance(item, dict):
+            lowered_html = page_html[:500_000].lower()
+            if any(marker in lowered_html for marker in (
+                "smartcaptcha", "showcaptcha", "captcha__image",
+                "checkboxcaptcha", "unusual traffic", "automated queries",
+            )):
+                log.warning("ENTITY IMAGE PROVIDER BLOCKED: %s returned a challenge for %r",
+                            provider, query)
                 continue
-            viewer_data = item.get("viewerData")
-            if not isinstance(viewer_data, dict):
-                viewer_data = {}
 
-            for candidate in (
-                item.get("origUrl"),
-                viewer_data.get("img_href"),
-                item.get("image"),
-            ):
-                if not isinstance(candidate, str) or not candidate.strip():
-                    continue
-                candidate = candidate.strip()
-                if candidate.startswith("//"):
-                    candidate = "https:" + candidate
-                if candidate.startswith("https://") and candidate not in image_urls:
-                    image_urls.append(candidate)
-            if len(image_urls) >= 8:
-                break
+            image_urls = extract_image_urls_from_html(page_html, provider)
+            image_urls = [url for url in image_urls if url not in seen_urls]
+            seen_urls.update(image_urls)
 
-        if not image_urls:
-            log.info("ENTITY IMAGE NOT FOUND: Yandex returned no usable image URLs for %r", query)
-            return
+            if not image_urls:
+                log.info("ENTITY IMAGE PROVIDER EMPTY: %s returned no image URLs for %r",
+                         provider, query)
+                continue
 
-        log.info("ENTITY IMAGE RESULTS FOUND: query=%r candidates=%d", query, len(image_urls))
+            log.info("ENTITY IMAGE RESULTS FOUND: provider=%s query=%r candidates=%d",
+                     provider, query, len(image_urls))
 
-        for image_url in image_urls:
-            try:
-                async with HTTP_SESSION.get(
-                    image_url,
-                    headers={"User-Agent": headers["User-Agent"]},
-                    timeout=aiohttp.ClientTimeout(total=12),
-                ) as response:
-                    response.raise_for_status()
-                    content_type = response.headers.get("Content-Type", "").split(";", 1)[0].lower()
-                    if content_type not in {"image/jpeg", "image/png", "image/webp", "image/gif"}:
-                        continue
-                    if response.content_length and response.content_length > 8_000_000:
-                        continue
+            for image_url in image_urls:
+                try:
+                    async with HTTP_SESSION.get(
+                        image_url,
+                        headers={"User-Agent": headers["User-Agent"]},
+                        timeout=aiohttp.ClientTimeout(total=12),
+                    ) as response:
+                        response.raise_for_status()
+                        content_type = response.headers.get(
+                            "Content-Type", ""
+                        ).split(";", 1)[0].lower()
+                        if content_type not in {
+                            "image/jpeg", "image/png", "image/webp", "image/gif"
+                        }:
+                            continue
+                        if response.content_length and response.content_length > 8_000_000:
+                            continue
 
-                    image_chunks = []
-                    image_size = 0
-                    async for chunk in response.content.iter_chunked(64 * 1024):
-                        image_size += len(chunk)
-                        if image_size > 8_000_000:
-                            image_chunks = []
-                            break
-                        image_chunks.append(chunk)
+                        image_chunks = []
+                        image_size = 0
+                        async for chunk in response.content.iter_chunked(64 * 1024):
+                            image_size += len(chunk)
+                            if image_size > 8_000_000:
+                                image_chunks = []
+                                break
+                            image_chunks.append(chunk)
 
-                    image_bytes = b"".join(image_chunks)
-                    if not image_bytes:
-                        continue
+                        image_bytes = b"".join(image_chunks)
+                        if not image_bytes:
+                            continue
 
-                extension = {
-                    "image/jpeg": "jpg",
-                    "image/png": "png",
-                    "image/webp": "webp",
-                    "image/gif": "gif",
-                }[content_type]
-                await message.channel.send(
-                    file=discord.File(
-                        io.BytesIO(image_bytes),
-                        filename=f"polylizard-image.{extension}",
-                    ),
-                    allowed_mentions=discord.AllowedMentions.none(),
-                )
-                last_entity_image_at[channel_id] = time.monotonic()
-                log.info("ENTITY IMAGE POSTED: query=%r source=Yandex Images", query)
-                return
-            except (aiohttp.ClientError, asyncio.TimeoutError, discord.HTTPException, ValueError) as error:
-                log.debug("Yandex image candidate failed for %r: %s", query, error)
+                    extension = {
+                        "image/jpeg": "jpg",
+                        "image/png": "png",
+                        "image/webp": "webp",
+                        "image/gif": "gif",
+                    }[content_type]
+                    await message.channel.send(
+                        file=discord.File(
+                            io.BytesIO(image_bytes),
+                            filename=f"polylizard-image.{extension}",
+                        ),
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                    last_entity_image_at[channel_id] = time.monotonic()
+                    log.info("ENTITY IMAGE POSTED: query=%r source=%s Images",
+                             query, provider)
+                    return
+                except (aiohttp.ClientError, asyncio.TimeoutError, discord.HTTPException, ValueError) as error:
+                    log.debug("%s image candidate failed for %r: %s", provider, query, error)
 
-        log.info("ENTITY IMAGE NOT FOUND: no downloadable image from Yandex results for %r", query)
-    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as error:
-        log.warning("Yandex Images request failed for %r: %s", query, error)
-    except Exception:
-        log.exception("Unexpected error while searching Yandex Images for %r", query)
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as error:
+            log.warning("ENTITY IMAGE SEARCH FAILED: provider=%s query=%r error=%s",
+                        provider, query, error)
+        except Exception:
+            log.exception("Unexpected %s Images error for %r", provider, query)
+
+    log.info("ENTITY IMAGE NOT FOUND: all image search providers failed for %r", query)
 
 
 
