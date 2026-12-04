@@ -336,17 +336,20 @@ async def maybe_post_entity_image(message, text):
     headers = {"User-Agent": "PolyLizardDiscordBot/1.0 (Wikidata and Wikimedia Commons image lookup)"}
     entity_id = None
     image_search_terms = [query]
+    # Wikidata may not return the Russian country name reliably; search its English equivalent too.
+    wikidata_query = {"чехия": "Czech Republic"}.get(query.casefold(), query)
+    search_languages = ("en", "ru", "de", "nl", "fr", "it", "es", "pt") if wikidata_query != query else ("ru", "en", "de", "nl", "fr", "it", "es", "pt")
     supported_classes = {
         "Q16521", "Q729", "Q515", "Q6256", "Q3624078",
         "Q15284", "Q486972", "Q3957", "Q532", "Q56061",
     }
 
     # Identify the entity and collect its English label/aliases for Commons search.
-    for language in ("ru", "en", "de", "nl", "fr", "it", "es", "pt"):
+    for language in search_languages:
         try:
             params = {
                 "action": "wbsearchentities",
-                "search": query,
+                "search": wikidata_query,
                 "language": language,
                 "format": "json",
                 "limit": 5,
