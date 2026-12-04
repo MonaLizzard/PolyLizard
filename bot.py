@@ -1230,8 +1230,8 @@ IMAGE_QUERY_DENYLIST = {
 
 def is_denied_image_query(text):
     normalized = unicodedata.normalize("NFKC", str(text or "")).casefold()
-    normalized = re.sub(r"[^\\w]+", " ", normalized, flags=re.UNICODE)
-    normalized = re.sub(r"\\s+", " ", normalized).strip()
+    normalized = re.sub(r"[^\w]+", " ", normalized, flags=re.UNICODE)
+    normalized = re.sub(r"\s+", " ", normalized).strip()
     return normalized in IMAGE_QUERY_DENYLIST
 
 
