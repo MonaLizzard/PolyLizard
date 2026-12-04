@@ -324,22 +324,24 @@ async def maybe_post_entity_image(message, text):
         r"[\wÀ-ÿА-Яа-яЁё'’ -]+", query, flags=re.UNICODE
     ):
         return
-    words = query.split()
-    if not 1 <= len(words) <= 4:
+    if not 1 <= len(query.split()) <= 4:
         return
 
     channel_id = message.channel.id
-    now = time.monotonic()
-    if now - last_entity_image_at.get(channel_id, 0) < ENTITY_IMAGE_COOLDOWN_SECONDS:
+    if time.monotonic() - last_entity_image_at.get(channel_id, 0) < ENTITY_IMAGE_COOLDOWN_SECONDS:
         log.info("ENTITY IMAGE SKIP: channel cooldown for %r", query)
         return
 
     headers = {"User-Agent": "PolyLizardDiscordBot/1.0 (Wikidata and Wikimedia Commons image lookup)"}
     entity_id = None
+    image_search_terms = [query]
+    supported_classes = {
+        "Q16521", "Q729", "Q515", "Q6256", "Q3624078",
+        "Q15284", "Q486972", "Q3957", "Q532", "Q56061",
+    }
 
-    # Try common server languages; accept only a Wikidata entity explicitly typed
-    # as an animal/taxon, city, or country.
-    for language in ("en", "de", "ru", "nl", "fr", "it", "es", "pt"):
+    # Identify the entity and collect its English label/aliases for Commons search.
+    for language in ("ru", "en", "de", "nl", "fr", "it", "es", "pt"):
         try:
             params = {
                 "action": "wbsearchentities",
@@ -361,7 +363,8 @@ async def maybe_post_entity_image(message, text):
                 entity_params = {
                     "action": "wbgetentities",
                     "ids": candidate_id,
-                    "props": "claims",
+                    "props": "claims|labels|aliases",
+                    "languages": "en",
                     "format": "json",
                 }
                 async with HTTP_SESSION.get(
@@ -375,8 +378,17 @@ async def maybe_post_entity_image(message, text):
                     claim.get("mainsnak", {}).get("datavalue", {}).get("value", {}).get("id")
                     for claim in claims.get("P31", [])
                 }
-                if instance_ids.intersection({"Q16521", "Q729", "Q515", "Q6256", "Q3624078", "Q15284", "Q486972", "Q3957", "Q532", "Q56061"}):
+                if instance_ids.intersection(supported_classes):
                     entity_id = candidate_id
+                    english_label = entity.get("labels", {}).get("en", {}).get("value")
+                    if english_label and english_label.casefold() != query.casefold():
+                        image_search_terms.append(english_label)
+                    for alias in entity.get("aliases", {}).get("en", []):
+                        alias_text = alias.get("value", "")
+                        if alias_text and alias_text.casefold() not in {
+                            term.casefold() for term in image_search_terms
+                        }:
+                            image_search_terms.append(alias_text)
                     break
             if entity_id:
                 break
@@ -387,46 +399,56 @@ async def maybe_post_entity_image(message, text):
         log.info("ENTITY IMAGE NOT FOUND: no supported Wikidata entity for %r", query)
         return
 
-    try:
-        commons_params = {
-            "action": "query",
-            "generator": "search",
-            "gsrsearch": f"filetype:bitmap {query}",
-            "gsrnamespace": 6,
-            "gsrlimit": 10,
-            "prop": "imageinfo",
-            "iiprop": "url|mime|size",
-            "iiurlwidth": 1200,
-            "format": "json",
-        }
-        async with HTTP_SESSION.get(
-            "https://commons.wikimedia.org/w/api.php",
-            params=commons_params,
-            headers=headers,
-        ) as response:
-            response.raise_for_status()
-            commons_data = await response.json(content_type=None)
+    log.info("ENTITY IMAGE ENTITY FOUND: query=%r entity=%s search_terms=%s",
+             query, entity_id, image_search_terms)
 
-        pages = list(commons_data.get("query", {}).get("pages", {}).values())
-        random.shuffle(pages)
+    try:
         image_url = None
         image_mime = None
-        for page in pages:
-            info = (page.get("imageinfo") or [{}])[0]
-            mime = info.get("mime", "")
-            candidate_url = info.get("thumburl") or info.get("url")
-            size = info.get("size", 0)
-            if mime in {"image/jpeg", "image/png", "image/webp"} and candidate_url and size <= 8_000_000:
-                image_url, image_mime = candidate_url, mime
+        for search_term in image_search_terms[:4]:
+            commons_params = {
+                "action": "query",
+                "generator": "search",
+                "gsrsearch": f"filetype:bitmap {search_term}",
+                "gsrnamespace": 6,
+                "gsrlimit": 10,
+                "prop": "imageinfo",
+                "iiprop": "url|mime|size",
+                "iiurlwidth": 1200,
+                "format": "json",
+            }
+            async with HTTP_SESSION.get(
+                "https://commons.wikimedia.org/w/api.php",
+                params=commons_params,
+                headers=headers,
+            ) as response:
+                response.raise_for_status()
+                commons_data = await response.json(content_type=None)
+
+            pages = list(commons_data.get("query", {}).get("pages", {}).values())
+            random.shuffle(pages)
+            for page in pages:
+                info = (page.get("imageinfo") or [{}])[0]
+                mime = info.get("mime", "")
+                candidate_url = info.get("thumburl") or info.get("url")
+                size = info.get("size", 0)
+                if mime in {"image/jpeg", "image/png", "image/webp"} and candidate_url and size <= 8_000_000:
+                    image_url, image_mime = candidate_url, mime
+                    break
+            if image_url:
+                log.info("ENTITY IMAGE MATCH FOUND: query=%r via=%r", query, search_term)
                 break
+
         if not image_url:
-            log.info("ENTITY IMAGE NOT FOUND: Commons has no suitable image for %r", query)
+            log.info("ENTITY IMAGE NOT FOUND: Commons has no suitable image for %r (tried %s)",
+                     query, image_search_terms[:4])
             return
 
         async with HTTP_SESSION.get(image_url, headers=headers) as response:
             response.raise_for_status()
             image_bytes = await response.read()
         if not image_bytes or len(image_bytes) > 8_000_000:
+            log.warning("ENTITY IMAGE SKIP: downloaded image size invalid for %r", query)
             return
 
         extension = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}[image_mime]
