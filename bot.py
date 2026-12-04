@@ -320,7 +320,7 @@ async def maybe_post_entity_image(message, text):
 
     query = text.strip().strip(" \t\r\n.,!?;:()[]{}«»'“”")
     if not query or len(query) > 80 or not re.fullmatch(
-        r"[\wÀ-ÿА-Яа-яЁё'’ -]+", flags=re.UNICODE
+        r"[\wÀ-ÿА-Яа-яЁё'’ -]+", query, flags=re.UNICODE
     ):
         return
     words = query.split()
