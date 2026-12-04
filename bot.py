@@ -1208,9 +1208,33 @@ def extract_animal_image_query(text):
     return " ".join(descriptors + [animal])
 
 
+IMAGE_QUERY_DENYLIST = {
+    # People, music groups and generic non-image topics that can collide
+    # with place, food or taxonomy search results.
+    "тарантино",
+    "квентин тарантино",
+    "quentin tarantino",
+    "киш",
+    "король и шут",
+    "king and the jester",
+    "банк",
+    "банки",
+    "bank",
+}
+
+
+def is_denied_image_query(text):
+    normalized = unicodedata.normalize("NFKC", str(text or "")).casefold()
+    normalized = re.sub(r"[^\\w]+", " ", normalized, flags=re.UNICODE)
+    normalized = re.sub(r"\\s+", " ", normalized).strip()
+    return normalized in IMAGE_QUERY_DENYLIST
+
+
 def extract_entity_image_query(text):
     """Allow image searches only for food, recognized animals, cities and countries."""
     cleaned = text.strip()
+    if is_denied_image_query(cleaned):
+        return None
 
     food_query = extract_food_image_query(cleaned)
     if food_query:
@@ -1350,6 +1374,9 @@ async def extract_dynamic_animal_image_query(text):
 
 async def maybe_post_entity_image(message, text):
     """Post one uncaptioned image using Yandex, Bing, then Google Images."""
+    if is_denied_image_query(text):
+        log.info("ENTITY IMAGE SKIP: denylisted topic %r", text)
+        return
     if HTTP_SESSION is None or HTTP_SESSION.closed:
         log.warning("ENTITY IMAGE SKIP: HTTP session is not ready")
         return
