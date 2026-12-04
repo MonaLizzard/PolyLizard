@@ -3378,6 +3378,20 @@ async def process_message(message: discord.Message, is_edit=False):
             source = None
             log.warning("LANGUAGE DETECTION FAILED: chars=%s", len(text))
 
+        # langdetect is unreliable for isolated Italian words. These exact
+        # single-token overrides prevent common words such as "Nipote???" from
+        # being skipped or assigned to the wrong language.
+        normalized_single_word = re.sub(
+            r"[^a-zà-öø-ÿ]", "", detection_source.casefold()
+        )
+        italian_short_words = {"nipote"}
+        if normalized_single_word in italian_short_words:
+            source = "it"
+            log.info(
+                "LANGUAGE FALLBACK: exact Italian short-word match (%s)",
+                normalized_single_word,
+            )
+
         # Mixed Cyrillic/Latin messages can fool langdetect (for example,
         # "Как с Энн? Who is this Anne?" may be detected as Estonian).
         # Detect the Cyrillic part separately so the message is not discarded.
