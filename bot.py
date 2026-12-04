@@ -1902,15 +1902,15 @@ commands_synced = False
 
 @bot.tree.command(
     name="animal_dictionary_expand",
-    description="Import the next batch of animal species from GBIF (admins)",
+    description="Import the next batch of up to 10,000 animal species from GBIF (admins)",
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
 @app_commands.checks.has_permissions(administrator=True)
-@app_commands.describe(batch_size="Number of species to import (1–100)")
+@app_commands.describe(batch_size="Number of species to import (1–10,000)")
 async def animal_dictionary_expand(
     interaction: discord.Interaction,
-    batch_size: app_commands.Range[int, 1, 100] = 100,
+    batch_size: app_commands.Range[int, 1, 10000] = 10000,
 ):
     await interaction.response.defer(ephemeral=True, thinking=True)
     try:
