@@ -406,22 +406,22 @@ def extract_image_urls_from_html(page_html, provider):
 def extract_entity_image_query(text):
     """Extract a short entity name from a short message or a location phrase."""
     cleaned = text.strip()
-    short_query = cleaned.strip(" \\t\\r\\n.,!?;:()[]{}«»'“”")
+    short_query = cleaned.strip(" \t\r\n.,!?;:()[]{}«»'“”")
     if 1 <= len(short_query.split()) <= 4 and len(short_query) <= 80:
         return short_query
 
     # Find capitalized place/entity names after common location prepositions.
-    name = r"[A-ZА-ЯЁÀ-ÖØ-Þ][\\wÀ-ÿА-Яа-яЁё'’.-]*"
+    name = r"[A-ZА-ЯЁÀ-ÖØ-Þ][\wÀ-ÿА-Яа-яЁё'’.-]*"
     pattern = re.compile(
-        r"(?i)(?:\\bв(?:о)?|\\bиз|\\bоколо|\\bрядом\\s+с|\\bк|\\bна|"
-        r"\\bдо|\\bчерез|\\bto|\\bin|\\binto|\\bfrom|\\bnear|"
-        r"\\bat|\\bnach|\\baus|\\bà|\\bau|\\ben|\\bvers)"
-        r"\\s+(" + name + r"(?:\\s+" + name + r"){0,2})"
+        r"(?i)(?:\bв(?:о)?|\bиз|\bоколо|\bрядом\s+с|\bк|\bна|"
+        r"\bдо|\bчерез|\bto|\bin|\binto|\bfrom|\bnear|"
+        r"\bat|\bnach|\baus|\bà|\bau|\ben|\bvers)"
+        r"\s+(" + name + r"(?:\s+" + name + r"){0,2})"
     )
     matches = pattern.findall(cleaned)
     if not matches:
         return None
-    candidate = matches[-1].strip(" \\t\\r\\n.,!?;:()[]{}«»'“”")
+    candidate = matches[-1].strip(" \t\r\n.,!?;:()[]{}«»'“”")
     return candidate if candidate and len(candidate) <= 80 else None
 
 
@@ -433,7 +433,7 @@ async def maybe_post_entity_image(message, text):
 
     query = extract_entity_image_query(text)
     if not query or not re.fullmatch(
-        r"[\\wÀ-ÿА-Яа-яЁё'’ -]+", query, flags=re.UNICODE
+        r"[\wÀ-ÿА-Яа-яЁё'’ -]+", query, flags=re.UNICODE
     ):
         return
     if not 1 <= len(query.split()) <= 4:
