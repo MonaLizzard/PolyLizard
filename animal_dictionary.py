@@ -17,7 +17,7 @@ def _normalize(value):
     value = value.replace("ё", "е")
     value = re.sub(r"[_’']", " ", value)
     value = re.sub(r"[^\w -]+", " ", value, flags=re.UNICODE)
-    return re.sub(r"\s+, " ", value).strip()
+    return re.sub(r"\s+", " ", value).strip()
 
 
 def _load_animals():
