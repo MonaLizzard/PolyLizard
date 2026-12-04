@@ -532,7 +532,7 @@ def extract_food_image_query(text):
 
 ANIMAL_IMAGE_PATTERNS = (
     # Russian
-    (r"\bкош\w*", "кошка"), (r"\bкот\w*", "кот"),
+    (r"\bкошк\w*", "кошка"), (r"\bкот(?:а|у|ом|е|ы|ов|ам|ами|ах)?\b", "кот"),
     (r"\bсобак\w*", "собака"), (r"\bщен\w*", "щенок"),
     (r"\bмедвед\w*", "медведь"), (r"\bлиса\b|\bлис[аыуеой]\b", "лиса"),
     (r"\bволк\w*", "волк"), (r"\bзайц\w*|\bкролик\w*", "кролик"),
@@ -616,7 +616,7 @@ PLACE_IMAGE_NAMES = {
     "чикаго", "chicago", "сан-франциско", "san francisco", "вашингтон", "washington",
     "бостон", "boston", "майами", "miami", "торонто", "toronto",
     "ванкувер", "vancouver", "мехико", "mexico city", "токио", "tokyo",
-    "осaka", "osaka", "пекин", "beijing", "шанхай", "shanghai",
+    "осака", "osaka", "пекин", "beijing", "шанхай", "shanghai",
     "сеул", "seoul", "сингапур", "singapore", "дубай", "dubai",
     "каир", "cairo", "москва", "moscow", "санкт-петербург", "saint petersburg",
 }
