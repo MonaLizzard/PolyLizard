@@ -1,6 +1,7 @@
 """Local multilingual animal dictionary with on-demand GBIF expansion."""
 import asyncio
 import json
+import logging
 import re
 import time
 import unicodedata
@@ -13,6 +14,7 @@ _GBIF_CACHE = {}
 _GBIF_CACHE_SECONDS = 6 * 60 * 60
 _GBIF_SEMAPHORE = asyncio.Semaphore(2)
 _DICTIONARY_LOCK = asyncio.Lock()
+log = logging.getLogger(__name__)
 
 _LANGUAGE_CODES = {
     "ru": "ru", "rus": "ru",
@@ -131,6 +133,10 @@ async def _store_animal_record(record):
                 existing["image_query"] = record.get("image_query")
             if not existing.get("group"):
                 existing["group"] = record.get("group", "other_animals")
+            if record.get("gbif_key"):
+                existing.setdefault("gbif_key", record["gbif_key"])
+            if record.get("source"):
+                existing.setdefault("source", record["source"])
         else:
             animals.append(record)
 
@@ -175,7 +181,7 @@ async def resolve_gbif_animal(candidate, session):
             exact = []
             for item in results:
                 kingdom = str(item.get("kingdom") or "").casefold()
-                is_animal = kingdom == "animalia" or item.get("kingdomKey") == 1
+                is_animal = kingdom == "animalia" or str(item.get("kingdomKey") or "") == "1"
                 if not is_animal:
                     continue
 
@@ -271,8 +277,8 @@ async def resolve_gbif_animal(candidate, session):
             return stored
 
     except Exception as error:
-        # Keep network failures from affecting normal translation or bot operation.
-        _GBIF_CACHE[normalized] = (now, None)
+        # Do not cache temporary network failures for hours; retry on a later message.
+        log.warning("GBIF ANIMAL LOOKUP FAILED for %r: %s", candidate, error)
         return None
 
 
