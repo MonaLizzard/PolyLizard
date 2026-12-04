@@ -1899,6 +1899,92 @@ intents.message_content = True
 bot = PolyLizardBot(command_prefix="!", intents=intents)
 commands_synced = False
 
+# Automatic GBIF import: 100 taxa per batch, with a pause between batches.
+ANIMAL_AUTO_IMPORT_FILE = DATA_DIR / "animal_dictionary_auto_import.json"
+animal_auto_import_task = None
+animal_auto_import_stop_requested = False
+animal_auto_import_status = {
+    "running": False, "batches": 0, "added": 0, "imported": 0,
+    "skipped": 0, "last_error": None,
+}
+
+
+def save_animal_auto_import_state(enabled):
+    try:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        temporary = ANIMAL_AUTO_IMPORT_FILE.with_suffix(".json.tmp")
+        with temporary.open("w", encoding="utf-8") as file:
+            json.dump({"enabled": bool(enabled)}, file, ensure_ascii=False)
+        temporary.replace(ANIMAL_AUTO_IMPORT_FILE)
+    except OSError:
+        log.exception("Could not save automatic animal import setting")
+
+
+def animal_auto_import_was_enabled():
+    try:
+        with ANIMAL_AUTO_IMPORT_FILE.open("r", encoding="utf-8") as file:
+            return bool(json.load(file).get("enabled"))
+    except (OSError, json.JSONDecodeError, AttributeError):
+        return False
+
+
+async def run_animal_auto_import():
+    global animal_auto_import_task
+    animal_auto_import_status.update({
+        "running": True, "batches": 0, "added": 0, "imported": 0,
+        "skipped": 0, "last_error": None,
+    })
+    log.info("Automatic GBIF animal import started: batch_size=100")
+    try:
+        while not animal_auto_import_stop_requested:
+            result = await expand_gbif_animal_dictionary(HTTP_SESSION, 100)
+            animal_auto_import_status["batches"] += 1
+            animal_auto_import_status["added"] += result.get("added", 0)
+            animal_auto_import_status["imported"] += result.get("imported", 0)
+            animal_auto_import_status["skipped"] += result.get("skipped_without_names", 0)
+            log.info(
+                "GBIF AUTO IMPORT batch=%s added=%s imported=%s skipped=%s offset=%s/%s",
+                animal_auto_import_status["batches"], result.get("added", 0),
+                result.get("imported", 0), result.get("skipped_without_names", 0),
+                result.get("offset", 0), result.get("total", 0),
+            )
+            if result.get("complete"):
+                log.info("Automatic GBIF animal import completed")
+                save_animal_auto_import_state(False)
+                break
+            if animal_auto_import_stop_requested:
+                break
+            await asyncio.sleep(10)
+    except asyncio.CancelledError:
+        log.info("Automatic GBIF animal import cancelled")
+        raise
+    except Exception as error:
+        animal_auto_import_status["last_error"] = f"{type(error).__name__}: {error}"
+        log.exception("Automatic GBIF animal import paused after an error")
+        save_animal_auto_import_state(False)
+    finally:
+        animal_auto_import_status["running"] = False
+        animal_auto_import_task = None
+        if animal_auto_import_stop_requested:
+            save_animal_auto_import_state(False)
+        log.info(
+            "Automatic GBIF import stopped: batches=%s added=%s imported=%s skipped=%s",
+            animal_auto_import_status["batches"], animal_auto_import_status["added"],
+            animal_auto_import_status["imported"], animal_auto_import_status["skipped"],
+        )
+
+
+def start_animal_auto_import():
+    global animal_auto_import_task, animal_auto_import_stop_requested
+    if animal_auto_import_task and not animal_auto_import_task.done():
+        return False
+    animal_auto_import_stop_requested = False
+    save_animal_auto_import_state(True)
+    animal_auto_import_task = asyncio.create_task(run_animal_auto_import())
+    return True
+
+
+
 
 @bot.tree.command(
     name="animal_dictionary_expand",
@@ -1935,6 +2021,75 @@ async def animal_dictionary_expand(
         f"{status}",
         ephemeral=True,
     )
+
+
+@bot.tree.command(
+    name="animal_dictionary_auto_start",
+    description="Start automatic GBIF import in batches of 100 (admins)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+async def animal_dictionary_auto_start(interaction: discord.Interaction):
+    if not start_animal_auto_import():
+        await interaction.response.send_message(
+            "🦎 Автоматический импорт уже выполняется. Используй /animal_dictionary_auto_status.",
+            ephemeral=True,
+        )
+        return
+    await interaction.response.send_message(
+        "🦎 Автоматический импорт запущен. Буду загружать по 100 видов, "
+        "делать паузу 10 секунд между пакетами и сохранять прогресс.",
+        ephemeral=True,
+    )
+
+
+@bot.tree.command(
+    name="animal_dictionary_auto_stop",
+    description="Stop automatic GBIF import after the current batch (admins)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+async def animal_dictionary_auto_stop(interaction: discord.Interaction):
+    global animal_auto_import_stop_requested
+    if not animal_auto_import_task or animal_auto_import_task.done():
+        save_animal_auto_import_state(False)
+        await interaction.response.send_message(
+            "Автоматический импорт сейчас не запущен.",
+            ephemeral=True,
+        )
+        return
+    animal_auto_import_stop_requested = True
+    save_animal_auto_import_state(False)
+    await interaction.response.send_message(
+        "⏸️ Остановка запрошена. Бот завершит текущий пакет из 100 видов и остановится.",
+        ephemeral=True,
+    )
+
+
+@bot.tree.command(
+    name="animal_dictionary_auto_status",
+    description="Show automatic GBIF import status (admins)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+async def animal_dictionary_auto_status(interaction: discord.Interaction):
+    status = animal_auto_import_status
+    state = "выполняется" if status["running"] else "не запущен"
+    stats = animal_dictionary_stats()
+    message = (
+        f"🦎 Автоимпорт: **{state}**\n"
+        f"Пакетов обработано: {status['batches']}\n"
+        f"Новых записей: {status['added']}\n"
+        f"Обработано видов: {status['imported']}\n"
+        f"Пропущено без названий: {status['skipped']}\n"
+        f"Всего в словаре: {stats['animals']}"
+    )
+    if status["last_error"]:
+        message += f"\nПоследняя ошибка: {status['last_error'][:500]}"
+    await interaction.response.send_message(message, ephemeral=True)
 
 
 @bot.tree.command(
@@ -2728,6 +2883,9 @@ async def on_ready():
     if not commands_synced:
         await bot.tree.sync()
         commands_synced = True
+
+    if animal_auto_import_was_enabled() and not animal_auto_import_task:
+        start_animal_auto_import()
 
     if COMMUNITY_ACTIVITIES_PAUSED:
         log.info("Community activities are temporarily paused")
