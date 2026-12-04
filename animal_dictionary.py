@@ -345,13 +345,18 @@ async def expand_gbif_animal_dictionary(session, limit=20):
 
     limit = max(1, min(int(limit), 25))
     state_path = _RUNTIME_CACHE_PATH.with_name("animal_dictionary_import_state.json")
-    try:
-        with state_path.open("r", encoding="utf-8") as file:
-            state = json.load(file)
-        if not isinstance(state, dict):
-            state = {}
-    except (OSError, json.JSONDecodeError):
-        state = {}
+    local_state_path = _DICTIONARY_PATH.with_name("animal_dictionary_import_state.json")
+    state = {}
+    for candidate_path in (state_path, local_state_path):
+        try:
+            with candidate_path.open("r", encoding="utf-8") as file:
+                loaded_state = json.load(file)
+            if isinstance(loaded_state, dict):
+                state = loaded_state
+                state_path = candidate_path
+                break
+        except (OSError, json.JSONDecodeError):
+            continue
 
     if state.get("complete"):
         return {
@@ -477,7 +482,16 @@ async def expand_gbif_animal_dictionary(session, limit=20):
             file.write("\n")
         temporary_path.replace(state_path)
     except OSError:
-        log.exception("Could not save GBIF import progress")
+        log.exception("Could not save GBIF import progress in /app/data; trying local fallback")
+        try:
+            local_state_path.parent.mkdir(parents=True, exist_ok=True)
+            temporary_path = local_state_path.with_suffix(".json.tmp")
+            with temporary_path.open("w", encoding="utf-8") as file:
+                json.dump(state, file, ensure_ascii=False, indent=2)
+                file.write("\\n")
+            temporary_path.replace(local_state_path)
+        except OSError:
+            log.exception("Could not save GBIF import progress in local fallback either")
 
     return {
         "added": max(0, after - before),
