@@ -403,12 +403,115 @@ def extract_image_urls_from_html(page_html, provider):
     return urls[:8]
 
 
+FOOD_IMAGE_PATTERNS = (
+    # Russian food names, including common inflected forms.
+    (r"\bпицц\w*", "пицца"),
+    (r"\bсуши\b", "суши"),
+    (r"\bролл\w*", "роллы"),
+    (r"\bбургер\w*|\bгамбургер\w*", "бургер"),
+    (r"\bхот[\s-]?дог\w*", "хот-дог"),
+    (r"\bпельмен\w*", "пельмени"),
+    (r"\bвареник\w*", "вареники"),
+    (r"\bблин\w*", "блины"),
+    (r"\bоладь\w*", "оладьи"),
+    (r"\bборщ\w*", "борщ"),
+    (r"\bсуп\w*", "суп"),
+    (r"\bсалат\w*", "салат"),
+    (r"\bмакарон\w*", "макароны"),
+    (r"\bпаст\w*", "паста"),
+    (r"\bкартошк\w*|\bкартофел\w*", "картофель"),
+    (r"\bрис\w*", "рис"),
+    (r"\bлапш\w*", "лапша"),
+    (r"\bкаша\w*", "каша"),
+    (r"\bомлет\w*", "омлет"),
+    (r"\bяичниц\w*", "яичница"),
+    (r"\bторт\w*", "торт"),
+    (r"\bпирог\w*", "пирог"),
+    (r"\bпечень\w*", "печенье"),
+    (r"\bморожен\w*", "мороженое"),
+    (r"\bшоколад\w*", "шоколад"),
+    (r"\bконфет\w*", "конфеты"),
+    (r"\bяблок\w*", "яблоко"),
+    (r"\bбанан\w*", "банан"),
+    (r"\bапельсин\w*", "апельсин"),
+    (r"\bклубник\w*", "клубника"),
+    (r"\bарбуз\w*", "арбуз"),
+    (r"\bсыр\w*", "сыр"),
+    (r"\bхлеб\w*", "хлеб"),
+    (r"\bбутерброд\w*", "бутерброд"),
+    (r"\bсэндвич\w*", "сэндвич"),
+    (r"\bкуриц\w*", "курица"),
+    (r"\bрыб\w*", "рыба"),
+    (r"\bмяс\w*", "мясо"),
+    (r"\bстейк\w*", "стейк"),
+    (r"\bколбас\w*", "колбаса"),
+    (r"\bсосиск\w*", "сосиски"),
+    # Common English food names.
+    (r"\bpizza\b", "pizza"),
+    (r"\bsushi\b", "sushi"),
+    (r"\bburger\b|\bhamburger\b", "burger"),
+    (r"\bhot[\s-]?dog\b", "hot dog"),
+    (r"\bpasta\b", "pasta"),
+    (r"\bnoodles?\b", "noodles"),
+    (r"\bpancakes?\b", "pancakes"),
+    (r"\bsoup\b", "soup"),
+    (r"\bsalad\b", "salad"),
+    (r"\bcake\b|\bcakes\b", "cake"),
+    (r"\bice[\s-]?cream\b", "ice cream"),
+    (r"\bchocolate\b", "chocolate"),
+    (r"\bapple\b|\bapples\b", "apple"),
+    (r"\bbanana\b|\bbananas\b", "banana"),
+    (r"\bstrawberr(?:y|ies)\b", "strawberry"),
+    (r"\bcheese\b", "cheese"),
+    (r"\bbread\b", "bread"),
+    (r"\bchicken\b", "chicken food"),
+    (r"\bfish\b", "fish food"),
+    (r"\bst steak\b|\bsteak\b", "steak"),
+    # German, French, Italian, Dutch, Spanish and Portuguese basics.
+    (r"\bpizza\b", "pizza"),
+    (r"\bkuchen\b", "Kuchen"),
+    (r"\bkäse\b", "Käse"),
+    (r"\bbrot\b", "Brot"),
+    (r"\bapfel\b", "Apfel"),
+    (r"\bkartoffel\w*", "Kartoffeln"),
+    (r"\bfromage\b", "fromage"),
+    (r"\bpain\b", "pain"),
+    (r"\bgâteau\w*", "gâteau"),
+    (r"\bformaggio\b", "formaggio"),
+    (r"\bpane\b", "pane"),
+    (r"\bgelato\b", "gelato"),
+    (r"\bkaas\b", "kaas"),
+    (r"\bbrood\b", "brood"),
+    (r"\btaart\b", "taart"),
+    (r"\bqueso\b", "queso"),
+    (r"\bpan\b", "pan"),
+    (r"\bpollo\b", "pollo"),
+    (r"\bcomida\b", "comida"),
+    (r"\bqueijo\b", "queijo"),
+    (r"\bpão\b", "pão"),
+    (r"\bfrango\b", "frango"),
+)
+
+
+def extract_food_image_query(text):
+    """Return a canonical food name when a known food is mentioned in a sentence."""
+    for pattern, query in FOOD_IMAGE_PATTERNS:
+        if re.search(pattern, text, flags=re.IGNORECASE | re.UNICODE):
+            return query
+    return None
+
+
 def extract_entity_image_query(text):
     """Extract a short entity name from a short message or a location phrase."""
     cleaned = text.strip()
     short_query = cleaned.strip(" \t\r\n.,!?;:()[]{}«»'“”")
     if 1 <= len(short_query.split()) <= 4 and len(short_query) <= 80:
         return short_query
+
+    # Food names are detected inside longer sentences before checking place names.
+    food_query = extract_food_image_query(cleaned)
+    if food_query:
+        return food_query
 
     # Find capitalized place/entity names after common location prepositions.
     name = r"[A-ZА-ЯЁÀ-ÖØ-Þ][\wÀ-ÿА-Яа-яЁё'’.-]*"
