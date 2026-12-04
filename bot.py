@@ -1283,8 +1283,8 @@ async def extract_dynamic_animal_image_query(text):
             animal_name = " ".join(candidate_words[start:start + span_size])
             dictionary_record = find_animal(animal_name)
             if dictionary_record:
-                query = re.sub(r"\\s+", " ", text.strip())
-                query = query.strip(" \\t\\r\\n.,!?;:()[]{}«»'“”")
+                query = " ".join(text.strip().split())
+                query = query.strip(".,!?;:()[]{}«»'“”")
                 if 1 <= len(query.split()) <= 4:
                     log.info(
                         "ANIMAL PHRASE MATCH: candidate=%r animal_name=%r image_query=%r",
