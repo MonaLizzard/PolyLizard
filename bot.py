@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import io
 import html
 import json
 import logging
@@ -307,6 +308,132 @@ GOOGLE_TRANSLATOR = None
 YANDEX_URL = "https://api.browser.yandex.com/instaserp/translate"
 YANDEX_LOCK = asyncio.Lock()
 YANDEX_LAST_REQUEST_AT = 0.0
+
+WIKIDATA_SEARCH_URL = "https://www.wikidata.org/w/api.php"
+ENTITY_IMAGE_COOLDOWN_SECONDS = 15
+last_entity_image_at = {}
+
+async def maybe_post_entity_image(message, text):
+    """Post one uncaptioned Commons image for a clearly named animal, city, or country."""
+    if HTTP_SESSION is None or HTTP_SESSION.closed:
+        return
+
+    query = text.strip().strip(" \\t\\r\\n.,!?;:()[]{}«»\\"'“”")
+    if not query or len(query) > 80 or not re.fullmatch(
+        r"[\\wÀ-ÿА-Яа-яЁё'’ -]+", query, flags=re.UNICODE
+    ):
+        return
+    words = query.split()
+    if not 1 <= len(words) <= 4:
+        return
+
+    channel_id = message.channel.id
+    now = time.monotonic()
+    if now - last_entity_image_at.get(channel_id, 0) < ENTITY_IMAGE_COOLDOWN_SECONDS:
+        return
+
+    headers = {"User-Agent": "PolyLizardDiscordBot/1.0 (Wikidata and Wikimedia Commons image lookup)"}
+    entity_id = None
+
+    # Try common server languages; accept only a Wikidata entity explicitly typed
+    # as an animal/taxon, city, or country.
+    for language in ("en", "de", "ru", "nl", "fr", "it", "es", "pt"):
+        try:
+            params = {
+                "action": "wbsearchentities",
+                "search": query,
+                "language": language,
+                "format": "json",
+                "limit": 5,
+            }
+            async with HTTP_SESSION.get(
+                WIKIDATA_SEARCH_URL, params=params, headers=headers
+            ) as response:
+                response.raise_for_status()
+                search_data = await response.json(content_type=None)
+
+            for item in search_data.get("search", []):
+                candidate_id = item.get("id", "")
+                if not re.fullmatch(r"Q\\d+", candidate_id):
+                    continue
+                entity_params = {
+                    "action": "wbgetentities",
+                    "ids": candidate_id,
+                    "props": "claims",
+                    "format": "json",
+                }
+                async with HTTP_SESSION.get(
+                    WIKIDATA_SEARCH_URL, params=entity_params, headers=headers
+                ) as response:
+                    response.raise_for_status()
+                    entity_data = await response.json(content_type=None)
+                entity = entity_data.get("entities", {}).get(candidate_id, {})
+                claims = entity.get("claims", {})
+                instance_ids = {
+                    claim.get("mainsnak", {}).get("datavalue", {}).get("value", {}).get("id")
+                    for claim in claims.get("P31", [])
+                }
+                if instance_ids.intersection({"Q16521", "Q729", "Q515", "Q6256"}):
+                    entity_id = candidate_id
+                    break
+            if entity_id:
+                break
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError) as error:
+            log.debug("Wikidata lookup failed for '%s' (%s): %s", query, language, error)
+
+    if not entity_id:
+        return
+
+    try:
+        commons_params = {
+            "action": "query",
+            "generator": "search",
+            "gsrsearch": f"filetype:bitmap {query}",
+            "gsrnamespace": 6,
+            "gsrlimit": 10,
+            "prop": "imageinfo",
+            "iiprop": "url|mime|size",
+            "iiurlwidth": 1200,
+            "format": "json",
+        }
+        async with HTTP_SESSION.get(
+            "https://commons.wikimedia.org/w/api.php",
+            params=commons_params,
+            headers=headers,
+        ) as response:
+            response.raise_for_status()
+            commons_data = await response.json(content_type=None)
+
+        pages = list(commons_data.get("query", {}).get("pages", {}).values())
+        random.shuffle(pages)
+        image_url = None
+        image_mime = None
+        for page in pages:
+            info = (page.get("imageinfo") or [{}])[0]
+            mime = info.get("mime", "")
+            candidate_url = info.get("thumburl") or info.get("url")
+            size = info.get("size", 0)
+            if mime in {"image/jpeg", "image/png", "image/webp"} and candidate_url and size <= 8_000_000:
+                image_url, image_mime = candidate_url, mime
+                break
+        if not image_url:
+            return
+
+        async with HTTP_SESSION.get(image_url, headers=headers) as response:
+            response.raise_for_status()
+            image_bytes = await response.read()
+        if not image_bytes or len(image_bytes) > 8_000_000:
+            return
+
+        extension = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}[image_mime]
+        await message.channel.send(
+            file=discord.File(io.BytesIO(image_bytes), filename=f"polylizard-image.{extension}"),
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+        last_entity_image_at[channel_id] = time.monotonic()
+        log.info("ENTITY IMAGE POSTED: query='%s' entity=%s", query, entity_id)
+    except (aiohttp.ClientError, asyncio.TimeoutError, discord.HTTPException, ValueError, KeyError) as error:
+        log.warning("Could not post entity image for '%s': %s", query, error)
 
 
 def save_preferences():
@@ -1957,6 +2084,9 @@ async def process_message(message: discord.Message, is_edit=False):
         if is_edit:
             await remove_translation_messages(message.id, message.channel)
         return
+
+    if not is_edit:
+        await maybe_post_entity_image(message, text)
 
     if not is_edit:
         now = time.monotonic()
