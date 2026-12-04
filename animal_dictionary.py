@@ -445,14 +445,8 @@ async def expand_gbif_animal_dictionary(session, limit=20):
         }
 
     # Keep concurrency low so a bulk import does not overload the free API.
-    semaphore = asyncio.Semaphore(3)
-
-    async def bounded_load(taxon):
-        async with semaphore:
-            return await load_names(taxon)
-
     loaded = await asyncio.gather(
-        *(bounded_load(taxon) for taxon in rows if isinstance(taxon, dict)),
+        *(load_names(taxon) for taxon in rows if isinstance(taxon, dict)),
         return_exceptions=True,
     )
     for item in loaded:
