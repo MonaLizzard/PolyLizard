@@ -1087,10 +1087,31 @@ def is_denied_image_query(text):
     return normalized in IMAGE_QUERY_DENYLIST
 
 
+NON_TARGET_OBJECT_PATTERNS = (
+    r"\bсифон\w*",
+    r"\bsiphon\w*",
+    r"\bкран\w*",
+    r"\btap\b",
+    r"\bfaucet\w*",
+    r"\bраковин\w*",
+    r"\bsink\b",
+    r"\bтруб\w*",
+    r"\bpipe\w*",
+)
+
+
+def contains_non_target_object(text):
+    """Reject messages mentioning household objects, even if another word looks like food."""
+    return any(
+        re.search(pattern, str(text or ""), flags=re.IGNORECASE | re.UNICODE)
+        for pattern in NON_TARGET_OBJECT_PATTERNS
+    )
+
+
 def extract_entity_image_query(text):
     """Allow image searches only for food, recognized animals, cities and countries."""
     cleaned = text.strip()
-    if is_denied_image_query(cleaned):
+    if is_denied_image_query(cleaned) or contains_non_target_object(cleaned):
         return None
 
     food_query = extract_food_image_query(cleaned)
