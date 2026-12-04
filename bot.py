@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import io
 import html
+from html.parser import HTMLParser
 import json
 import logging
 import os
@@ -309,13 +310,27 @@ YANDEX_URL = "https://api.browser.yandex.com/instaserp/translate"
 YANDEX_LOCK = asyncio.Lock()
 YANDEX_LAST_REQUEST_AT = 0.0
 
-WIKIDATA_SEARCH_URL = "https://www.wikidata.org/w/api.php"
 ENTITY_IMAGE_COOLDOWN_SECONDS = 15
 last_entity_image_at = {}
 entity_image_tasks = set()
 
+class YandexImagesStateParser(HTMLParser):
+    """Extract the embedded image-search state from Yandex's public HTML page."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.data_state = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "div" or self.data_state:
+            return
+        attributes = dict(attrs)
+        if attributes.get("id", "").startswith("ImagesApp-"):
+            self.data_state = attributes.get("data-state")
+
+
 async def maybe_post_entity_image(message, text):
-    """Post one uncaptioned Commons image for a clearly named animal, city, or country."""
+    """Post one uncaptioned image found through public Yandex Images results."""
     if HTTP_SESSION is None or HTTP_SESSION.closed:
         log.warning("ENTITY IMAGE SKIP: HTTP session is not ready")
         return
@@ -333,153 +348,128 @@ async def maybe_post_entity_image(message, text):
         log.info("ENTITY IMAGE SKIP: channel cooldown for %r", query)
         return
 
-    headers = {"User-Agent": "PolyLizardDiscordBot/1.0 (Wikidata and Wikimedia Commons image lookup)"}
-    entity_id = None
-    image_search_terms = [query]
-    # Wikidata may not return the Russian country name reliably; search its English equivalent too.
-    wikidata_query = {"чехия": "Czech Republic"}.get(query.casefold(), query)
-    search_languages = ("en", "ru", "de", "nl", "fr", "it", "es", "pt") if wikidata_query != query else ("ru", "en", "de", "nl", "fr", "it", "es", "pt")
-    supported_classes = {
-        "Q16521", "Q729", "Q515", "Q6256", "Q3624078",
-        "Q15284", "Q486972", "Q3957", "Q532", "Q56061",
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                      "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "ru,en;q=0.9",
     }
 
-    # Identify the entity and collect its English label/aliases for Commons search.
-    for language in search_languages:
-        try:
-            params = {
-                "action": "wbsearchentities",
-                "search": wikidata_query,
-                "language": language,
-                "format": "json",
-                "limit": 5,
-            }
-            async with HTTP_SESSION.get(
-                WIKIDATA_SEARCH_URL, params=params, headers=headers
-            ) as response:
-                response.raise_for_status()
-                search_data = await response.json(content_type=None)
-
-            for item in search_data.get("search", []):
-                candidate_id = item.get("id", "")
-                if not re.fullmatch(r"Q\d+", candidate_id):
-                    continue
-                entity_params = {
-                    "action": "wbgetentities",
-                    "ids": candidate_id,
-                    "props": "claims|labels|aliases",
-                    "languages": "en",
-                    "format": "json",
-                }
-                async with HTTP_SESSION.get(
-                    WIKIDATA_SEARCH_URL, params=entity_params, headers=headers
-                ) as response:
-                    response.raise_for_status()
-                    entity_data = await response.json(content_type=None)
-                entity = entity_data.get("entities", {}).get(candidate_id, {})
-                claims = entity.get("claims", {})
-                instance_ids = {
-                    claim.get("mainsnak", {}).get("datavalue", {}).get("value", {}).get("id")
-                    for claim in claims.get("P31", [])
-                }
-                if instance_ids.intersection(supported_classes):
-                    entity_id = candidate_id
-                    english_label = entity.get("labels", {}).get("en", {}).get("value")
-                    if english_label and english_label.casefold() != query.casefold():
-                        image_search_terms.append(english_label)
-                    for alias in entity.get("aliases", {}).get("en", []):
-                        alias_text = alias.get("value", "")
-                        if alias_text and alias_text.casefold() not in {
-                            term.casefold() for term in image_search_terms
-                        }:
-                            image_search_terms.append(alias_text)
-                    break
-            if entity_id:
-                break
-        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError) as error:
-            log.debug("Wikidata lookup failed for '%s' (%s): %s", query, language, error)
-
-    if not entity_id:
-        log.info("ENTITY IMAGE NOT FOUND: no supported Wikidata entity for %r", query)
-        return
-
-    log.info("ENTITY IMAGE ENTITY FOUND: query=%r entity=%s search_terms=%s",
-             query, entity_id, image_search_terms)
-
     try:
-        image_url = None
-        image_mime = None
-        for search_term in image_search_terms[:4]:
-            commons_params = {
-                "action": "query",
-                "generator": "search",
-                "gsrsearch": f"filetype:bitmap {search_term}",
-                "gsrnamespace": 6,
-                "gsrlimit": 10,
-                "prop": "imageinfo",
-                "iiprop": "url|mime|size",
-                "iiurlwidth": 1200,
-                "format": "json",
-            }
-            async with HTTP_SESSION.get(
-                "https://commons.wikimedia.org/w/api.php",
-                params=commons_params,
-                headers=headers,
-            ) as response:
-                response.raise_for_status()
-                commons_data = await response.json(content_type=None)
-
-            pages = list(commons_data.get("query", {}).get("pages", {}).values())
-            random.shuffle(pages)
-            for page in pages:
-                info = (page.get("imageinfo") or [{}])[0]
-                mime = info.get("mime", "")
-                candidate_url = info.get("thumburl") or info.get("url")
-                if mime in {"image/jpeg", "image/png", "image/webp"} and candidate_url:
-                    image_url, image_mime = candidate_url, mime
-                    break
-            if image_url:
-                log.info("ENTITY IMAGE MATCH FOUND: query=%r via=%r", query, search_term)
-                break
-
-        if not image_url:
-            log.info("ENTITY IMAGE NOT FOUND: Commons has no suitable image for %r (tried %s)",
-                     query, image_search_terms[:4])
-            return
-
+        search_url = "https://yandex.com/images/search"
         async with HTTP_SESSION.get(
-            image_url,
+            search_url,
+            params={"text": query},
             headers=headers,
-            timeout=aiohttp.ClientTimeout(total=12),
+            timeout=aiohttp.ClientTimeout(total=18),
         ) as response:
             response.raise_for_status()
-            if response.content_length and response.content_length > 8_000_000:
-                log.warning("ENTITY IMAGE SKIP: image too large for %r", query)
-                return
-            image_chunks = []
-            image_size = 0
-            async for chunk in response.content.iter_chunked(64 * 1024):
-                image_size += len(chunk)
-                if image_size > 8_000_000:
-                    log.warning("ENTITY IMAGE SKIP: downloaded image too large for %r", query)
-                    return
-                image_chunks.append(chunk)
-            image_bytes = b"".join(image_chunks)
-        if not image_bytes:
-            log.warning("ENTITY IMAGE SKIP: downloaded image is empty for %r", query)
+            page_html = await response.text(errors="replace")
+
+        lowered_html = page_html[:500_000].lower()
+        if any(marker in lowered_html for marker in (
+            "smartcaptcha", "showcaptcha", "captcha__image", "checkboxcaptcha",
+        )):
+            log.warning("ENTITY IMAGE SKIP: Yandex returned a CAPTCHA/challenge for %r", query)
             return
 
-        extension = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}[image_mime]
-        await message.channel.send(
-            file=discord.File(io.BytesIO(image_bytes), filename=f"polylizard-image.{extension}"),
-            allowed_mentions=discord.AllowedMentions.none(),
-        )
-        last_entity_image_at[channel_id] = time.monotonic()
-        log.info("ENTITY IMAGE POSTED: query='%s' entity=%s", query, entity_id)
-    except (aiohttp.ClientError, asyncio.TimeoutError, discord.HTTPException, ValueError, KeyError) as error:
-        log.warning("Could not post entity image for '%s': %s", query, error)
+        parser = YandexImagesStateParser()
+        parser.feed(page_html)
+        if not parser.data_state:
+            log.warning("ENTITY IMAGE NOT FOUND: Yandex Images state missing for %r", query)
+            return
+
+        try:
+            state = json.loads(parser.data_state)
+            items = state["initialState"]["serpList"]["items"]
+            keys = items["keys"]
+            entities = items["entities"]
+        except (json.JSONDecodeError, KeyError, TypeError) as error:
+            log.warning("ENTITY IMAGE NOT FOUND: could not parse Yandex results for %r: %s", query, error)
+            return
+
+        image_urls = []
+        for image_id in keys:
+            item = entities.get(image_id)
+            if not isinstance(item, dict):
+                continue
+            viewer_data = item.get("viewerData")
+            if not isinstance(viewer_data, dict):
+                viewer_data = {}
+
+            for candidate in (
+                item.get("origUrl"),
+                viewer_data.get("img_href"),
+                item.get("image"),
+            ):
+                if not isinstance(candidate, str) or not candidate.strip():
+                    continue
+                candidate = candidate.strip()
+                if candidate.startswith("//"):
+                    candidate = "https:" + candidate
+                if candidate.startswith("https://") and candidate not in image_urls:
+                    image_urls.append(candidate)
+            if len(image_urls) >= 8:
+                break
+
+        if not image_urls:
+            log.info("ENTITY IMAGE NOT FOUND: Yandex returned no usable image URLs for %r", query)
+            return
+
+        log.info("ENTITY IMAGE RESULTS FOUND: query=%r candidates=%d", query, len(image_urls))
+
+        for image_url in image_urls:
+            try:
+                async with HTTP_SESSION.get(
+                    image_url,
+                    headers={"User-Agent": headers["User-Agent"]},
+                    timeout=aiohttp.ClientTimeout(total=12),
+                ) as response:
+                    response.raise_for_status()
+                    content_type = response.headers.get("Content-Type", "").split(";", 1)[0].lower()
+                    if content_type not in {"image/jpeg", "image/png", "image/webp", "image/gif"}:
+                        continue
+                    if response.content_length and response.content_length > 8_000_000:
+                        continue
+
+                    image_chunks = []
+                    image_size = 0
+                    async for chunk in response.content.iter_chunked(64 * 1024):
+                        image_size += len(chunk)
+                        if image_size > 8_000_000:
+                            image_chunks = []
+                            break
+                        image_chunks.append(chunk)
+
+                    image_bytes = b"".join(image_chunks)
+                    if not image_bytes:
+                        continue
+
+                extension = {
+                    "image/jpeg": "jpg",
+                    "image/png": "png",
+                    "image/webp": "webp",
+                    "image/gif": "gif",
+                }[content_type]
+                await message.channel.send(
+                    file=discord.File(
+                        io.BytesIO(image_bytes),
+                        filename=f"polylizard-image.{extension}",
+                    ),
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
+                last_entity_image_at[channel_id] = time.monotonic()
+                log.info("ENTITY IMAGE POSTED: query=%r source=Yandex Images", query)
+                return
+            except (aiohttp.ClientError, asyncio.TimeoutError, discord.HTTPException, ValueError) as error:
+                log.debug("Yandex image candidate failed for %r: %s", query, error)
+
+        log.info("ENTITY IMAGE NOT FOUND: no downloadable image from Yandex results for %r", query)
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as error:
+        log.warning("Yandex Images request failed for %r: %s", query, error)
     except Exception:
-        log.exception("Unexpected error while posting entity image for '%s'", query)
+        log.exception("Unexpected error while searching Yandex Images for %r", query)
+
 
 
 def save_preferences():
