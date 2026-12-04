@@ -1214,6 +1214,8 @@ IMAGE_QUERY_DENYLIST = {
     "тарантино",
     "квентин тарантино",
     "quentin tarantino",
+    "miyagi",
+    "мияги",
     "киш",
     "король и шут",
     "king and the jester",
