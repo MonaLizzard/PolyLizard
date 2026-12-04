@@ -524,6 +524,7 @@ FOOD_IMAGE_PATTERNS = (
     (r"\bрыб\w*", "рыба"),
     (r"\bмяс\w*", "мясо"),
     (r"\bстейк\w*", "стейк"),
+    (r"\bшашлык\w*|\bшашлыч\w*", "шашлык"),
     (r"\bколбас\w*", "колбаса"),
     (r"\bсосиск\w*", "сосиски"),
     # Common English food names.
@@ -547,6 +548,7 @@ FOOD_IMAGE_PATTERNS = (
     (r"\bchicken\b", "chicken"),
     (r"\bfish\b", "fish"),
     (r"\bsteak\b", "steak"),
+    (r"\bshashlik\b|\bkebab(s)?\b", "shashlik"),
     # German, French, Italian, Dutch, Spanish and Portuguese basics.
     (r"\bpizza\b", "pizza"),
     (r"\bkuchen\b", "Kuchen"),
