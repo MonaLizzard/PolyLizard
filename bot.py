@@ -413,9 +413,9 @@ def extract_entity_image_query(text):
     # Find capitalized place/entity names after common location prepositions.
     name = r"[A-ZА-ЯЁÀ-ÖØ-Þ][\wÀ-ÿА-Яа-яЁё'’.-]*"
     pattern = re.compile(
-        r"(?i)(?:\bв(?:о)?|\bиз|\bоколо|\bрядом\s+с|\bк|\bна|"
+        r"(?i:(?:\bв(?:о)?|\bиз|\bоколо|\bрядом\s+с|\bк|\bна|"
         r"\bдо|\bчерез|\bto|\bin|\binto|\bfrom|\bnear|"
-        r"\bat|\bnach|\baus|\bà|\bau|\ben|\bvers)"
+        r"\bat|\bnach|\baus|\bà|\bau|\ben|\bvers))"
         r"\s+(" + name + r"(?:\s+" + name + r"){0,2})"
     )
     matches = pattern.findall(cleaned)
