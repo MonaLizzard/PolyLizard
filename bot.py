@@ -460,19 +460,34 @@ def restore_discord_markup(text, protected_tokens):
     return text
 
 
+def is_suspicious_translation(original, translated, source, target):
+    """Reject a known incorrect provider result without blocking normal translations."""
+    if source == "en" and target == "de":
+        source_text = re.sub(r"[.!?\\s]+$", "", original).strip().casefold()
+        translated_text = re.sub(r"[.!?\\s]+$", "", translated).strip().casefold()
+        return source_text == "pretty" and translated_text == "achtung"
+    return False
+
+
 async def translate_message(text, target, source):
     """Use cache, then Yandex, Googletrans, and MyMemory as final fallback."""
     # Protect Discord emoji markup from translation-provider formatting changes.
     translation_text, protected_tokens = protect_discord_markup(text)
     # New cache version avoids reusing translations with damaged emoji markup.
-    cache_key = make_translation_cache_key(text, source, target + ":discord-markup-protected-v2")
+    cache_key = make_translation_cache_key(text, source, target + ":discord-markup-protected-v3")
 
     async with cache_lock:
         cached = get_cached_translation(cache_key)
 
     if cached is not None:
-        log.info("CACHE HIT: %s -> %s", source, target)
-        return cached, source
+        if is_suspicious_translation(text, cached, source, target):
+            log.warning("CACHE REJECTED: known incorrect translation %s -> %s", source, target)
+            async with cache_lock:
+                translation_cache.pop(cache_key, None)
+                save_translation_cache()
+        else:
+            log.info("CACHE HIT: %s -> %s", source, target)
+            return cached, source
 
     log.info("CACHE MISS: %s -> %s", source, target)
     translated = None
@@ -483,6 +498,9 @@ async def translate_message(text, target, source):
         translated = await translate_with_yandex(translation_text, target)
         if not translated:
             raise RuntimeError("Yandex returned an empty translation")
+        if is_suspicious_translation(text, translated, source, target):
+            translated = None
+            raise RuntimeError("Yandex returned a known incorrect translation")
         log.info("YANDEX OK: %s -> %s", source, target)
     except asyncio.CancelledError:
         raise
@@ -504,6 +522,9 @@ async def translate_message(text, target, source):
                 src=source,
             )
             translated = (result.text or "").strip()
+            if translated and is_suspicious_translation(text, translated, source, target):
+                log.warning("Googletrans returned a known incorrect translation (%s -> %s)", source, target)
+                translated = None
             if translated:
                 log.info("GOOGLETRANS FALLBACK OK: %s -> %s", source, target)
             else:
@@ -536,6 +557,9 @@ async def translate_message(text, target, source):
             translated = " ".join(part for part in translated_chunks if part).strip()
             if not translated:
                 raise RuntimeError("MyMemory returned an empty translation")
+            if is_suspicious_translation(text, translated, source, target):
+                translated = None
+                raise RuntimeError("MyMemory returned a known incorrect translation")
             log.info("MYMEMORY FALLBACK OK: %s -> %s", source, target)
         except asyncio.CancelledError:
             raise
@@ -587,6 +611,25 @@ intents.message_content = True
 
 bot = PolyLizardBot(command_prefix="!", intents=intents)
 commands_synced = False
+
+
+@bot.tree.command(
+    name="translation_cache_clear",
+    description="Clear saved translations only (administrators)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+async def translation_cache_clear(interaction: discord.Interaction):
+    async with cache_lock:
+        removed = len(translation_cache)
+        translation_cache.clear()
+        save_translation_cache()
+    log.info("TRANSLATION CACHE CLEARED by administrator: %s entries", removed)
+    await interaction.response.send_message(
+        f"🧹 Translation cache cleared. Removed entries: {removed}. Server settings were not changed.",
+        ephemeral=True,
+    )
 
 # Временная глобальная пауза ежедневных активностей.
 COMMUNITY_ACTIVITIES_PAUSED = False
