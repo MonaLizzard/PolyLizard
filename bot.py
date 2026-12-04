@@ -2015,10 +2015,10 @@ async def _translate_plain_text(text, target, source, guild_id=None):
 async def translate_message(text, target, source, guild_id=None):
     """Translate text segments separately and preserve Discord markup verbatim."""
     markup_pattern = re.compile(
-        r"<a?:[A-Za-z0-9_]{2,32}:\\d{17,20}>"
-        r"|<@!?\\d{17,20}>"
-        r"|<@&\\d{17,20}>"
-        r"|<\\#\\d{17,20}>"
+        r"<a?:[A-Za-z0-9_]{2,32}:\d{17,20}>"
+        r"|<@!?\d{17,20}>"
+        r"|<@&\d{17,20}>"
+        r"|<#\d{17,20}>"
     )
 
     output = []
@@ -2029,7 +2029,7 @@ async def translate_message(text, target, source, guild_id=None):
             return segment
 
         # Preserve whitespace exactly; providers often trim it.
-        whitespace_match = re.match(r"^(\\s*)(.*?)(\\s*)$", segment, re.DOTALL)
+        whitespace_match = re.match(r"^(\s*)(.*?)(\s*)$", segment, re.DOTALL)
         if not whitespace_match:
             return segment
 
