@@ -461,7 +461,7 @@ def restore_discord_markup(text, protected_tokens):
 
 
 async def translate_message(text, target, source):
-    """Use cache, then Yandex primary, MyMemory fallback, and Googletrans last."""
+    """Use cache, then Yandex, Googletrans, and MyMemory as final fallback."""
     # Protect Discord emoji markup from translation-provider formatting changes.
     translation_text, protected_tokens = protect_discord_markup(text)
     # New cache version avoids reusing translations with damaged emoji markup.
@@ -494,30 +494,7 @@ async def translate_message(text, target, source):
             error,
         )
 
-    # First fallback: MyMemory.
-    if not translated:
-        try:
-            log.info("MYMEMORY FALLBACK: %s -> %s", source, target)
-            chunks = split_for_mymemory(translation_text)
-            translated_chunks = []
-            for chunk in chunks:
-                translated_chunks.append(await translate_piece(chunk, source, target))
-
-            translated = " ".join(part for part in translated_chunks if part).strip()
-            if not translated:
-                raise RuntimeError("MyMemory returned an empty translation")
-            log.info("MYMEMORY FALLBACK OK: %s -> %s", source, target)
-        except asyncio.CancelledError:
-            raise
-        except Exception as error:
-            log.warning(
-                "MyMemory fallback failed (%s -> %s): %s",
-                source,
-                target,
-                error,
-            )
-
-    # Last fallback: Googletrans.
+    # Second provider: Googletrans, used if Yandex fails.
     if not translated and GOOGLE_TRANSLATOR is not None:
         try:
             log.info("GOOGLETRANS FALLBACK: %s -> %s", source, target)
@@ -547,8 +524,31 @@ async def translate_message(text, target, source):
                 error,
             )
 
+    # Final fallback: MyMemory.
     if not translated:
-        raise RuntimeError("Yandex, MyMemory and Googletrans all failed")
+        try:
+            log.info("MYMEMORY FALLBACK: %s -> %s", source, target)
+            chunks = split_for_mymemory(translation_text)
+            translated_chunks = []
+            for chunk in chunks:
+                translated_chunks.append(await translate_piece(chunk, source, target))
+
+            translated = " ".join(part for part in translated_chunks if part).strip()
+            if not translated:
+                raise RuntimeError("MyMemory returned an empty translation")
+            log.info("MYMEMORY FALLBACK OK: %s -> %s", source, target)
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:
+            log.warning(
+                "MyMemory fallback failed (%s -> %s): %s",
+                source,
+                target,
+                error,
+            )
+
+    if not translated:
+        raise RuntimeError("Yandex, Googletrans and MyMemory all failed")
 
     translated = restore_discord_markup(translated, protected_tokens)
 
