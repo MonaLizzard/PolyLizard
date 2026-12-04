@@ -1928,7 +1928,8 @@ async def animal_dictionary_expand(
     await interaction.followup.send(
         f"🦎 **Импорт GBIF завершён.**\n"
         f"Добавлено новых записей: {result['added']}\n"
-        f"Обработано в этой порции: {result['updated'] + result['added']}\n"
+        f"Обработано в этой порции: {result.get('imported', result['updated'] + result['added'])}\n"
+        f"Пропущено без названий на поддерживаемых языках: {result.get('skipped_without_names', 0)}\n"
         f"Всего записей в словаре: {stats['animals']}\n"
         f"Позиция каталога: {result['offset']} / {result['total']}\n"
         f"{status}",
