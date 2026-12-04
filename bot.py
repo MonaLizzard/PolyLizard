@@ -501,20 +501,16 @@ def extract_food_image_query(text):
 
 
 def extract_entity_image_query(text):
-    """Extract a short entity name from a short message or a location phrase."""
+    """Extract a food, named place/entity, or short standalone query."""
     cleaned = text.strip()
 
-    # Detect a known food name before the short-message shortcut, so phrases
-    # like "Я люблю пиццу" search for the food, not the entire sentence.
+    # Food detection takes priority over generic short-message handling.
     food_query = extract_food_image_query(cleaned)
     if food_query:
         return food_query
 
-    short_query = cleaned.strip(" \t\r\n.,!?;:()[]{}«»'“”")
-    if 1 <= len(short_query.split()) <= 4 and len(short_query) <= 80:
-        return short_query
-
-    # Find capitalized place/entity names after common location prepositions.
+    # Check location phrases before the short-message fallback. This prevents
+    # messages such as "И в Нидерланды" from being searched as a whole sentence.
     name = r"[A-ZА-ЯЁÀ-ÖØ-Þ][\wÀ-ÿА-Яа-яЁё'’.-]*"
     pattern = re.compile(
         r"(?i:(?:\bв(?:о)?|\bиз|\bоколо|\bрядом\s+с|\bк|\bна|"
@@ -523,10 +519,16 @@ def extract_entity_image_query(text):
         r"\s+(" + name + r"(?:\s+" + name + r"){0,2})"
     )
     matches = pattern.findall(cleaned)
-    if not matches:
-        return None
-    candidate = matches[-1].strip(" \t\r\n.,!?;:()[]{}«»'“”")
-    return candidate if candidate and len(candidate) <= 80 else None
+    if matches:
+        candidate = matches[-1].strip(" \t\r\n.,!?;:()[]{}«»'“”")
+        if candidate and len(candidate) <= 80:
+            return candidate
+
+    # Keep support for short standalone names such as "Detroit" or "capybara".
+    short_query = cleaned.strip(" \t\r\n.,!?;:()[]{}«»'“”")
+    if 1 <= len(short_query.split()) <= 4 and len(short_query) <= 80:
+        return short_query
+    return None
 
 
 async def maybe_post_entity_image(message, text):
@@ -544,8 +546,11 @@ async def maybe_post_entity_image(message, text):
         return
 
     channel_id = message.channel.id
-    if time.monotonic() - last_entity_image_at.get(channel_id, 0) < ENTITY_IMAGE_COOLDOWN_SECONDS:
-        log.info("ENTITY IMAGE SKIP: channel cooldown for %r", query)
+    normalized_query = unicodedata.normalize("NFKC", query).casefold()
+    cooldown_key = (channel_id, normalized_query)
+    log.info("ENTITY IMAGE QUERY: channel=%s query=%r", channel_id, query)
+    if time.monotonic() - last_entity_image_at.get(cooldown_key, 0) < ENTITY_IMAGE_COOLDOWN_SECONDS:
+        log.info("ENTITY IMAGE SKIP: query cooldown for %r in channel %s", query, channel_id)
         return
 
     headers = {
@@ -637,7 +642,7 @@ async def maybe_post_entity_image(message, text):
                         ),
                         allowed_mentions=discord.AllowedMentions.none(),
                     )
-                    last_entity_image_at[channel_id] = time.monotonic()
+                    last_entity_image_at[cooldown_key] = time.monotonic()
                     log.info("ENTITY IMAGE POSTED: query=%r source=%s Images",
                              query, provider)
                     return
