@@ -36,6 +36,7 @@ TRANSLATION_CACHE_FILE = Path(
 TRANSLATION_MESSAGES_FILE = Path(
     os.getenv("TRANSLATION_MESSAGES_FILE", str(DATA_DIR / "translation_messages.json"))
 )
+GLOSSARY_FILE = Path(os.getenv("GLOSSARY_FILE", str(DATA_DIR / "glossary.json")))
 TRANSLATION_CACHE_TTL = 30 * 24 * 60 * 60  # 30 days
 TRANSLATION_CACHE_MAX_ENTRIES = 5000
 MORNING_IMAGES_DIR = Path(__file__).resolve().parent / "morning_images"
@@ -219,6 +220,55 @@ def load_translation_messages():
 
 
 translation_messages = load_translation_messages()
+
+
+def load_glossary():
+    """Load per-server terminology entries from persistent JSON storage."""
+    try:
+        with GLOSSARY_FILE.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+        if not isinstance(data, dict):
+            return {}
+        cleaned = {}
+        for guild_id, entries in data.items():
+            if not isinstance(entries, list):
+                continue
+            cleaned[str(guild_id)] = [
+                {
+                    "source_language": item["source_language"],
+                    "target_language": item["target_language"],
+                    "term": item["term"],
+                    "translation": item["translation"],
+                }
+                for item in entries
+                if isinstance(item, dict)
+                and item.get("source_language") in SUPPORTED_CODES
+                and item.get("target_language") in SUPPORTED_CODES
+                and isinstance(item.get("term"), str)
+                and item.get("term", "").strip()
+                and isinstance(item.get("translation"), str)
+                and item.get("translation", "").strip()
+            ]
+        return cleaned
+    except FileNotFoundError:
+        return {}
+    except (json.JSONDecodeError, OSError, TypeError, KeyError):
+        log.exception("Could not read glossary")
+        return {}
+
+
+glossary = load_glossary()
+
+
+def save_glossary():
+    try:
+        GLOSSARY_FILE.parent.mkdir(parents=True, exist_ok=True)
+        temporary_file = GLOSSARY_FILE.with_suffix(".tmp")
+        with temporary_file.open("w", encoding="utf-8") as file:
+            json.dump(glossary, file, ensure_ascii=False, indent=2)
+        temporary_file.replace(GLOSSARY_FILE)
+    except OSError:
+        log.exception("Could not save glossary")
 
 
 def save_translation_messages():
@@ -523,12 +573,62 @@ def is_suspicious_translation(original, translated, source, target):
     return False
 
 
-async def translate_message(text, target, source):
-    """Use cache, then Yandex, Googletrans, and MyMemory as final fallback."""
+def apply_glossary(text, guild_id, source, target):
+    """Replace known terms with stable placeholders before machine translation."""
+    replacements = {}
+    entries = glossary.get(str(guild_id), [])
+    matching_entries = [
+        item for item in entries
+        if item["source_language"] == source
+        and item["target_language"] == target
+    ]
+    matching_entries.sort(key=lambda item: len(item["term"]), reverse=True)
+
+    for entry in matching_entries:
+        pattern = re.compile(
+            rf"(?<!\\w){re.escape(entry['term'])}(?!\\w)",
+            re.IGNORECASE,
+        )
+        if not pattern.search(text):
+            continue
+        token = f"ZXQPLGLOSSARY{len(replacements):04d}QXZ"
+        text, count = pattern.subn(lambda _match: token, text)
+        if count:
+            replacements[token] = entry["translation"]
+    return text, replacements
+
+
+def restore_glossary(text, replacements):
+    for token, translated_term in replacements.items():
+        text = re.sub(
+            re.escape(token),
+            lambda _match: translated_term,
+            text,
+            flags=re.IGNORECASE,
+        )
+    return text
+
+
+async def translate_message(text, target, source, guild_id=None):
+    """Use the server glossary, then cache, Yandex, Googletrans, and MyMemory."""
     # Protect Discord emoji markup from translation-provider formatting changes.
     translation_text, protected_tokens = protect_discord_markup(text)
-    # New cache version avoids reusing translations with damaged emoji markup.
-    cache_key = make_translation_cache_key(text, source, target + ":discord-markup-protected-v3")
+    translation_text, glossary_replacements = apply_glossary(
+        translation_text, guild_id, source, target
+    )
+    glossary_signature = hashlib.sha256(
+        json.dumps(
+            glossary_replacements,
+            ensure_ascii=False,
+            sort_keys=True,
+        ).encode("utf-8")
+    ).hexdigest()[:16]
+    cache_scope = (
+        f"discord-markup-protected-v4:guild-{guild_id}:glossary-{glossary_signature}"
+    )
+    cache_key = make_translation_cache_key(
+        translation_text, source, target + ":" + cache_scope
+    )
 
     async with cache_lock:
         cached = get_cached_translation(cache_key)
@@ -628,6 +728,7 @@ async def translate_message(text, target, source):
     if not translated:
         raise RuntimeError("Yandex, Googletrans and MyMemory all failed")
 
+    translated = restore_glossary(translated, glossary_replacements)
     translated = restore_discord_markup(translated, protected_tokens)
 
     async with cache_lock:
@@ -1448,6 +1549,164 @@ async def on_ready():
 
 
 @bot.tree.command(
+    name="glossary_add",
+    description="Add a server-specific translation term (admins only)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.choices(
+    source_language=[
+        app_commands.Choice(name=name, value=code)
+        for name, code in LANGUAGES.items()
+    ],
+    target_language=[
+        app_commands.Choice(name=name, value=code)
+        for name, code in LANGUAGES.items()
+    ],
+)
+async def glossary_add(
+    interaction: discord.Interaction,
+    term: str,
+    source_language: app_commands.Choice[str],
+    target_language: app_commands.Choice[str],
+    translation: str,
+):
+    term = term.strip()
+    translation = translation.strip()
+    if not term or not translation or len(term) > 80 or len(translation) > 150:
+        await interaction.response.send_message(
+            "⛔ Term must be 1–80 characters and its translation 1–150 characters.",
+            ephemeral=True,
+        )
+        return
+    if source_language.value == target_language.value:
+        await interaction.response.send_message(
+            "⛔ Source and target languages must be different.",
+            ephemeral=True,
+        )
+        return
+
+    guild_key = str(interaction.guild_id)
+    entries = glossary.setdefault(guild_key, [])
+    existing = next(
+        (
+            item for item in entries
+            if item["source_language"] == source_language.value
+            and item["target_language"] == target_language.value
+            and item["term"].casefold() == term.casefold()
+        ),
+        None,
+    )
+    new_entry = {
+        "source_language": source_language.value,
+        "target_language": target_language.value,
+        "term": term,
+        "translation": translation,
+    }
+    if existing:
+        existing.update(new_entry)
+        answer = f"✏️ Updated glossary: **{term}** → **{translation}**."
+    else:
+        entries.append(new_entry)
+        answer = f"✅ Added to glossary: **{term}** → **{translation}**."
+    save_glossary()
+    await interaction.response.send_message(answer, ephemeral=True)
+
+
+@bot.tree.command(
+    name="glossary_remove",
+    description="Remove a server-specific translation term (admins only)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.choices(
+    source_language=[
+        app_commands.Choice(name=name, value=code)
+        for name, code in LANGUAGES.items()
+    ],
+    target_language=[
+        app_commands.Choice(name=name, value=code)
+        for name, code in LANGUAGES.items()
+    ],
+)
+async def glossary_remove(
+    interaction: discord.Interaction,
+    term: str,
+    source_language: app_commands.Choice[str],
+    target_language: app_commands.Choice[str],
+):
+    guild_key = str(interaction.guild_id)
+    entries = glossary.get(guild_key, [])
+    before = len(entries)
+    glossary[guild_key] = [
+        item for item in entries
+        if not (
+            item["source_language"] == source_language.value
+            and item["target_language"] == target_language.value
+            and item["term"].casefold() == term.strip().casefold()
+        )
+    ]
+    removed = before - len(glossary[guild_key])
+    if removed:
+        save_glossary()
+        answer = f"🗑️ Removed **{term.strip()}** from the glossary."
+    else:
+        answer = f"Term **{term.strip()}** was not found for that language pair."
+    await interaction.response.send_message(answer, ephemeral=True)
+
+
+@bot.tree.command(
+    name="glossary_list",
+    description="Show this server's special translation terms (admins only)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+async def glossary_list(interaction: discord.Interaction):
+    entries = glossary.get(str(interaction.guild_id), [])
+    if not entries:
+        await interaction.response.send_message(
+            "The glossary is empty. Use /glossary_add to add a term.",
+            ephemeral=True,
+        )
+        return
+
+    lines = []
+    for item in sorted(
+        entries,
+        key=lambda value: (
+            value["source_language"],
+            value["target_language"],
+            value["term"].casefold(),
+        ),
+    ):
+        source_name = LANGUAGE_NAMES[item["source_language"]]
+        target_name = LANGUAGE_NAMES[item["target_language"]]
+        lines.append(
+            f"• **{discord.utils.escape_markdown(item['term'])}** "
+            f"({source_name} → {target_name}) — "
+            f"{discord.utils.escape_markdown(item['translation'])}"
+        )
+
+    chunks = []
+    current = "📚 **PolyLizard — server glossary**\n"
+    for line in lines:
+        candidate = current + line + "\n"
+        if len(candidate) > 1800 and current != "📚 **PolyLizard — server glossary**\n":
+            chunks.append(current.rstrip())
+            current = ""
+        current += line + "\n"
+    if current.strip():
+        chunks.append(current.rstrip())
+
+    await interaction.response.send_message(chunks[0], ephemeral=True)
+    for chunk in chunks[1:]:
+        await interaction.followup.send(chunk, ephemeral=True)
+
+
+@bot.tree.command(
     name="translation_enable",
     description="Enable a translation language for the whole server (admins only)",
 )
@@ -1863,7 +2122,9 @@ async def process_message(message: discord.Message, is_edit=False):
         # Translate into different languages concurrently.
         async def translate_target(target):
             try:
-                translated, _ = await translate_message(text, target, source)
+                translated, _ = await translate_message(
+                    text, target, source, guild_id=message.guild.id
+                )
                 return target, translated
             except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError) as error:
                 log.warning("Translation to %s failed: %s", target, error)
