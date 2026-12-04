@@ -778,9 +778,9 @@ async def is_food_in_wikipedia(candidate, language, source):
         def normalize_food_title(value):
             value = str(value or "").replace("_", " ").casefold()
             # Allow Wikipedia disambiguation suffixes, e.g. "Киш (блюдо)".
-            value = re.sub(r"\\s*\\([^)]*\\)\\s*$", "", value)
-            value = re.sub(r"[^\\w\\s'’-]", " ", value, flags=re.UNICODE)
-            return re.sub(r"\\s+", " ", value).strip()
+            value = re.sub(r"\s*\([^)]*\)\s*$", "", value)
+            value = re.sub(r"[^\w\s'’-]", " ", value, flags=re.UNICODE)
+            return re.sub(r"\s+", " ", value).strip()
 
         normalized_candidate = normalize_food_title(candidate)
         # Search engines may return pages merely related to one word in a
