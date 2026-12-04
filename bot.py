@@ -586,7 +586,7 @@ def apply_glossary(text, guild_id, source, target):
 
     for entry in matching_entries:
         pattern = re.compile(
-            rf"(?<!\\w){re.escape(entry['term'])}(?!\\w)",
+            rf"(?<!\w){re.escape(entry['term'])}(?!\w)",
             re.IGNORECASE,
         )
         if not pattern.search(text):
