@@ -1887,10 +1887,9 @@ def restore_glossary(text, replacements):
     return text
 
 
-async def translate_message(text, target, source, guild_id=None):
-    """Use server glossary, then Yandex primary, Googletrans and MyMemory fallbacks."""
-    # Protect Discord emoji markup from translation-provider formatting changes.
-    translation_text, protected_tokens = protect_discord_markup(text)
+async def _translate_plain_text(text, target, source, guild_id=None):
+    """Translate a plain-text segment that contains no Discord markup."""
+    translation_text = text
     translation_text, glossary_replacements = apply_glossary(
         translation_text, guild_id, source, target
     )
@@ -1902,7 +1901,7 @@ async def translate_message(text, target, source, guild_id=None):
         ).encode("utf-8")
     ).hexdigest()[:16]
     cache_scope = (
-        f"discord-markup-protected-v6:yandex-primary:guild-{guild_id}:"
+        f"discord-markup-segment-safe-v7:yandex-primary:guild-{guild_id}:"
         f"glossary-{glossary_signature}"
     )
     cache_key = make_translation_cache_key(
@@ -2006,12 +2005,51 @@ async def translate_message(text, target, source, guild_id=None):
         raise RuntimeError("Yandex, Googletrans and MyMemory all failed")
 
     translated = restore_glossary(translated, glossary_replacements)
-    translated = restore_discord_markup(translated, protected_tokens)
 
     async with cache_lock:
         set_cached_translation(cache_key, translated)
 
     return translated, source
+
+
+async def translate_message(text, target, source, guild_id=None):
+    """Translate text segments separately and preserve Discord markup verbatim."""
+    markup_pattern = re.compile(
+        r"<a?:[A-Za-z0-9_]{2,32}:\\d{17,20}>"
+        r"|<@!?\\d{17,20}>"
+        r"|<@&\\d{17,20}>"
+        r"|<\\#\\d{17,20}>"
+    )
+
+    output = []
+    cursor = 0
+
+    async def translate_segment(segment):
+        if not segment or not any(char.isalpha() for char in segment):
+            return segment
+
+        # Preserve whitespace exactly; providers often trim it.
+        whitespace_match = re.match(r"^(\\s*)(.*?)(\\s*)$", segment, re.DOTALL)
+        if not whitespace_match:
+            return segment
+
+        leading, core, trailing = whitespace_match.groups()
+        if not core or not any(char.isalpha() for char in core):
+            return segment
+
+        translated_core, _ = await _translate_plain_text(
+            core, target, source, guild_id
+        )
+        return leading + translated_core + trailing
+
+    for match in markup_pattern.finditer(text):
+        output.append(await translate_segment(text[cursor:match.start()]))
+        # Keep the original Discord token untouched and clickable.
+        output.append(match.group(0))
+        cursor = match.end()
+
+    output.append(await translate_segment(text[cursor:]))
+    return "".join(output), source
 
 
 class PolyLizardBot(commands.Bot):
