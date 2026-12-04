@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 import aiohttp
 import geonamescache
 import pycountry
-from animal_dictionary import find_animal
+from animal_dictionary import find_animal, resolve_gbif_animal
 from PIL import Image
 import discord
 from discord import app_commands
@@ -1268,6 +1268,15 @@ async def extract_dynamic_animal_image_query(text):
     }
     if any(word.casefold() in blocked_words for word in candidate.split()):
         return None
+
+    gbif_record = await resolve_gbif_animal(candidate, HTTP_SESSION)
+    if gbif_record:
+        descriptors = []
+        for pattern, canonical in ANIMAL_DESCRIPTOR_PATTERNS:
+            if re.search(pattern, text, flags=re.IGNORECASE | re.UNICODE):
+                if canonical not in descriptors:
+                    descriptors.append(canonical)
+        return " ".join(descriptors + [gbif_record.get("image_query") or candidate])
 
     if not await is_animal_taxon(candidate):
         return None
