@@ -1850,10 +1850,14 @@ async def process_message(message: discord.Message, is_edit=False):
                     for candidate in detected_candidates
                 ) or "none",
             )
+            if is_edit:
+                await remove_translation_messages(message.id, message.channel)
             return
 
         if len(target_languages - {source}) == 0:
             log.info("TRANSLATION SKIP: source language %s is the only enabled target", source)
+            if is_edit:
+                await remove_translation_messages(message.id, message.channel)
             return
 
         # Translate into different languages concurrently.
@@ -1954,7 +1958,7 @@ async def process_message(message: discord.Message, is_edit=False):
                     translated_message = None
 
             if translated_message is None:
-                if index == 0 and not updated_ids and not existing_ids:
+                if index == 0 and not updated_ids:
                     translated_message = await message.reply(
                         chunk,
                         mention_author=False,
@@ -2001,21 +2005,19 @@ async def on_message(message: discord.Message):
 
 @bot.event
 async def on_raw_message_edit(payload: discord.RawMessageUpdateEvent):
-    # Ignore edits to messages authored by bots or messages outside servers.
-    message = payload.cached_message
-    if message is None:
-        channel = bot.get_channel(payload.channel_id)
-        if channel is None:
-            try:
-                channel = await bot.fetch_channel(payload.channel_id)
-            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-                return
-        if not isinstance(channel, (discord.TextChannel, discord.Thread)):
-            return
+    # Fetch the current message; cached_message may still contain the old content.
+    channel = bot.get_channel(payload.channel_id)
+    if channel is None:
         try:
-            message = await channel.fetch_message(payload.message_id)
+            channel = await bot.fetch_channel(payload.channel_id)
         except (discord.NotFound, discord.Forbidden, discord.HTTPException):
             return
+    if not isinstance(channel, (discord.TextChannel, discord.Thread)):
+        return
+    try:
+        message = await channel.fetch_message(payload.message_id)
+    except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+        return
 
     if message.guild is None or message.author.bot:
         return
