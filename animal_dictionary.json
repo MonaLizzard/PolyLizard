@@ -1083,5 +1083,2066 @@
         "kwal"
       ]
     }
+  },
+  {
+    "scientific_name": "Panthera pardus",
+    "image_query": "leopard",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "леопард",
+        "барс"
+      ],
+      "en": [
+        "leopard"
+      ],
+      "de": [
+        "Leopard"
+      ],
+      "fr": [
+        "léopard"
+      ],
+      "it": [
+        "leopardo"
+      ],
+      "nl": [
+        "luipaard"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Panthera onca",
+    "image_query": "jaguar",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "ягуар"
+      ],
+      "en": [
+        "jaguar"
+      ],
+      "de": [
+        "Jaguar"
+      ],
+      "fr": [
+        "jaguar"
+      ],
+      "it": [
+        "giaguaro"
+      ],
+      "nl": [
+        "jaguar"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Acinonyx jubatus",
+    "image_query": "cheetah",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "гепард"
+      ],
+      "en": [
+        "cheetah"
+      ],
+      "de": [
+        "Gepard"
+      ],
+      "fr": [
+        "guépard"
+      ],
+      "it": [
+        "ghepardo"
+      ],
+      "nl": [
+        "jachtluipaard"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Lynx lynx",
+    "image_query": "Eurasian lynx",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "рысь"
+      ],
+      "en": [
+        "Eurasian lynx"
+      ],
+      "de": [
+        "Luchs"
+      ],
+      "fr": [
+        "lynx boréal"
+      ],
+      "it": [
+        "lince eurasiatico"
+      ],
+      "nl": [
+        "lynx"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Puma concolor",
+    "image_query": "cougar",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "пума",
+        "кугуар"
+      ],
+      "en": [
+        "cougar",
+        "puma"
+      ],
+      "de": [
+        "Puma"
+      ],
+      "fr": [
+        "puma"
+      ],
+      "it": [
+        "puma"
+      ],
+      "nl": [
+        "poema"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Mustela erminea",
+    "image_query": "stoat",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "горностай"
+      ],
+      "en": [
+        "stoat",
+        "ermine"
+      ],
+      "de": [
+        "Hermelin"
+      ],
+      "fr": [
+        "hermine"
+      ],
+      "it": [
+        "ermellino"
+      ],
+      "nl": [
+        "hermelijn"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Meles meles",
+    "image_query": "European badger",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "барсук"
+      ],
+      "en": [
+        "European badger"
+      ],
+      "de": [
+        "Dachs"
+      ],
+      "fr": [
+        "blaireau européen"
+      ],
+      "it": [
+        "tasso europeo"
+      ],
+      "nl": [
+        "das"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Lutra lutra",
+    "image_query": "Eurasian otter",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "выдра"
+      ],
+      "en": [
+        "Eurasian otter"
+      ],
+      "de": [
+        "Fischotter"
+      ],
+      "fr": [
+        "loutre d'Europe"
+      ],
+      "it": [
+        "lontra europea"
+      ],
+      "nl": [
+        "otter"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Castor fiber",
+    "image_query": "Eurasian beaver",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "бобр"
+      ],
+      "en": [
+        "Eurasian beaver"
+      ],
+      "de": [
+        "Europäischer Biber"
+      ],
+      "fr": [
+        "castor d'Europe"
+      ],
+      "it": [
+        "castoro europeo"
+      ],
+      "nl": [
+        "bever"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Alces alces",
+    "image_query": "moose",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "лось"
+      ],
+      "en": [
+        "moose",
+        "elk"
+      ],
+      "de": [
+        "Elch"
+      ],
+      "fr": [
+        "élan"
+      ],
+      "it": [
+        "alce"
+      ],
+      "nl": [
+        "eland"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Rangifer tarandus",
+    "image_query": "reindeer",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "северный олень"
+      ],
+      "en": [
+        "reindeer"
+      ],
+      "de": [
+        "Rentier"
+      ],
+      "fr": [
+        "renne"
+      ],
+      "it": [
+        "renna"
+      ],
+      "nl": [
+        "rendier"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Cervus elaphus",
+    "image_query": "red deer",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "благородный олень"
+      ],
+      "en": [
+        "red deer"
+      ],
+      "de": [
+        "Rothirsch"
+      ],
+      "fr": [
+        "cerf élaphe"
+      ],
+      "it": [
+        "cervo nobile"
+      ],
+      "nl": [
+        "edelhert"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Capreolus capreolus",
+    "image_query": "roe deer",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "косуля"
+      ],
+      "en": [
+        "roe deer"
+      ],
+      "de": [
+        "Reh"
+      ],
+      "fr": [
+        "chevreuil"
+      ],
+      "it": [
+        "capriolo"
+      ],
+      "nl": [
+        "ree"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Sus scrofa",
+    "image_query": "wild boar",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "кабан",
+        "дикий кабан"
+      ],
+      "en": [
+        "wild boar"
+      ],
+      "de": [
+        "Wildschwein"
+      ],
+      "fr": [
+        "sanglier"
+      ],
+      "it": [
+        "cinghiale"
+      ],
+      "nl": [
+        "wild zwijn"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Ovis aries",
+    "image_query": "sheep",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "овца",
+        "баран"
+      ],
+      "en": [
+        "sheep"
+      ],
+      "de": [
+        "Schaf"
+      ],
+      "fr": [
+        "mouton"
+      ],
+      "it": [
+        "pecora"
+      ],
+      "nl": [
+        "schaap"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Capra hircus",
+    "image_query": "goat",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "коза",
+        "козёл",
+        "козел"
+      ],
+      "en": [
+        "goat"
+      ],
+      "de": [
+        "Ziege"
+      ],
+      "fr": [
+        "chèvre"
+      ],
+      "it": [
+        "capra"
+      ],
+      "nl": [
+        "geit"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Ovis canadensis",
+    "image_query": "bighorn sheep",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "толсторог"
+      ],
+      "en": [
+        "bighorn sheep"
+      ],
+      "de": [
+        "Dickhornschaf"
+      ],
+      "fr": [
+        "mouflon canadien"
+      ],
+      "it": [
+        "pecora delle Montagne Rocciose"
+      ],
+      "nl": [
+        "dikhoornschaap"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Loxodonta africana",
+    "image_query": "African bush elephant",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "африканский слон"
+      ],
+      "en": [
+        "African bush elephant"
+      ],
+      "de": [
+        "Afrikanischer Elefant"
+      ],
+      "fr": [
+        "éléphant de savane d'Afrique"
+      ],
+      "it": [
+        "elefante africano di savana"
+      ],
+      "nl": [
+        "Afrikaanse savanneolifant"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Hippopotamus amphibius",
+    "image_query": "hippopotamus",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "бегемот",
+        "гиппопотам"
+      ],
+      "en": [
+        "hippopotamus",
+        "hippo"
+      ],
+      "de": [
+        "Flusspferd"
+      ],
+      "fr": [
+        "hippopotame"
+      ],
+      "it": [
+        "ippopotamo"
+      ],
+      "nl": [
+        "nijlpaard"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Ceratotherium simum",
+    "image_query": "white rhinoceros",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "белый носорог"
+      ],
+      "en": [
+        "white rhinoceros"
+      ],
+      "de": [
+        "Breitmaulnashorn"
+      ],
+      "fr": [
+        "rhinocéros blanc"
+      ],
+      "it": [
+        "rinoceronte bianco"
+      ],
+      "nl": [
+        "witte neushoorn"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Camelus dromedarius",
+    "image_query": "dromedary camel",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "одногорбый верблюд",
+        "дромадер"
+      ],
+      "en": [
+        "dromedary"
+      ],
+      "de": [
+        "Dromedar"
+      ],
+      "fr": [
+        "dromadaire"
+      ],
+      "it": [
+        "dromedario"
+      ],
+      "nl": [
+        "dromedaris"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Ailuropoda melanoleuca",
+    "image_query": "giant panda",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "большая панда",
+        "панда"
+      ],
+      "en": [
+        "giant panda"
+      ],
+      "de": [
+        "Großer Panda"
+      ],
+      "fr": [
+        "panda géant"
+      ],
+      "it": [
+        "panda gigante"
+      ],
+      "nl": [
+        "reuzenpanda"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Procyon lotor",
+    "image_query": "raccoon",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "енот"
+      ],
+      "en": [
+        "raccoon"
+      ],
+      "de": [
+        "Waschbär"
+      ],
+      "fr": [
+        "raton laveur"
+      ],
+      "it": [
+        "procione"
+      ],
+      "nl": [
+        "wasbeer"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Mephitis mephitis",
+    "image_query": "striped skunk",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "полосатый скунс",
+        "скунс"
+      ],
+      "en": [
+        "striped skunk"
+      ],
+      "de": [
+        "Streifenskunk"
+      ],
+      "fr": [
+        "moufette rayée"
+      ],
+      "it": [
+        "moffetta"
+      ],
+      "nl": [
+        "gestreepte stinkdier"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Dasypus novemcinctus",
+    "image_query": "nine-banded armadillo",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "девятипоясный броненосец",
+        "броненосец"
+      ],
+      "en": [
+        "nine-banded armadillo"
+      ],
+      "de": [
+        "Neunbinden-Gürteltier"
+      ],
+      "fr": [
+        "tatou à neuf bandes"
+      ],
+      "it": [
+        "armadillo a nove fasce"
+      ],
+      "nl": [
+        "negenbandgordeldier"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Myrmecophaga tridactyla",
+    "image_query": "giant anteater",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "гигантский муравьед",
+        "муравьед"
+      ],
+      "en": [
+        "giant anteater"
+      ],
+      "de": [
+        "Großer Ameisenbär"
+      ],
+      "fr": [
+        "grand tamanoir"
+      ],
+      "it": [
+        "formichiere gigante"
+      ],
+      "nl": [
+        "reuzenmiereneter"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Choloepus didactylus",
+    "image_query": "Linnaeus's two-toed sloth",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "двупалый ленивец",
+        "ленивец"
+      ],
+      "en": [
+        "Linnaeus's two-toed sloth"
+      ],
+      "de": [
+        "Zweifingerfaultier"
+      ],
+      "fr": [
+        "paresseux à deux doigts"
+      ],
+      "it": [
+        "bradipo didattilo"
+      ],
+      "nl": [
+        "tweevingerige luiaard"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Ornithorhynchus anatinus",
+    "image_query": "platypus",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "утконос"
+      ],
+      "en": [
+        "platypus"
+      ],
+      "de": [
+        "Schnabeltier"
+      ],
+      "fr": [
+        "ornithorynque"
+      ],
+      "it": [
+        "ornitorinco"
+      ],
+      "nl": [
+        "vogelbekdier"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Tachyglossus aculeatus",
+    "image_query": "short-beaked echidna",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "проехидна",
+        "ехидна"
+      ],
+      "en": [
+        "short-beaked echidna"
+      ],
+      "de": [
+        "Kurzschnabeligel"
+      ],
+      "fr": [
+        "échidné à nez court"
+      ],
+      "it": [
+        "echidna istrice"
+      ],
+      "nl": [
+        "mierenegel"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Pongo pygmaeus",
+    "image_query": "Bornean orangutan",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "орангутан"
+      ],
+      "en": [
+        "orangutan"
+      ],
+      "de": [
+        "Orang-Utan"
+      ],
+      "fr": [
+        "orang-outan"
+      ],
+      "it": [
+        "orango"
+      ],
+      "nl": [
+        "orang-oetan"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Gorilla gorilla",
+    "image_query": "western gorilla",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "горилла"
+      ],
+      "en": [
+        "gorilla"
+      ],
+      "de": [
+        "Gorilla"
+      ],
+      "fr": [
+        "gorille"
+      ],
+      "it": [
+        "gorilla"
+      ],
+      "nl": [
+        "gorilla"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Pan troglodytes",
+    "image_query": "chimpanzee",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "шимпанзе"
+      ],
+      "en": [
+        "chimpanzee"
+      ],
+      "de": [
+        "Schimpanse"
+      ],
+      "fr": [
+        "chimpanzé"
+      ],
+      "it": [
+        "scimpanzé"
+      ],
+      "nl": [
+        "chimpansee"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Macaca mulatta",
+    "image_query": "rhesus macaque",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "макак-резус",
+        "резус"
+      ],
+      "en": [
+        "rhesus macaque"
+      ],
+      "de": [
+        "Rhesusaffe"
+      ],
+      "fr": [
+        "macaque rhésus"
+      ],
+      "it": [
+        "macaco rhesus"
+      ],
+      "nl": [
+        "resusaap"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Phocoena phocoena",
+    "image_query": "harbour porpoise",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "морская свинья"
+      ],
+      "en": [
+        "harbour porpoise"
+      ],
+      "de": [
+        "Schweinswal"
+      ],
+      "fr": [
+        "marsouin commun"
+      ],
+      "it": [
+        "focena comune"
+      ],
+      "nl": [
+        "bruinvis"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Orcinus orca",
+    "image_query": "killer whale",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "косатка"
+      ],
+      "en": [
+        "killer whale",
+        "orca"
+      ],
+      "de": [
+        "Schwertwal",
+        "Orca"
+      ],
+      "fr": [
+        "orque"
+      ],
+      "it": [
+        "orca"
+      ],
+      "nl": [
+        "orka"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Ursus maritimus",
+    "image_query": "polar bear",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "белый медведь",
+        "полярный медведь"
+      ],
+      "en": [
+        "polar bear"
+      ],
+      "de": [
+        "Eisbär"
+      ],
+      "fr": [
+        "ours polaire"
+      ],
+      "it": [
+        "orso polare"
+      ],
+      "nl": [
+        "ijsbeer"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Aptenodytes patagonicus",
+    "image_query": "king penguin",
+    "group": "birds",
+    "names": {
+      "ru": [
+        "королевский пингвин"
+      ],
+      "en": [
+        "king penguin"
+      ],
+      "de": [
+        "Königspinguin"
+      ],
+      "fr": [
+        "manchot royal"
+      ],
+      "it": [
+        "pinguino reale"
+      ],
+      "nl": [
+        "koningspinguïn"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Struthio camelus",
+    "image_query": "ostrich",
+    "group": "birds",
+    "names": {
+      "ru": [
+        "страус"
+      ],
+      "en": [
+        "ostrich"
+      ],
+      "de": [
+        "Strauß"
+      ],
+      "fr": [
+        "autruche"
+      ],
+      "it": [
+        "struzzo"
+      ],
+      "nl": [
+        "struisvogel"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Phoenicopterus roseus",
+    "image_query": "greater flamingo",
+    "group": "birds",
+    "names": {
+      "ru": [
+        "розовый фламинго",
+        "фламинго"
+      ],
+      "en": [
+        "greater flamingo",
+        "flamingo"
+      ],
+      "de": [
+        "Rosaflamingo"
+      ],
+      "fr": [
+        "flamant rose"
+      ],
+      "it": [
+        "fenicottero maggiore"
+      ],
+      "nl": [
+        "flamingo"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Cygnus olor",
+    "image_query": "mute swan",
+    "group": "birds",
+    "names": {
+      "ru": [
+        "лебедь-шипун",
+        "лебедь"
+      ],
+      "en": [
+        "mute swan"
+      ],
+      "de": [
+        "Höckerschwan"
+      ],
+      "fr": [
+        "cygne tuberculé"
+      ],
+      "it": [
+        "cigno reale"
+      ],
+      "nl": [
+        "knobbelzwaan"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Anas platyrhynchos",
+    "image_query": "mallard",
+    "group": "birds",
+    "names": {
+      "ru": [
+        "кряква",
+        "дикая утка"
+      ],
+      "en": [
+        "mallard"
+      ],
+      "de": [
+        "Stockente"
+      ],
+      "fr": [
+        "canard colvert"
+      ],
+      "it": [
+        "germano reale"
+      ],
+      "nl": [
+        "wilde eend"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Pica pica",
+    "image_query": "Eurasian magpie",
+    "group": "birds",
+    "names": {
+      "ru": [
+        "сорока"
+      ],
+      "en": [
+        "Eurasian magpie"
+      ],
+      "de": [
+        "Elster"
+      ],
+      "fr": [
+        "pie bavarde"
+      ],
+      "it": [
+        "gazza"
+      ],
+      "nl": [
+        "ekster"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Corvus corax",
+    "image_query": "common raven",
+    "group": "birds",
+    "names": {
+      "ru": [
+        "ворон"
+      ],
+      "en": [
+        "common raven"
+      ],
+      "de": [
+        "Kolkrabe"
+      ],
+      "fr": [
+        "grand corbeau"
+      ],
+      "it": [
+        "corvo imperiale"
+      ],
+      "nl": [
+        "raaf"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Passer domesticus",
+    "image_query": "house sparrow",
+    "group": "birds",
+    "names": {
+      "ru": [
+        "домовый воробей",
+        "воробей"
+      ],
+      "en": [
+        "house sparrow"
+      ],
+      "de": [
+        "Haussperling"
+      ],
+      "fr": [
+        "moineau domestique"
+      ],
+      "it": [
+        "passera europea"
+      ],
+      "nl": [
+        "huismus"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Parus major",
+    "image_query": "great tit",
+    "group": "birds",
+    "names": {
+      "ru": [
+        "большая синица",
+        "синица"
+      ],
+      "en": [
+        "great tit"
+      ],
+      "de": [
+        "Kohlmeise"
+      ],
+      "fr": [
+        "mésange charbonnière"
+      ],
+      "it": [
+        "cinciallegra"
+      ],
+      "nl": [
+        "koolmees"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Ciconia ciconia",
+    "image_query": "white stork",
+    "group": "birds",
+    "names": {
+      "ru": [
+        "белый аист",
+        "аист"
+      ],
+      "en": [
+        "white stork"
+      ],
+      "de": [
+        "Weißstorch"
+      ],
+      "fr": [
+        "cigogne blanche"
+      ],
+      "it": [
+        "cicogna bianca"
+      ],
+      "nl": [
+        "ooievaar"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Tyto alba",
+    "image_query": "barn owl",
+    "group": "birds",
+    "names": {
+      "ru": [
+        "сипуха"
+      ],
+      "en": [
+        "barn owl"
+      ],
+      "de": [
+        "Schleiereule"
+      ],
+      "fr": [
+        "effraie des clochers"
+      ],
+      "it": [
+        "barbagianni"
+      ],
+      "nl": [
+        "kerkuil"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Falco peregrinus",
+    "image_query": "peregrine falcon",
+    "group": "birds",
+    "names": {
+      "ru": [
+        "сапсан"
+      ],
+      "en": [
+        "peregrine falcon"
+      ],
+      "de": [
+        "Wanderfalke"
+      ],
+      "fr": [
+        "faucon pèlerin"
+      ],
+      "it": [
+        "falco pellegrino"
+      ],
+      "nl": [
+        "slechtvalk"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Gallus gallus domesticus",
+    "image_query": "chicken",
+    "group": "birds",
+    "names": {
+      "ru": [
+        "курица",
+        "петух"
+      ],
+      "en": [
+        "chicken",
+        "rooster"
+      ],
+      "de": [
+        "Huhn",
+        "Hahn"
+      ],
+      "fr": [
+        "poule",
+        "coq"
+      ],
+      "it": [
+        "gallina",
+        "gallo"
+      ],
+      "nl": [
+        "kip",
+        "haan"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Anser anser",
+    "image_query": "greylag goose",
+    "group": "birds",
+    "names": {
+      "ru": [
+        "серый гусь",
+        "гусь"
+      ],
+      "en": [
+        "greylag goose"
+      ],
+      "de": [
+        "Graugans"
+      ],
+      "fr": [
+        "oie cendrée"
+      ],
+      "it": [
+        "oca selvatica"
+      ],
+      "nl": [
+        "grauwe gans"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Chelonia mydas",
+    "image_query": "green sea turtle",
+    "group": "reptiles",
+    "names": {
+      "ru": [
+        "зелёная черепаха",
+        "зеленая черепаха"
+      ],
+      "en": [
+        "green sea turtle"
+      ],
+      "de": [
+        "Suppenschildkröte"
+      ],
+      "fr": [
+        "tortue verte"
+      ],
+      "it": [
+        "tartaruga verde"
+      ],
+      "nl": [
+        "soepschildpad"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Varanus komodoensis",
+    "image_query": "Komodo dragon",
+    "group": "reptiles",
+    "names": {
+      "ru": [
+        "комодский варан",
+        "комодский дракон"
+      ],
+      "en": [
+        "Komodo dragon"
+      ],
+      "de": [
+        "Komodowaran"
+      ],
+      "fr": [
+        "dragon de Komodo"
+      ],
+      "it": [
+        "drago di Komodo"
+      ],
+      "nl": [
+        "komodovaraan"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Iguana iguana",
+    "image_query": "green iguana",
+    "group": "reptiles",
+    "names": {
+      "ru": [
+        "зелёная игуана",
+        "зеленая игуана"
+      ],
+      "en": [
+        "green iguana"
+      ],
+      "de": [
+        "Grüner Leguan"
+      ],
+      "fr": [
+        "iguane vert"
+      ],
+      "it": [
+        "iguana verde"
+      ],
+      "nl": [
+        "groene leguaan"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Python regius",
+    "image_query": "ball python",
+    "group": "reptiles",
+    "names": {
+      "ru": [
+        "королевский питон"
+      ],
+      "en": [
+        "ball python"
+      ],
+      "de": [
+        "Königspython"
+      ],
+      "fr": [
+        "python royal"
+      ],
+      "it": [
+        "pitone reale"
+      ],
+      "nl": [
+        "koningspython"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Naja naja",
+    "image_query": "Indian cobra",
+    "group": "reptiles",
+    "names": {
+      "ru": [
+        "индийская кобра",
+        "кобра"
+      ],
+      "en": [
+        "Indian cobra"
+      ],
+      "de": [
+        "Brillenschlange"
+      ],
+      "fr": [
+        "cobra indien"
+      ],
+      "it": [
+        "cobra dagli occhiali"
+      ],
+      "nl": [
+        "brilslang"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Crocodylus niloticus",
+    "image_query": "Nile crocodile",
+    "group": "reptiles",
+    "names": {
+      "ru": [
+        "нильский крокодил"
+      ],
+      "en": [
+        "Nile crocodile"
+      ],
+      "de": [
+        "Nilkrokodil"
+      ],
+      "fr": [
+        "crocodile du Nil"
+      ],
+      "it": [
+        "coccodrillo del Nilo"
+      ],
+      "nl": [
+        "nijlkrokodil"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Rana temporaria",
+    "image_query": "common frog",
+    "group": "amphibians",
+    "names": {
+      "ru": [
+        "травяная лягушка"
+      ],
+      "en": [
+        "common frog"
+      ],
+      "de": [
+        "Grasfrosch"
+      ],
+      "fr": [
+        "grenouille rousse"
+      ],
+      "it": [
+        "rana temporaria"
+      ],
+      "nl": [
+        "bruine kikker"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Bufo bufo",
+    "image_query": "common toad",
+    "group": "amphibians",
+    "names": {
+      "ru": [
+        "серая жаба",
+        "жаба"
+      ],
+      "en": [
+        "common toad"
+      ],
+      "de": [
+        "Erdkröte"
+      ],
+      "fr": [
+        "crapaud commun"
+      ],
+      "it": [
+        "rospo comune"
+      ],
+      "nl": [
+        "gewone pad"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Triturus cristatus",
+    "image_query": "great crested newt",
+    "group": "amphibians",
+    "names": {
+      "ru": [
+        "гребенчатый тритон"
+      ],
+      "en": [
+        "great crested newt"
+      ],
+      "de": [
+        "Nördlicher Kammmolch"
+      ],
+      "fr": [
+        "triton crêté"
+      ],
+      "it": [
+        "tritone crestato"
+      ],
+      "nl": [
+        "kamsalamander"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Hippocampus hippocampus",
+    "image_query": "short-snouted seahorse",
+    "group": "fish",
+    "names": {
+      "ru": [
+        "короткорылый морской конёк",
+        "морской конёк"
+      ],
+      "en": [
+        "short-snouted seahorse"
+      ],
+      "de": [
+        "Kurzschnäuziges Seepferdchen"
+      ],
+      "fr": [
+        "hippocampe à museau court"
+      ],
+      "it": [
+        "cavalluccio marino camuso"
+      ],
+      "nl": [
+        "kortsnuitzeepaardje"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Amphiprion ocellaris",
+    "image_query": "clownfish",
+    "group": "fish",
+    "names": {
+      "ru": [
+        "рыба-клоун"
+      ],
+      "en": [
+        "clownfish"
+      ],
+      "de": [
+        "Falscher Clownfisch"
+      ],
+      "fr": [
+        "poisson-clown"
+      ],
+      "it": [
+        "pesce pagliaccio"
+      ],
+      "nl": [
+        "cl clownvis"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Thunnus thynnus",
+    "image_query": "Atlantic bluefin tuna",
+    "group": "fish",
+    "names": {
+      "ru": [
+        "атлантический голубой тунец",
+        "тунец"
+      ],
+      "en": [
+        "Atlantic bluefin tuna"
+      ],
+      "de": [
+        "Roter Thun"
+      ],
+      "fr": [
+        "thon rouge"
+      ],
+      "it": [
+        "tonno rosso"
+      ],
+      "nl": [
+        "blauwvintonijn"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Anguilla anguilla",
+    "image_query": "European eel",
+    "group": "fish",
+    "names": {
+      "ru": [
+        "европейский угорь",
+        "угорь"
+      ],
+      "en": [
+        "European eel"
+      ],
+      "de": [
+        "Europäischer Aal"
+      ],
+      "fr": [
+        "anguille d'Europe"
+      ],
+      "it": [
+        "anguilla europea"
+      ],
+      "nl": [
+        "paling"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Gadus morhua",
+    "image_query": "Atlantic cod",
+    "group": "fish",
+    "names": {
+      "ru": [
+        "атлантическая треска",
+        "треска"
+      ],
+      "en": [
+        "Atlantic cod"
+      ],
+      "de": [
+        "Atlantischer Kabeljau"
+      ],
+      "fr": [
+        "morue de l'Atlantique"
+      ],
+      "it": [
+        "merluzzo atlantico"
+      ],
+      "nl": [
+        "Atlantische kabeljauw"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Salmo trutta",
+    "image_query": "brown trout",
+    "group": "fish",
+    "names": {
+      "ru": [
+        "кумжа",
+        "форель"
+      ],
+      "en": [
+        "brown trout"
+      ],
+      "de": [
+        "Bachforelle"
+      ],
+      "fr": [
+        "truite commune"
+      ],
+      "it": [
+        "trota fario"
+      ],
+      "nl": [
+        "beekforel"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Lepisma saccharinum",
+    "image_query": "silverfish",
+    "group": "insects",
+    "names": {
+      "ru": [
+        "чешуйница"
+      ],
+      "en": [
+        "silverfish"
+      ],
+      "de": [
+        "Silberfischchen"
+      ],
+      "fr": [
+        "poisson d'argent"
+      ],
+      "it": [
+        "pesciolino d'argento"
+      ],
+      "nl": [
+        "zilvervisje"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Coccinella septempunctata",
+    "image_query": "seven-spot ladybird",
+    "group": "insects",
+    "names": {
+      "ru": [
+        "семиточечная божья коровка",
+        "божья коровка"
+      ],
+      "en": [
+        "seven-spot ladybird",
+        "ladybug"
+      ],
+      "de": [
+        "Siebenpunkt-Marienkäfer"
+      ],
+      "fr": [
+        "coccinelle à sept points"
+      ],
+      "it": [
+        "coccinella a sette punti"
+      ],
+      "nl": [
+        "zevenstippelig lieveheersbeestje"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Lucanus cervus",
+    "image_query": "European stag beetle",
+    "group": "insects",
+    "names": {
+      "ru": [
+        "жук-олень"
+      ],
+      "en": [
+        "European stag beetle"
+      ],
+      "de": [
+        "Hirschkäfer"
+      ],
+      "fr": [
+        "lucane cerf-volant"
+      ],
+      "it": [
+        "cervo volante"
+      ],
+      "nl": [
+        "vliegend hert"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Bombus terrestris",
+    "image_query": "buff-tailed bumblebee",
+    "group": "insects",
+    "names": {
+      "ru": [
+        "земляной шмель",
+        "шмель"
+      ],
+      "en": [
+        "buff-tailed bumblebee",
+        "bumblebee"
+      ],
+      "de": [
+        "Dunkle Erdhummel"
+      ],
+      "fr": [
+        "bourdon terrestre"
+      ],
+      "it": [
+        "bombo terrestre"
+      ],
+      "nl": [
+        "aardhommel"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Formica rufa",
+    "image_query": "red wood ant",
+    "group": "insects",
+    "names": {
+      "ru": [
+        "рыжий лесной муравей",
+        "муравей"
+      ],
+      "en": [
+        "red wood ant"
+      ],
+      "de": [
+        "Rote Waldameise"
+      ],
+      "fr": [
+        "fourmi rousse des bois"
+      ],
+      "it": [
+        "formica rossa"
+      ],
+      "nl": [
+        "behaarde bosmier"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Mantis religiosa",
+    "image_query": "European praying mantis",
+    "group": "insects",
+    "names": {
+      "ru": [
+        "обыкновенный богомол",
+        "богомол"
+      ],
+      "en": [
+        "European praying mantis"
+      ],
+      "de": [
+        "Europäische Gottesanbeterin"
+      ],
+      "fr": [
+        "mante religieuse"
+      ],
+      "it": [
+        "mantide religiosa"
+      ],
+      "nl": [
+        "gewone bidsprinkhaan"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Brachypelma hamorii",
+    "image_query": "Mexican red-knee tarantula",
+    "group": "arachnids",
+    "names": {
+      "ru": [
+        "мексиканский красноколенный птицеед",
+        "птицеед"
+      ],
+      "en": [
+        "Mexican red-knee tarantula"
+      ],
+      "de": [
+        "Mexikanische Rotknie-Vogelspinne"
+      ],
+      "fr": [
+        "mygale à genoux rouges du Mexique"
+      ],
+      "it": [
+        "tarantola messicana dalle ginocchia rosse"
+      ],
+      "nl": [
+        "Mexicaanse roodknievogelspin"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Homarus gammarus",
+    "image_query": "European lobster",
+    "group": "crustaceans",
+    "names": {
+      "ru": [
+        "европейский омар",
+        "лобстер"
+      ],
+      "en": [
+        "European lobster"
+      ],
+      "de": [
+        "Europäischer Hummer"
+      ],
+      "fr": [
+        "homard européen"
+      ],
+      "it": [
+        "astice europeo"
+      ],
+      "nl": [
+        "Europese zeekreeft"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Carcinus maenas",
+    "image_query": "European green crab",
+    "group": "crustaceans",
+    "names": {
+      "ru": [
+        "европейский зелёный краб",
+        "европейский зеленый краб"
+      ],
+      "en": [
+        "European green crab"
+      ],
+      "de": [
+        "Gemeine Strandkrabbe"
+      ],
+      "fr": [
+        "crabe vert"
+      ],
+      "it": [
+        "granchio verde europeo"
+      ],
+      "nl": [
+        "gewone strandkrab"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Octopus vulgaris",
+    "image_query": "common octopus",
+    "group": "marine invertebrates",
+    "names": {
+      "ru": [
+        "обыкновенный осьминог",
+        "осьминог"
+      ],
+      "en": [
+        "common octopus"
+      ],
+      "de": [
+        "Gemeiner Krake"
+      ],
+      "fr": [
+        "poulpe commun"
+      ],
+      "it": [
+        "polpo comune"
+      ],
+      "nl": [
+        "gewone octopus"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Asterias rubens",
+    "image_query": "common starfish",
+    "group": "marine invertebrates",
+    "names": {
+      "ru": [
+        "обыкновенная морская звезда",
+        "морская звезда"
+      ],
+      "en": [
+        "common starfish",
+        "common sea star"
+      ],
+      "de": [
+        "Gemeiner Seestern"
+      ],
+      "fr": [
+        "étoile de mer commune"
+      ],
+      "it": [
+        "stella marina comune"
+      ],
+      "nl": [
+        "gewone zeester"
+      ]
+    },
+    "synonyms": []
+  },
+  {
+    "scientific_name": "Paracentrotus lividus",
+    "image_query": "purple sea urchin",
+    "group": "marine invertebrates",
+    "names": {
+      "ru": [
+        "съедобный морской ёж",
+        "морской ёж"
+      ],
+      "en": [
+        "purple sea urchin"
+      ],
+      "de": [
+        "Violetter Seeigel"
+      ],
+      "fr": [
+        "oursin violet"
+      ],
+      "it": [
+        "riccio di mare viola"
+      ],
+      "nl": [
+        "paarse zee-egel"
+      ]
+    },
+    "synonyms": []
   }
 ]
