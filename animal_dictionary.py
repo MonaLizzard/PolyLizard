@@ -488,7 +488,7 @@ async def expand_gbif_animal_dictionary(session, limit=20):
             temporary_path = local_state_path.with_suffix(".json.tmp")
             with temporary_path.open("w", encoding="utf-8") as file:
                 json.dump(state, file, ensure_ascii=False, indent=2)
-                file.write("\\n")
+                file.write("\n")
             temporary_path.replace(local_state_path)
         except OSError:
             log.exception("Could not save GBIF import progress in local fallback either")
@@ -500,6 +500,7 @@ async def expand_gbif_animal_dictionary(session, limit=20):
         "total": total,
         "complete": complete,
     }
+
 
 def animal_dictionary_stats():
     animals = _load_animals()
