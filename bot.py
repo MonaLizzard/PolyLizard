@@ -606,7 +606,7 @@ ANIMAL_IMAGE_PATTERNS = (
     (r"\bсвин\w*", "свинья"), (r"\bдельфин\w*", "дельфин"),
     (r"\bкит\w*", "кит"), (r"\bакул\w*", "акула"),
     (r"\bосьминог\w*", "осьминог"), (r"\bчерепах\w*", "черепаха"),
-    (r"\bкрокодил\w*", "крокодил"), (r"\bзме[яи]\w*", "змея"),
+    (r"\bкрокодил\w*", "крокодил"), (r"\bваран\w*", "варан"), (r"\bзме[яи]\w*", "змея"),
     (r"\bящериц\w*", "ящерица"), (r"\bлягуш\w*", "лягушка"),
     (r"\bрыб\w*", "рыба"),
     # English
@@ -627,6 +627,7 @@ ANIMAL_IMAGE_PATTERNS = (
     (r"\bpig(s)?\b", "pig"), (r"\bdolphin(s)?\b", "dolphin"),
     (r"\bwhale(s)?\b", "whale"), (r"\bshark(s)?\b", "shark"),
     (r"\bturtle(s)?\b", "turtle"), (r"\bcrocodile(s)?\b", "crocodile"),
+    (r"\bmonitor\s+lizard(s)?\b", "monitor lizard"),
     (r"\bsnake(s)?\b", "snake"), (r"\bfrog(s)?\b", "frog"),
     (r"\bfish\b", "fish"),
 )
