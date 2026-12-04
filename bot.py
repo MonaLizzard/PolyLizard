@@ -1726,7 +1726,7 @@ async def on_message(message: discord.Message):
                 "small", "so", "the", "this", "to", "very", "we", "what",
                 "who", "why", "yes", "you", "your",
             }
-            short_tokens = re.findall(r"[a-z]+", "".join(latin_letters).lower())
+            short_tokens = re.findall(r"[a-z]+", detection_source.lower())
             if short_tokens and all(token in english_short_words for token in short_tokens):
                 source = "en"
                 log.info(
