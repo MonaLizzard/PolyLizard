@@ -1059,7 +1059,7 @@ def extract_animal_image_query(text):
             pattern, " ", dictionary_candidate,
             flags=re.IGNORECASE | re.UNICODE
         )
-    dictionary_candidate = re.sub(r"\\s+", " ", dictionary_candidate).strip()
+    dictionary_candidate = re.sub(r"\s+, " ", dictionary_candidate).strip()
     dictionary_match = find_animal(dictionary_candidate)
     if dictionary_match:
         animal = dictionary_match["image_query"]
