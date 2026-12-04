@@ -1208,7 +1208,9 @@ async def build_community_translations(text, guild_key):
         if target == "ru":
             return target, text
         try:
-            translated, _ = await translate_message(text, target, "ru")
+            translated, _ = await translate_message(
+                text, target, "ru", guild_id=int(guild_key)
+            )
             return target, translated
         except Exception as error:
             log.warning("Community post translation failed (ru -> %s): %s", target, error)
