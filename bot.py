@@ -729,12 +729,64 @@ def extract_place_image_query(text):
     _, _, result = max(candidates, key=lambda item: (item[1], item[0]))
     return result
 
+ANIMAL_DESCRIPTOR_PATTERNS = (
+    # Russian descriptions and common inflections.
+    (r"\bзл(?:ой|ая|ое|ые|ого|ую|ым|ыми|ых)\b|\bсердит\w*", "злой"),
+    (r"\bагрессивн\w*", "агрессивный"),
+    (r"\bмил(?:ый|ая|ое|ые|ого|ую|ым|ыми|ых)\b|\bсимпатичн\w*", "милый"),
+    (r"\bдобр\w*", "добрый"),
+    (r"\bспящ\w*|\bсонн\w*", "спящий"),
+    (r"\bпушист\w*", "пушистый"),
+    (r"\bрыж\w*", "рыжий"),
+    (r"\bч[её]рн\w*", "чёрный"),
+    (r"\bбел\w*", "белый"),
+    (r"\bполосат\w*", "полосатый"),
+    (r"\bиспуганн\w*|\bнапуганн\w*", "испуганный"),
+    (r"\bгрустн\w*", "грустный"),
+    (r"\bвес[её]л\w*", "весёлый"),
+    (r"\bголодн\w*", "голодный"),
+    (r"\bмаленьк\w*|\bкрошечн\w*", "маленький"),
+    (r"\bбольш\w*|\bогромн\w*", "большой"),
+    (r"\bмокр\w*", "мокрый"),
+    (r"\bмокр\w*", "мокрый"),
+    # English descriptions.
+    (r"\bangry\b|\bgrumpy\b|\bmad\b", "angry"),
+    (r"\baggressive\b", "aggressive"),
+    (r"\bcute\b|\bad(or)?able\b", "cute"),
+    (r"\bfriendly\b|\bgentle\b", "friendly"),
+    (r"\bsleeping\b|\bsleepy\b", "sleeping"),
+    (r"\bfluffy\b|\bfurry\b", "fluffy"),
+    (r"\bginger\b|\bred\b", "ginger"),
+    (r"\bblack\b", "black"),
+    (r"\bwhite\b", "white"),
+    (r"\bstriped\b", "striped"),
+    (r"\bscared\b|\bfrightened\b", "scared"),
+    (r"\bsad\b", "sad"),
+    (r"\bhappy\b|\bcheerful\b", "happy"),
+    (r"\bhungry\b", "hungry"),
+    (r"\btiny\b|\bsmall\b", "small"),
+    (r"\bbig\b|\blarge\b|\bhuge\b", "big"),
+    (r"\bwet\b", "wet"),
+)
+
 def extract_animal_image_query(text):
-    """Return a canonical animal name only when an animal term is recognized."""
+    """Keep recognized animal descriptors in the image-search query."""
+    animal = None
     for pattern, query in ANIMAL_IMAGE_PATTERNS:
         if re.search(pattern, text, flags=re.IGNORECASE | re.UNICODE):
-            return query
-    return None
+            animal = query
+            break
+    if not animal:
+        return None
+
+    descriptors = []
+    for pattern, canonical in ANIMAL_DESCRIPTOR_PATTERNS:
+        if re.search(pattern, text, flags=re.IGNORECASE | re.UNICODE):
+            if canonical not in descriptors:
+                descriptors.append(canonical)
+
+    # Descriptors are retained while unrelated sentence text is excluded.
+    return " ".join(descriptors + [animal])
 
 
 def extract_entity_image_query(text):
