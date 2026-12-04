@@ -3785,6 +3785,20 @@ async def process_message(message: discord.Message, is_edit=False):
             *(translate_target(target) for target in targets)
         )
 
+        # Enforce the display order after translation completes as well.
+        # asyncio.gather normally preserves input order, but this explicit sort
+        # makes the final message order independent of completion timing.
+        language_order_index = {
+            code: index for index, code in enumerate(language_output_order)
+        }
+        results.sort(
+            key=lambda item: language_order_index.get(item[0], len(language_order_index))
+        )
+        log.info(
+            "TRANSLATION OUTPUT ORDER: %s",
+            ",".join(target for target, translated in results if translated),
+        )
+
         # Split all successful translations into Discord-sized messages.
         translation_blocks = []
 
