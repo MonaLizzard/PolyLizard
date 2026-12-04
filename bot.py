@@ -431,8 +431,7 @@ async def maybe_post_entity_image(message, text):
                 info = (page.get("imageinfo") or [{}])[0]
                 mime = info.get("mime", "")
                 candidate_url = info.get("thumburl") or info.get("url")
-                size = info.get("size", 0)
-                if mime in {"image/jpeg", "image/png", "image/webp"} and candidate_url and size <= 8_000_000:
+                if mime in {"image/jpeg", "image/png", "image/webp"} and candidate_url:
                     image_url, image_mime = candidate_url, mime
                     break
             if image_url:
@@ -444,11 +443,26 @@ async def maybe_post_entity_image(message, text):
                      query, image_search_terms[:4])
             return
 
-        async with HTTP_SESSION.get(image_url, headers=headers) as response:
+        async with HTTP_SESSION.get(
+            image_url,
+            headers=headers,
+            timeout=aiohttp.ClientTimeout(total=12),
+        ) as response:
             response.raise_for_status()
-            image_bytes = await response.read()
-        if not image_bytes or len(image_bytes) > 8_000_000:
-            log.warning("ENTITY IMAGE SKIP: downloaded image size invalid for %r", query)
+            if response.content_length and response.content_length > 8_000_000:
+                log.warning("ENTITY IMAGE SKIP: image too large for %r", query)
+                return
+            image_chunks = []
+            image_size = 0
+            async for chunk in response.content.iter_chunked(64 * 1024):
+                image_size += len(chunk)
+                if image_size > 8_000_000:
+                    log.warning("ENTITY IMAGE SKIP: downloaded image too large for %r", query)
+                    return
+                image_chunks.append(chunk)
+            image_bytes = b"".join(image_chunks)
+        if not image_bytes:
+            log.warning("ENTITY IMAGE SKIP: downloaded image is empty for %r", query)
             return
 
         extension = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}[image_mime]
@@ -460,6 +474,8 @@ async def maybe_post_entity_image(message, text):
         log.info("ENTITY IMAGE POSTED: query='%s' entity=%s", query, entity_id)
     except (aiohttp.ClientError, asyncio.TimeoutError, discord.HTTPException, ValueError, KeyError) as error:
         log.warning("Could not post entity image for '%s': %s", query, error)
+    except Exception:
+        log.exception("Unexpected error while posting entity image for '%s'", query)
 
 
 def save_preferences():
@@ -1344,7 +1360,7 @@ def community_daily_text(activity, today):
         return f"💬 **Вопрос дня**\n{question}"
     if activity == "country":
         country, fact = COMMUNITY_COUNTRIES[index % len(COMMUNITY_COUNTRIES)]
-        return f"🌍 **Страна дня: {country}**\\n{fact}"
+        return f"🌍 **Страна дня: {country}**\n{fact}"
     raise ValueError(f"Unknown community activity: {activity}")
 
 
@@ -1575,7 +1591,8 @@ async def community_enable(interaction: discord.Interaction, channel: discord.Te
     save_community_settings()
     await interaction.response.send_message(
         f"🌍 Ежедневные активности International Community включены в {channel.mention}.\n"
-        "Публикации: 09:00, 12:00, 15:00, 19:00 и 21:00 (МСК).",
+        "Публикации (МСК): 09:00 приветствие · 12:00 слово дня · "
+        "15:00 вопрос дня · 20:45 картинка с животным · 21:00 страна дня.",
         ephemeral=True,
     )
 
@@ -1615,7 +1632,7 @@ async def community_status(interaction: discord.Interaction):
             f"🌍 **International Community: включено**\n"
             f"Канал: {channel_text}\n"
             "Расписание (МСК): 09:00 приветствие · 12:00 слово дня · "
-            "15:00 вопрос дня · 21:00 страна дня."
+            "15:00 вопрос дня · 20:45 картинка с животным · 21:00 страна дня."
         )
     else:
         answer = "International Community отключено. Используйте /community_enable."
@@ -2112,7 +2129,8 @@ async def process_message(message: discord.Message, is_edit=False):
         return
 
     if not is_edit:
-        await maybe_post_entity_image(message, text)
+        # Run image lookup in the background so slow external APIs cannot delay translation.
+        asyncio.create_task(maybe_post_entity_image(message, text))
 
     if not is_edit:
         now = time.monotonic()
@@ -2141,6 +2159,7 @@ async def process_message(message: discord.Message, is_edit=False):
         detection_text = "".join(
             char for char in detection_source if char.isalpha()
         )
+        detected_candidates = []
         try:
             detected_candidates = detect_langs(detection_text) if detection_text else []
             supported_candidates = [
