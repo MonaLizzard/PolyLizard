@@ -3775,7 +3775,12 @@ async def process_message(message: discord.Message, is_edit=False):
                 log.exception("Unexpected translation error for %s", target)
                 return target, None
 
-        targets = [target for target in sorted(target_languages) if target != source]
+        # Keep translation output in a stable order, with English always last.
+        language_output_order = ("de", "fr", "it", "nl", "ru", "es", "pt", "en")
+        targets = [
+            code for code in language_output_order
+            if code in target_languages and code != source
+        ]
         results = await asyncio.gather(
             *(translate_target(target) for target in targets)
         )
