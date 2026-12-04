@@ -988,9 +988,10 @@ def extract_place_image_query(text):
                 continue
             previous = tokens[i - 1].group(0).casefold() if i else ""
             starts_upper = tokens[i].group(0)[:1].isupper()
-            # In running text require either a location preposition or a
-            # capitalized proper-name occurrence to avoid random-word matches.
-            if previous in location_prepositions or starts_upper:
+            # In running text accept a place only when it is grammatically
+            # introduced as a location. Capitalization alone is not enough:
+            # artists, brands and people can also be capitalized.
+            if previous in location_prepositions:
                 candidates.append((i, width, candidate))
     if not candidates:
         return None
@@ -1206,15 +1207,33 @@ async def is_animal_taxon(candidate):
 
 
 async def extract_dynamic_animal_image_query(text):
-    """Recognize animal names not present in the built-in dictionary."""
+    """Recognize only short, standalone unfamiliar animal names."""
     candidate = get_unknown_animal_candidate(text)
-    if not candidate or not await is_animal_taxon(candidate):
+    if not candidate:
         return None
 
-    # Keep the original short phrase so color and other descriptors reach image search.
+    # Do not let an animal-like word embedded in an ordinary sentence
+    # trigger an image. Known conversational words are never candidates.
+    blocked_words = {
+        "я", "ты", "он", "она", "оно", "мы", "вы", "они", "мне", "меня",
+        "мой", "моя", "мои", "и", "а", "но", "да", "нет", "не", "в", "во",
+        "на", "к", "из", "за", "по", "для", "с", "со", "у", "о", "от", "до",
+        "как", "что", "где", "когда", "почему", "зачем", "кто", "это", "вот",
+        "там", "тут", "здесь", "привет", "спасибо", "пожалуйста", "доброе",
+        "утро", "день", "вечер", "ночь", "hello", "hi", "hey", "the", "a",
+        "an", "and", "but", "or", "i", "you", "we", "they", "my", "your",
+        "what", "where", "when", "why", "how", "please", "thanks",
+    }
+    if any(word.casefold() in blocked_words for word in candidate.split()):
+        return None
+
+    if not await is_animal_taxon(candidate):
+        return None
+
+    # Dynamic lookup is reserved for a concise entity query, not a sentence.
     query = re.sub(r"\s+", " ", text.strip())
     query = query.strip(" \\t\\r\\n.,!?;:()[]{}«»'“”")
-    return query if 1 <= len(query.split()) <= 4 else candidate
+    return query if 1 <= len(query.split()) <= 4 else None
 
 
     conversational_words = {
