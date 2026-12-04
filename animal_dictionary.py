@@ -337,6 +337,162 @@ async def resolve_gbif_animal(candidate, session):
         return None
 
 
+
+async def expand_gbif_animal_dictionary(session, limit=20):
+    """Import the next small page of accepted animal species from GBIF."""
+    if session is None or session.closed:
+        raise RuntimeError("HTTP session is not ready")
+
+    limit = max(1, min(int(limit), 25))
+    state_path = _RUNTIME_CACHE_PATH.with_name("animal_dictionary_import_state.json")
+    try:
+        with state_path.open("r", encoding="utf-8") as file:
+            state = json.load(file)
+        if not isinstance(state, dict):
+            state = {}
+    except (OSError, json.JSONDecodeError):
+        state = {}
+
+    if state.get("complete"):
+        return {
+            "added": 0,
+            "updated": 0,
+            "offset": int(state.get("offset", 0)),
+            "total": int(state.get("count", 0)),
+            "complete": True,
+        }
+
+    offset = max(0, int(state.get("offset", 0)))
+    headers = {
+        "Accept": "application/json",
+        "Accept-Language": "en",
+        "User-Agent": "PolyLizard Discord bot (GBIF animal dictionary importer)",
+    }
+
+    async with _GBIF_SEMAPHORE:
+        async with session.get(
+            _GBIF_API + "/species/search",
+            params={
+                "higherTaxonKey": 1,
+                "rank": "SPECIES",
+                "status": "ACCEPTED",
+                "limit": limit,
+                "offset": offset,
+            },
+            headers=headers,
+            timeout=__import__("aiohttp").ClientTimeout(total=20),
+        ) as response:
+            response.raise_for_status()
+            payload = await response.json(content_type=None)
+
+    rows = payload.get("results", []) if isinstance(payload, dict) else []
+    total = int(payload.get("count", 0)) if isinstance(payload, dict) else 0
+    records = []
+
+    async def load_names(taxon):
+        key = taxon.get("key")
+        if not key:
+            return None
+        try:
+            async with _GBIF_SEMAPHORE:
+                async with session.get(
+                    _GBIF_API + f"/species/{key}/vernacularNames",
+                    params={"limit": 1000},
+                    headers=headers,
+                    timeout=__import__("aiohttp").ClientTimeout(total=12),
+                ) as response:
+                    response.raise_for_status()
+                    names_payload = await response.json(content_type=None)
+        except Exception as error:
+            log.warning("GBIF VERNACULAR NAMES FAILED for key=%s: %s", key, error)
+            names_payload = {}
+
+        names = {code: [] for code in ("ru", "en", "de", "fr", "it", "nl")}
+        vernaculars = (
+            names_payload.get("results", [])
+            if isinstance(names_payload, dict) else []
+        )
+        vernaculars.sort(key=lambda item: bool(item.get("preferred")), reverse=True)
+        for item in vernaculars:
+            language = _LANGUAGE_CODES.get(str(item.get("language") or "").lower())
+            name = str(item.get("vernacularName") or "").strip()
+            if language and name and name not in names[language]:
+                names[language].append(name)
+
+        english_name = next(iter(names["en"]), None)
+        fallback_name = str(taxon.get("vernacularName") or "").strip()
+        if fallback_name and not english_name:
+            names["en"].append(fallback_name)
+            english_name = fallback_name
+
+        scientific_name = taxon.get("canonicalName") or taxon.get("scientificName")
+        if not scientific_name:
+            return None
+
+        class_name = str(taxon.get("class") or "").casefold()
+        return {
+            "scientific_name": scientific_name,
+            "image_query": english_name or scientific_name,
+            "group": _CLASS_GROUPS.get(class_name, "other_animals"),
+            "names": {
+                language: aliases
+                for language, aliases in names.items()
+                if aliases
+            },
+            "synonyms": [],
+            "gbif_key": key,
+            "source": "GBIF",
+        }
+
+    # Keep concurrency low so a bulk import does not overload the free API.
+    semaphore = asyncio.Semaphore(3)
+
+    async def bounded_load(taxon):
+        async with semaphore:
+            return await load_names(taxon)
+
+    loaded = await asyncio.gather(
+        *(bounded_load(taxon) for taxon in rows if isinstance(taxon, dict)),
+        return_exceptions=True,
+    )
+    for item in loaded:
+        if isinstance(item, dict):
+            records.append(item)
+        elif isinstance(item, Exception):
+            log.warning("GBIF bulk taxon import failed: %s", item)
+
+    before = len(_load_animals())
+    for record in records:
+        await _store_animal_record(record)
+    after = len(_load_animals())
+
+    next_offset = offset + len(rows)
+    complete = not rows or next_offset >= total
+    state = {
+        "offset": next_offset,
+        "count": total,
+        "complete": complete,
+        "last_batch": len(records),
+        "updated_at": int(time.time()),
+    }
+    try:
+        state_path.parent.mkdir(parents=True, exist_ok=True)
+        temporary_path = state_path.with_suffix(".json.tmp")
+        with temporary_path.open("w", encoding="utf-8") as file:
+            json.dump(state, file, ensure_ascii=False, indent=2)
+            file.write("\n")
+        temporary_path.replace(state_path)
+    except OSError:
+        log.exception("Could not save GBIF import progress")
+
+    return {
+        "added": max(0, after - before),
+        "updated": max(0, len(records) - max(0, after - before)),
+        "offset": next_offset,
+        "total": total,
+        "complete": complete,
+    }
+
 def animal_dictionary_stats():
     animals = _load_animals()
     groups = sorted({
