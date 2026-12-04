@@ -504,14 +504,16 @@ def extract_food_image_query(text):
 def extract_entity_image_query(text):
     """Extract a short entity name from a short message or a location phrase."""
     cleaned = text.strip()
-    short_query = cleaned.strip(" \t\r\n.,!?;:()[]{}«»'“”")
-    if 1 <= len(short_query.split()) <= 4 and len(short_query) <= 80:
-        return short_query
 
-    # Food names are detected inside longer sentences before checking place names.
+    # Detect a known food name before the short-message shortcut, so phrases
+    # like "Я люблю пиццу" search for the food, not the entire sentence.
     food_query = extract_food_image_query(cleaned)
     if food_query:
         return food_query
+
+    short_query = cleaned.strip(" \t\r\n.,!?;:()[]{}«»'“”")
+    if 1 <= len(short_query.split()) <= 4 and len(short_query) <= 80:
+        return short_query
 
     # Find capitalized place/entity names after common location prepositions.
     name = r"[A-ZА-ЯЁÀ-ÖØ-Þ][\wÀ-ÿА-Яа-яЁё'’.-]*"
