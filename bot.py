@@ -1907,10 +1907,10 @@ commands_synced = False
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
 @app_commands.checks.has_permissions(administrator=True)
-@app_commands.describe(batch_size="Number of species to import (1–25)")
+@app_commands.describe(batch_size="Number of species to import (1–100)")
 async def animal_dictionary_expand(
     interaction: discord.Interaction,
-    batch_size: app_commands.Range[int, 1, 25] = 20,
+    batch_size: app_commands.Range[int, 1, 100] = 100,
 ):
     await interaction.response.defer(ephemeral=True, thinking=True)
     try:
