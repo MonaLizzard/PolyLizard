@@ -12,7 +12,7 @@ A multilingual Discord translation bot written in Python.
 - Discord custom emoji and mention markup are protected during translation.
 - Per-server special-terms glossary with slash commands.
 - Translation cache with persistent storage.
-- Optional image lookup for messages containing a short animal, city, or country name. Matching images are posted without a caption.
+- Optional image lookup for messages mentioning a recognized animal, city, country, or food name. Matching images are posted without a caption.
 - Daily community activities (Moscow time):
   - 09:00 — morning greeting
   - 12:00 — word of the day
@@ -70,7 +70,7 @@ If the host supports persistent storage, mount the configured DATA_DIR (default:
 
 Translation providers receive message text for translation. The image lookup tries public Yandex Images first, then Bing Images and Google Images as fallbacks; community features may still use Wikidata and Wikimedia Commons. Do not use the bot to translate private or sensitive information.
 
-The entity-image feature attempts a lookup for short standalone names using public Yandex, Bing, and Google Images pages, without API keys. Search engines may change their page structures or return CAPTCHA/rate limits; the bot does not attempt to bypass those restrictions, so image lookup is best-effort.
+The entity-image feature attempts a lookup for short standalone names and recognized food terms inside longer sentences using public Yandex, Bing, and Google Images pages, without API keys. Search engines may change their page structures or return CAPTCHA/rate limits; the bot does not attempt to bypass those restrictions, so image lookup is best-effort.
 
 ## Documentation
 
