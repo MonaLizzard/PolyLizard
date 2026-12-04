@@ -14,7 +14,7 @@ _ANIMALS = None
 _GBIF_API = "https://api.gbif.org/v1"
 _GBIF_CACHE = {}
 _GBIF_CACHE_SECONDS = 6 * 60 * 60
-_GBIF_SEMAPHORE = asyncio.Semaphore(2)
+_GBIF_SEMAPHORE = asyncio.Semaphore(8)
 _DICTIONARY_LOCK = asyncio.Lock()
 log = logging.getLogger(__name__)
 
@@ -342,11 +342,11 @@ async def resolve_gbif_animal(candidate, session):
 
 
 async def expand_gbif_animal_dictionary(session, limit=100):
-    """Import the next batch of accepted animal species that have supported common names."""
+    """Import up to 10,000 accepted animal species with supported common names."""
     if session is None or session.closed:
         raise RuntimeError("HTTP session is not ready")
 
-    limit = max(1, min(int(limit), 100))
+    limit = max(1, min(int(limit), 10000))
     state_path = _RUNTIME_CACHE_PATH.with_name("animal_dictionary_import_state.json")
     local_state_path = _DICTIONARY_PATH.with_name("animal_dictionary_import_state.json")
     state = {}
@@ -374,31 +374,40 @@ async def expand_gbif_animal_dictionary(session, limit=100):
         "Accept-Language": "en",
         "User-Agent": "PolyLizard Discord bot (GBIF animal dictionary importer)",
     }
-
-    async with _GBIF_SEMAPHORE:
-        async with session.get(
-            _GBIF_API + "/species/search",
-            params={
-                "higherTaxonKey": 1, "rank": "SPECIES", "status": "ACCEPTED",
-                "limit": limit, "offset": offset,
-            },
-            headers=headers,
-            timeout=__import__("aiohttp").ClientTimeout(total=20),
-        ) as response:
-            response.raise_for_status()
-            payload = await response.json(content_type=None)
-
-    rows = payload.get("results", []) if isinstance(payload, dict) else []
-    total = int(payload.get("count", 0)) if isinstance(payload, dict) else 0
     supported_languages = ("ru", "en", "de", "fr", "it", "nl")
+    rows = []
+    total = int(state.get("count", 0))
+
+    # GBIF paginates large searches; fetch up to 1,000 taxa per request.
+    while len(rows) < limit:
+        page_size = min(1000, limit - len(rows))
+        async with _GBIF_SEMAPHORE:
+            async with session.get(
+                _GBIF_API + "/species/search",
+                params={
+                    "higherTaxonKey": 1, "rank": "SPECIES", "status": "ACCEPTED",
+                    "limit": page_size, "offset": offset + len(rows),
+                },
+                headers=headers,
+                timeout=__import__("aiohttp").ClientTimeout(total=30),
+            ) as response:
+                response.raise_for_status()
+                payload = await response.json(content_type=None)
+
+        page = payload.get("results", []) if isinstance(payload, dict) else []
+        if isinstance(payload, dict):
+            total = int(payload.get("count", total))
+        if not page:
+            break
+        rows.extend(item for item in page if isinstance(item, dict))
+        if len(page) < page_size:
+            break
 
     async def load_names(taxon):
         key = taxon.get("key")
         if not key:
             return None
 
-        # Retry temporary GBIF failures. If all attempts fail, the whole page
-        # is retried next time because the saved offset must not skip this taxon.
         names_payload = None
         last_error = None
         for attempt in range(3):
@@ -408,7 +417,7 @@ async def expand_gbif_animal_dictionary(session, limit=100):
                         _GBIF_API + f"/species/{key}/vernacularNames",
                         params={"limit": 1000},
                         headers=headers,
-                        timeout=__import__("aiohttp").ClientTimeout(total=15),
+                        timeout=__import__("aiohttp").ClientTimeout(total=20),
                     ) as response:
                         response.raise_for_status()
                         names_payload = await response.json(content_type=None)
@@ -438,8 +447,6 @@ async def expand_gbif_animal_dictionary(session, limit=100):
             if language and name and name not in names[language]:
                 names[language].append(name)
 
-        # GBIF species/search is requested in English; use its vernacularName
-        # as an English alias only if the detailed names endpoint lacks one.
         english_name = next(iter(names["en"]), None)
         fallback_name = str(taxon.get("vernacularName") or "").strip()
         if fallback_name and not english_name:
@@ -468,27 +475,63 @@ async def expand_gbif_animal_dictionary(session, limit=100):
             "source": "GBIF",
         }
 
-    # Low concurrency protects the public GBIF API.
-    loaded = await asyncio.gather(
-        *(load_names(taxon) for taxon in rows if isinstance(taxon, dict)),
-        return_exceptions=True,
-    )
-    failures = [item for item in loaded if isinstance(item, Exception)]
-    if failures:
-        # Do not advance offset or write a partial page. A retry will revisit
-        # the same page; record merging is idempotent if earlier work existed.
-        raise RuntimeError(
-            f"GBIF временно не ответил для {len(failures)} записей. "
-            "Позиция импорта не изменена — повторите команду."
-        ) from failures[0]
+    # Process in manageable slices while retaining the requested 10,000-item batch.
+    records = []
+    skipped_without_names = 0
+    slice_size = 250
+    for index in range(0, len(rows), slice_size):
+        batch = rows[index:index + slice_size]
+        loaded = await asyncio.gather(
+            *(load_names(taxon) for taxon in batch),
+            return_exceptions=True,
+        )
+        failures = [item for item in loaded if isinstance(item, Exception)]
+        if failures:
+            raise RuntimeError(
+                f"GBIF временно не ответил для {len(failures)} записей. "
+                "Позиция импорта не изменена — повторите команду."
+            ) from failures[0]
+        records.extend(item for item in loaded if isinstance(item, dict))
+        skipped_without_names += sum(item is None for item in loaded)
 
-    records = [item for item in loaded if isinstance(item, dict)]
-    skipped_without_names = sum(item is None for item in loaded)
+    # Merge all records in memory and write the cache once, not once per species.
+    global _ANIMALS
+    async with _DICTIONARY_LOCK:
+        animals = _load_animals()
+        before = len(animals)
+        by_key = {
+            item.get("gbif_key"): item for item in animals
+            if isinstance(item, dict) and item.get("gbif_key")
+        }
+        by_scientific = {
+            _normalize(item.get("scientific_name")): item for item in animals
+            if isinstance(item, dict) and item.get("scientific_name")
+        }
+        for record in records:
+            existing = by_key.get(record.get("gbif_key")) or by_scientific.get(
+                _normalize(record.get("scientific_name"))
+            )
+            if existing:
+                _merge_record(existing, record)
+            else:
+                animals.append(record)
+                if record.get("gbif_key"):
+                    by_key[record["gbif_key"]] = record
+                if record.get("scientific_name"):
+                    by_scientific[_normalize(record["scientific_name"])] = record
 
-    before = len(_load_animals())
-    for record in records:
-        await _store_animal_record(record)
-    after = len(_load_animals())
+        cache_path = _RUNTIME_CACHE_PATH
+        try:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            cache_path = _LOCAL_CACHE_PATH
+        temporary_path = cache_path.with_suffix(".json.tmp")
+        with temporary_path.open("w", encoding="utf-8") as file:
+            json.dump(animals, file, ensure_ascii=False, indent=2)
+            file.write("\n")
+        temporary_path.replace(cache_path)
+        _ANIMALS = animals
+        after = len(animals)
 
     next_offset = offset + len(rows)
     complete = not rows or next_offset >= total
