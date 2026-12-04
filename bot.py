@@ -1078,6 +1078,11 @@ IMAGE_QUERY_DENYLIST = {
     "банк",
     "банки",
     "bank",
+    # Fairy-tale characters are not animals or image-search entities.
+    "гном",
+    "gnome",
+    "белоснежка",
+    "snow white",
 }
 
 
@@ -1185,20 +1190,43 @@ async def is_animal_taxon(candidate):
                 payload = await response.json(content_type=None)
 
         taxa = payload if isinstance(payload, list) else payload.get("results", [])
+        normalized_candidate = re.sub(
+            r"\s+", " ", unicodedata.normalize("NFKC", candidate).casefold()
+        ).strip()
         is_animal = False
+        exact_matches = 0
+
+        # iNaturalist autocomplete is fuzzy: never accept an unrelated animal
+        # merely because it appears somewhere in the search results.
         for taxon in taxa[:10]:
             iconic = taxon.get("iconic_taxon") or {}
             iconic_name = (
                 iconic.get("name") if isinstance(iconic, dict) else None
             ) or taxon.get("iconic_taxon_name")
-            if iconic_name in ANIMAL_ICONIC_TAXA:
+            if iconic_name not in ANIMAL_ICONIC_TAXA:
+                continue
+
+            accepted_names = (
+                taxon.get("preferred_common_name"),
+                taxon.get("name"),
+            )
+            exact_match = any(
+                name
+                and re.sub(
+                    r"\s+", " ",
+                    unicodedata.normalize("NFKC", str(name)).casefold()
+                ).strip() == normalized_candidate
+                for name in accepted_names
+            )
+            if exact_match:
+                exact_matches += 1
                 is_animal = True
                 break
 
         animal_taxon_cache[cache_key] = (time.monotonic(), is_animal)
         log.info(
-            "ANIMAL TAXON CHECK: candidate=%r animal=%s results=%d",
-            candidate, is_animal, len(taxa)
+            "ANIMAL TAXON CHECK: candidate=%r animal=%s exact_matches=%d results=%d",
+            candidate, is_animal, exact_matches, len(taxa)
         )
         return is_animal
     except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, TypeError) as error:
@@ -1234,39 +1262,6 @@ async def extract_dynamic_animal_image_query(text):
     query = re.sub(r"\s+", " ", text.strip())
     query = query.strip(" \\t\\r\\n.,!?;:()[]{}«»'“”")
     return query if 1 <= len(query.split()) <= 4 else None
-
-
-    conversational_words = {
-        "я", "ты", "он", "она", "оно", "мы", "вы", "они", "мне", "меня",
-        "мой", "моя", "моё", "мои", "твой", "наш", "ваш",
-        "и", "а", "но", "да", "нет", "не", "в", "во", "на", "к", "из",
-        "за", "по", "для", "с", "со", "у", "о", "об", "от", "до",
-        "как", "что", "где", "когда", "почему", "зачем", "кто",
-        "это", "вот", "там", "тут", "здесь", "так", "же", "ли",
-        "привет", "здравствуйте", "здравствуй", "доброе", "утро", "день",
-        "вечер", "ночь", "пока", "спасибо", "пожалуйста", "извини",
-        "извините", "ура", "класс", "круто", "отлично", "хорошо",
-        "ладно", "понятно", "конечно", "возможно", "наверное",
-        "hello", "hi", "hey", "good", "morning", "afternoon", "evening",
-        "night", "thanks", "thank", "please", "yes", "no", "ok", "okay",
-        "i", "you", "he", "she", "we", "they", "it", "my", "your",
-        "the", "a", "an", "and", "but", "or", "is", "are", "am",
-        "what", "where", "when", "why", "how", "this", "that",
-        "hallo", "guten", "morgen", "danke", "bonjour", "salut",
-        "buongiorno", "ciao", "goedemorgen", "hallo", "gracias",
-    }
-    normalized_words = [word.casefold() for word in words]
-    if any(word in conversational_words for word in normalized_words):
-        return None
-
-    if len(words) == 1:
-        return short_query if re.fullmatch(r"[\wÀ-ÿА-Яа-яЁё'’.-]{3,40}", short_query) else None
-
-    # Multi-word standalone names must look like a proper name ("New York",
-    # "Black Panther"), not an ordinary sentence ("Я в восторге").
-    if all(word[0].isupper() for word in words):
-        return short_query
-    return None
 
 
 async def maybe_post_entity_image(message, text):
