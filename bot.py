@@ -1050,22 +1050,20 @@ def extract_animal_image_query(text):
             if canonical not in descriptors:
                 descriptors.append(canonical)
 
-    # First check the growing local multilingual dictionary. Remove only
-    # known descriptors before exact matching, so ordinary sentences do not
-    # accidentally become animal-image requests.
+    # Check the local dictionary using the complete message after removing
+    # known descriptors. Exact matching prevents accidental sentence matches.
     dictionary_candidate = unicodedata.normalize("NFKC", text).strip()
     for pattern, _canonical in ANIMAL_DESCRIPTOR_PATTERNS:
         dictionary_candidate = re.sub(
             pattern, " ", dictionary_candidate,
             flags=re.IGNORECASE | re.UNICODE
         )
-    dictionary_candidate = re.sub(r"\s+, " ", dictionary_candidate).strip()
+    dictionary_candidate = re.sub(r"\s+", " ", dictionary_candidate).strip()
     dictionary_match = find_animal(dictionary_candidate)
     if dictionary_match:
-        animal = dictionary_match["image_query"]
-        return " ".join(descriptors + [animal])
+        return " ".join(descriptors + [dictionary_match["image_query"]])
 
-    # Keep the existing breed and animal patterns as a compatibility layer.
+    # Keep existing breed and animal patterns as a compatibility layer.
     animal = None
     for pattern, query in ANIMAL_IMAGE_PATTERNS:
         if re.search(pattern, text, flags=re.IGNORECASE | re.UNICODE):
@@ -1074,7 +1072,6 @@ def extract_animal_image_query(text):
     if not animal:
         return None
 
-    # Descriptors are retained while unrelated sentence text is excluded.
     return " ".join(descriptors + [animal])
 
 
