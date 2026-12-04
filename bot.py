@@ -677,12 +677,84 @@ async def is_food_taxon(candidate):
         return False
 
 
+RUSSIAN_FOOD_WIKI_API = "https://ru.wikipedia.org/w/api.php"
+RUSSIAN_FOOD_WIKI_CACHE_SECONDS = 60 * 60
+russian_food_wiki_cache = {}
+
+
+async def is_food_in_russian_wikipedia(candidate):
+    """Confirm unfamiliar Russian food names using categories in Russian Wikipedia."""
+    cache_key = unicodedata.normalize("NFKC", candidate).casefold()
+    cached = russian_food_wiki_cache.get(cache_key)
+    now = time.monotonic()
+    if cached and now - cached[0] < RUSSIAN_FOOD_WIKI_CACHE_SECONDS:
+        return cached[1]
+
+    if HTTP_SESSION is None or HTTP_SESSION.closed:
+        return False
+
+    try:
+        async with HTTP_SESSION.get(
+            RUSSIAN_FOOD_WIKI_API,
+            params={
+                "action": "query",
+                "titles": candidate,
+                "redirects": 1,
+                "prop": "categories",
+                "clshow": "!hidden",
+                "cllimit": "max",
+                "format": "json",
+                "formatversion": 2,
+            },
+            headers={
+                "Accept": "application/json",
+                "User-Agent": "PolyLizard Discord bot (Russian food name validation)",
+            },
+            timeout=aiohttp.ClientTimeout(total=7),
+        ) as response:
+            response.raise_for_status()
+            payload = await response.json(content_type=None)
+
+        pages = payload.get("query", {}).get("pages", [])
+        food_category_markers = (
+            "блюд", "кухн", "пищ", "продукт питания", "напитк",
+            "десерт", "выпечк", "закуск", "соус", "фрукт",
+            "овощ", "мяс", "рыб", "молочн",
+        )
+        matched_category = None
+        for page in pages:
+            if page.get("missing"):
+                continue
+            for category in page.get("categories", []):
+                title = str(category.get("title", "")).casefold()
+                if any(marker in title for marker in food_category_markers):
+                    matched_category = title
+                    break
+            if matched_category:
+                break
+
+        is_food = matched_category is not None
+        russian_food_wiki_cache[cache_key] = (time.monotonic(), is_food)
+        log.info(
+            "RUSSIAN WIKIPEDIA FOOD CHECK: candidate=%r food=%s category=%r",
+            candidate, is_food, matched_category
+        )
+        return is_food
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, TypeError) as error:
+        log.warning("RUSSIAN WIKIPEDIA FOOD CHECK FAILED for %r: %s", candidate, error)
+        return False
+
+
 async def extract_dynamic_food_image_query(text):
-    """Recognize food and dishes absent from the built-in dictionary."""
+    """Recognize unfamiliar foods using FoodOn and Russian Wikipedia."""
     candidate = get_unknown_food_candidate(text)
-    if not candidate or not await is_food_taxon(candidate):
+    if not candidate:
         return None
-    return candidate
+    if await is_food_taxon(candidate):
+        return candidate
+    if await is_food_in_russian_wikipedia(candidate):
+        return candidate
+    return None
 
 
 ANIMAL_IMAGE_PATTERNS = (
