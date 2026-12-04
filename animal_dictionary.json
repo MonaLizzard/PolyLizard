@@ -1,0 +1,1087 @@
+[
+  {
+    "scientific_name": "Felis catus",
+    "image_query": "cat",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "кошка",
+        "кот"
+      ],
+      "en": [
+        "cat"
+      ],
+      "de": [
+        "Katze"
+      ],
+      "fr": [
+        "chat"
+      ],
+      "it": [
+        "gatto"
+      ],
+      "nl": [
+        "kat"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Canis lupus familiaris",
+    "image_query": "dog",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "собака",
+        "пёс",
+        "пес"
+      ],
+      "en": [
+        "dog"
+      ],
+      "de": [
+        "Hund"
+      ],
+      "fr": [
+        "chien"
+      ],
+      "it": [
+        "cane"
+      ],
+      "nl": [
+        "hond"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Canis lupus",
+    "image_query": "wolf",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "волк"
+      ],
+      "en": [
+        "wolf"
+      ],
+      "de": [
+        "Wolf"
+      ],
+      "fr": [
+        "loup"
+      ],
+      "it": [
+        "lupo"
+      ],
+      "nl": [
+        "wolf"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Vulpes vulpes",
+    "image_query": "red fox",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "лиса",
+        "лисица"
+      ],
+      "en": [
+        "fox",
+        "red fox"
+      ],
+      "de": [
+        "Fuchs",
+        "Rotfuchs"
+      ],
+      "fr": [
+        "renard",
+        "renard roux"
+      ],
+      "it": [
+        "volpe",
+        "volpe rossa"
+      ],
+      "nl": [
+        "vos",
+        "rode vos"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Ursus arctos",
+    "image_query": "brown bear",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "бурый медведь",
+        "медведь"
+      ],
+      "en": [
+        "brown bear",
+        "bear"
+      ],
+      "de": [
+        "Braunbär",
+        "Bär"
+      ],
+      "fr": [
+        "ours brun",
+        "ours"
+      ],
+      "it": [
+        "orso bruno",
+        "orso"
+      ],
+      "nl": [
+        "bruine beer",
+        "beer"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Panthera leo",
+    "image_query": "lion",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "лев"
+      ],
+      "en": [
+        "lion"
+      ],
+      "de": [
+        "Löwe"
+      ],
+      "fr": [
+        "lion"
+      ],
+      "it": [
+        "leone"
+      ],
+      "nl": [
+        "leeuw"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Panthera tigris",
+    "image_query": "tiger",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "тигр"
+      ],
+      "en": [
+        "tiger"
+      ],
+      "de": [
+        "Tiger"
+      ],
+      "fr": [
+        "tigre"
+      ],
+      "it": [
+        "tigre"
+      ],
+      "nl": [
+        "tijger"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Elephas maximus",
+    "image_query": "elephant",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "слон"
+      ],
+      "en": [
+        "elephant"
+      ],
+      "de": [
+        "Elefant"
+      ],
+      "fr": [
+        "éléphant"
+      ],
+      "it": [
+        "elefante"
+      ],
+      "nl": [
+        "olifant"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Giraffa camelopardalis",
+    "image_query": "giraffe",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "жираф"
+      ],
+      "en": [
+        "giraffe"
+      ],
+      "de": [
+        "Giraffe"
+      ],
+      "fr": [
+        "girafe"
+      ],
+      "it": [
+        "giraffa"
+      ],
+      "nl": [
+        "giraf"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Equus zebra",
+    "image_query": "zebra",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "зебра"
+      ],
+      "en": [
+        "zebra"
+      ],
+      "de": [
+        "Zebra"
+      ],
+      "fr": [
+        "zèbre"
+      ],
+      "it": [
+        "zebra"
+      ],
+      "nl": [
+        "zebra"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Equus caballus",
+    "image_query": "horse",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "лошадь",
+        "конь"
+      ],
+      "en": [
+        "horse"
+      ],
+      "de": [
+        "Pferd"
+      ],
+      "fr": [
+        "cheval"
+      ],
+      "it": [
+        "cavallo"
+      ],
+      "nl": [
+        "paard"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Bos taurus",
+    "image_query": "cow",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "корова",
+        "бык"
+      ],
+      "en": [
+        "cow",
+        "bull"
+      ],
+      "de": [
+        "Kuh",
+        "Rind"
+      ],
+      "fr": [
+        "vache",
+        "taureau"
+      ],
+      "it": [
+        "mucca",
+        "toro"
+      ],
+      "nl": [
+        "koe",
+        "stier"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Oryctolagus cuniculus",
+    "image_query": "rabbit",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "кролик"
+      ],
+      "en": [
+        "rabbit"
+      ],
+      "de": [
+        "Kaninchen"
+      ],
+      "fr": [
+        "lapin"
+      ],
+      "it": [
+        "coniglio"
+      ],
+      "nl": [
+        "konijn"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Lepus europaeus",
+    "image_query": "hare",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "заяц"
+      ],
+      "en": [
+        "hare"
+      ],
+      "de": [
+        "Hase"
+      ],
+      "fr": [
+        "lièvre"
+      ],
+      "it": [
+        "lepre"
+      ],
+      "nl": [
+        "haas"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Sciurus vulgaris",
+    "image_query": "squirrel",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "белка"
+      ],
+      "en": [
+        "squirrel"
+      ],
+      "de": [
+        "Eichhörnchen"
+      ],
+      "fr": [
+        "écureuil"
+      ],
+      "it": [
+        "scoiattolo"
+      ],
+      "nl": [
+        "eekhoorn"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Erinaceus europaeus",
+    "image_query": "hedgehog",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "ёж",
+        "еж",
+        "ёжик",
+        "ежик"
+      ],
+      "en": [
+        "hedgehog"
+      ],
+      "de": [
+        "Igel"
+      ],
+      "fr": [
+        "hérisson"
+      ],
+      "it": [
+        "riccio"
+      ],
+      "nl": [
+        "egel"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Delphinidae",
+    "image_query": "dolphin",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "дельфин"
+      ],
+      "en": [
+        "dolphin"
+      ],
+      "de": [
+        "Delfin"
+      ],
+      "fr": [
+        "dauphin"
+      ],
+      "it": [
+        "delfino"
+      ],
+      "nl": [
+        "dolfijn"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Balaenoptera musculus",
+    "image_query": "blue whale",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "синий кит",
+        "голубой кит"
+      ],
+      "en": [
+        "blue whale"
+      ],
+      "de": [
+        "Blauwal"
+      ],
+      "fr": [
+        "baleine bleue"
+      ],
+      "it": [
+        "balenottera azzurra"
+      ],
+      "nl": [
+        "blauwe vinvis"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Pteropus",
+    "image_query": "fruit bat",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "летучая лисица"
+      ],
+      "en": [
+        "fruit bat",
+        "flying fox"
+      ],
+      "de": [
+        "Flughund"
+      ],
+      "fr": [
+        "roussette"
+      ],
+      "it": [
+        "volpe volante"
+      ],
+      "nl": [
+        "vleerhond"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Macropus",
+    "image_query": "kangaroo",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "кенгуру"
+      ],
+      "en": [
+        "kangaroo"
+      ],
+      "de": [
+        "Känguru"
+      ],
+      "fr": [
+        "kangourou"
+      ],
+      "it": [
+        "canguro"
+      ],
+      "nl": [
+        "kangoeroe"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Phascolarctos cinereus",
+    "image_query": "koala",
+    "group": "mammals",
+    "names": {
+      "ru": [
+        "коала"
+      ],
+      "en": [
+        "koala"
+      ],
+      "de": [
+        "Koala"
+      ],
+      "fr": [
+        "koala"
+      ],
+      "it": [
+        "koala"
+      ],
+      "nl": [
+        "koala"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Aquila chrysaetos",
+    "image_query": "golden eagle",
+    "group": "birds",
+    "names": {
+      "ru": [
+        "беркут",
+        "золотой орёл",
+        "золотой орел"
+      ],
+      "en": [
+        "golden eagle"
+      ],
+      "de": [
+        "Steinadler"
+      ],
+      "fr": [
+        "aigle royal"
+      ],
+      "it": [
+        "aquila reale"
+      ],
+      "nl": [
+        "steenarend"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Bubo bubo",
+    "image_query": "eagle owl",
+    "group": "birds",
+    "names": {
+      "ru": [
+        "филин"
+      ],
+      "en": [
+        "eagle owl"
+      ],
+      "de": [
+        "Uhu"
+      ],
+      "fr": [
+        "grand-duc d'Europe"
+      ],
+      "it": [
+        "gufo reale"
+      ],
+      "nl": [
+        "oehoe"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Aptenodytes forsteri",
+    "image_query": "emperor penguin",
+    "group": "birds",
+    "names": {
+      "ru": [
+        "императорский пингвин"
+      ],
+      "en": [
+        "emperor penguin"
+      ],
+      "de": [
+        "Kaiserpinguin"
+      ],
+      "fr": [
+        "manchot empereur"
+      ],
+      "it": [
+        "pinguino imperatore"
+      ],
+      "nl": [
+        "keizerspinguïn"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Psittaciformes",
+    "image_query": "parrot",
+    "group": "birds",
+    "names": {
+      "ru": [
+        "попугай"
+      ],
+      "en": [
+        "parrot"
+      ],
+      "de": [
+        "Papagei"
+      ],
+      "fr": [
+        "perroquet"
+      ],
+      "it": [
+        "pappagallo"
+      ],
+      "nl": [
+        "papegaai"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Crocodylia",
+    "image_query": "crocodile",
+    "group": "reptiles",
+    "names": {
+      "ru": [
+        "крокодил"
+      ],
+      "en": [
+        "crocodile"
+      ],
+      "de": [
+        "Krokodil"
+      ],
+      "fr": [
+        "crocodile"
+      ],
+      "it": [
+        "coccodrillo"
+      ],
+      "nl": [
+        "krokodil"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Testudines",
+    "image_query": "turtle",
+    "group": "reptiles",
+    "names": {
+      "ru": [
+        "черепаха"
+      ],
+      "en": [
+        "turtle"
+      ],
+      "de": [
+        "Schildkröte"
+      ],
+      "fr": [
+        "tortue"
+      ],
+      "it": [
+        "tartaruga"
+      ],
+      "nl": [
+        "schildpad"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Chamaeleonidae",
+    "image_query": "chameleon",
+    "group": "reptiles",
+    "names": {
+      "ru": [
+        "хамелеон"
+      ],
+      "en": [
+        "chameleon"
+      ],
+      "de": [
+        "Chamäleon"
+      ],
+      "fr": [
+        "caméléon"
+      ],
+      "it": [
+        "camaleonte"
+      ],
+      "nl": [
+        "kameleon"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Serpentes",
+    "image_query": "snake",
+    "group": "reptiles",
+    "names": {
+      "ru": [
+        "змея"
+      ],
+      "en": [
+        "snake"
+      ],
+      "de": [
+        "Schlange"
+      ],
+      "fr": [
+        "serpent"
+      ],
+      "it": [
+        "serpente"
+      ],
+      "nl": [
+        "slang"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Anura",
+    "image_query": "frog",
+    "group": "amphibians",
+    "names": {
+      "ru": [
+        "лягушка"
+      ],
+      "en": [
+        "frog"
+      ],
+      "de": [
+        "Frosch"
+      ],
+      "fr": [
+        "grenouille"
+      ],
+      "it": [
+        "rana"
+      ],
+      "nl": [
+        "kikker"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Ambystoma mexicanum",
+    "image_query": "axolotl",
+    "group": "amphibians",
+    "names": {
+      "ru": [
+        "аксолотль"
+      ],
+      "en": [
+        "axolotl"
+      ],
+      "de": [
+        "Axolotl"
+      ],
+      "fr": [
+        "axolotl"
+      ],
+      "it": [
+        "axolotl"
+      ],
+      "nl": [
+        "axolotl"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Salmo salar",
+    "image_query": "Atlantic salmon",
+    "group": "fish",
+    "names": {
+      "ru": [
+        "атлантический лосось",
+        "лосось"
+      ],
+      "en": [
+        "Atlantic salmon",
+        "salmon"
+      ],
+      "de": [
+        "Atlantischer Lachs",
+        "Lachs"
+      ],
+      "fr": [
+        "saumon atlantique",
+        "saumon"
+      ],
+      "it": [
+        "salmone atlantico",
+        "salmone"
+      ],
+      "nl": [
+        "Atlantische zalm",
+        "zalm"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Carcharodon carcharias",
+    "image_query": "great white shark",
+    "group": "fish",
+    "names": {
+      "ru": [
+        "большая белая акула",
+        "белая акула"
+      ],
+      "en": [
+        "great white shark",
+        "white shark"
+      ],
+      "de": [
+        "Weißer Hai"
+      ],
+      "fr": [
+        "grand requin blanc"
+      ],
+      "it": [
+        "grande squalo bianco"
+      ],
+      "nl": [
+        "witte haai"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Octopoda",
+    "image_query": "octopus",
+    "group": "marine invertebrates",
+    "names": {
+      "ru": [
+        "осьминог"
+      ],
+      "en": [
+        "octopus"
+      ],
+      "de": [
+        "Krake",
+        "Oktopus"
+      ],
+      "fr": [
+        "pieuvre",
+        "poulpe"
+      ],
+      "it": [
+        "polpo"
+      ],
+      "nl": [
+        "octopus"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Drosophila melanogaster",
+    "image_query": "fruit fly",
+    "group": "insects",
+    "names": {
+      "ru": [
+        "дрозофила",
+        "плодовая мушка"
+      ],
+      "en": [
+        "fruit fly"
+      ],
+      "de": [
+        "Fruchtfliege"
+      ],
+      "fr": [
+        "drosophile"
+      ],
+      "it": [
+        "moscerino della frutta"
+      ],
+      "nl": [
+        "fruitvlieg"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Apis mellifera",
+    "image_query": "honey bee",
+    "group": "insects",
+    "names": {
+      "ru": [
+        "медоносная пчела",
+        "пчела"
+      ],
+      "en": [
+        "honey bee",
+        "bee"
+      ],
+      "de": [
+        "Honigbiene",
+        "Biene"
+      ],
+      "fr": [
+        "abeille domestique",
+        "abeille"
+      ],
+      "it": [
+        "ape mellifera",
+        "ape"
+      ],
+      "nl": [
+        "honingbij",
+        "bij"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Danaus plexippus",
+    "image_query": "monarch butterfly",
+    "group": "insects",
+    "names": {
+      "ru": [
+        "монарх бабочка",
+        "бабочка монарх"
+      ],
+      "en": [
+        "monarch butterfly",
+        "monarch"
+      ],
+      "de": [
+        "Monarchfalter"
+      ],
+      "fr": [
+        "monarque"
+      ],
+      "it": [
+        "farfalla monarca"
+      ],
+      "nl": [
+        "monarchvlinder"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Araneae",
+    "image_query": "spider",
+    "group": "arachnids",
+    "names": {
+      "ru": [
+        "паук"
+      ],
+      "en": [
+        "spider"
+      ],
+      "de": [
+        "Spinne"
+      ],
+      "fr": [
+        "araignée"
+      ],
+      "it": [
+        "ragno"
+      ],
+      "nl": [
+        "spin"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Scorpiones",
+    "image_query": "scorpion",
+    "group": "arachnids",
+    "names": {
+      "ru": [
+        "скорпион"
+      ],
+      "en": [
+        "scorpion"
+      ],
+      "de": [
+        "Skorpion"
+      ],
+      "fr": [
+        "scorpion"
+      ],
+      "it": [
+        "scorpione"
+      ],
+      "nl": [
+        "schorpioen"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Cornu aspersum",
+    "image_query": "garden snail",
+    "group": "molluscs",
+    "names": {
+      "ru": [
+        "садовая улитка",
+        "улитка"
+      ],
+      "en": [
+        "garden snail",
+        "snail"
+      ],
+      "de": [
+        "Gefleckte Weinbergschnecke",
+        "Schnecke"
+      ],
+      "fr": [
+        "escargot petit-gris",
+        "escargot"
+      ],
+      "it": [
+        "chiocciola",
+        "lumaca"
+      ],
+      "nl": [
+        "tuinslak",
+        "slak"
+      ]
+    }
+  },
+  {
+    "scientific_name": "Aurelia aurita",
+    "image_query": "moon jellyfish",
+    "group": "marine invertebrates",
+    "names": {
+      "ru": [
+        "ушастая медуза",
+        "медуза"
+      ],
+      "en": [
+        "moon jellyfish",
+        "jellyfish"
+      ],
+      "de": [
+        "Ohrenqualle",
+        "Qualle"
+      ],
+      "fr": [
+        "aurélie",
+        "méduse"
+      ],
+      "it": [
+        "medusa quadrifoglio",
+        "medusa"
+      ],
+      "nl": [
+        "oorkwal",
+        "kwal"
+      ]
+    }
+  }
+]
