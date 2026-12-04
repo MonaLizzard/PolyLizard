@@ -582,6 +582,107 @@ def extract_food_image_query(text):
     return None
 
 
+
+FOOD_ONTOLOGY_API = "https://www.ebi.ac.uk/ols4/api/search"
+FOOD_TAXON_CACHE_SECONDS = 60 * 60
+food_taxon_cache = {}
+food_taxon_semaphore = asyncio.Semaphore(2)
+
+
+def get_unknown_food_candidate(text):
+    """Accept only short standalone food names not found in the built-in dictionary."""
+    candidate = unicodedata.normalize("NFKC", text).strip()
+    candidate = candidate.strip(" \\t\\r\\n.,!?;:()[]{}«»'“”")
+    words = candidate.split()
+    if not 1 <= len(words) <= 4 or any(len(word) < 2 for word in words):
+        return None
+
+    non_name_words = {
+        "я", "ты", "он", "она", "мы", "вы", "они", "мне", "меня",
+        "мой", "моя", "мои", "и", "а", "но", "в", "во", "на", "к",
+        "из", "за", "по", "для", "с", "со", "у", "о", "от", "до",
+        "это", "вот", "там", "тут", "здесь", "как", "что", "где",
+        "когда", "почему", "зачем", "кто", "привет", "спасибо",
+        "пожалуйста", "доброе", "утро", "день", "вечер", "ночь",
+        "hello", "hi", "hey", "the", "a", "an", "and", "but",
+        "i", "you", "we", "they", "my", "your", "what", "where",
+        "when", "why", "how", "please", "thanks",
+    }
+    if any(word.casefold() in non_name_words for word in words):
+        return None
+    if not re.fullmatch(r"[\\wÀ-ÿА-Яа-яЁё'’ -]+", candidate, flags=re.UNICODE):
+        return None
+    return candidate
+
+
+async def is_food_taxon(candidate):
+    """Confirm unfamiliar dish or food names against the public FoodOn ontology."""
+    cache_key = unicodedata.normalize("NFKC", candidate).casefold()
+    cached = food_taxon_cache.get(cache_key)
+    now = time.monotonic()
+    if cached and now - cached[0] < FOOD_TAXON_CACHE_SECONDS:
+        return cached[1]
+
+    if HTTP_SESSION is None or HTTP_SESSION.closed:
+        return False
+
+    try:
+        async with food_taxon_semaphore:
+            async with HTTP_SESSION.get(
+                FOOD_ONTOLOGY_API,
+                params={
+                    "ontology": "foodon",
+                    "q": candidate,
+                    "rows": 20,
+                },
+                headers={
+                    "Accept": "application/json",
+                    "User-Agent": "PolyLizard Discord bot (food name validation)",
+                },
+                timeout=aiohttp.ClientTimeout(total=7),
+            ) as response:
+                response.raise_for_status()
+                payload = await response.json(content_type=None)
+
+        docs = payload.get("response", {}).get("docs", [])
+        normalized_candidate = re.sub(
+            r"\\s+", " ", unicodedata.normalize("NFKC", candidate).casefold()
+        ).strip()
+        is_food = False
+        for doc in docs:
+            labels = [doc.get("label", "")]
+            synonyms = doc.get("synonyms") or []
+            if isinstance(synonyms, list):
+                labels.extend(synonyms)
+            for label in labels:
+                normalized_label = re.sub(
+                    r"\\s+", " ", unicodedata.normalize("NFKC", str(label)).casefold()
+                ).strip()
+                if normalized_label == normalized_candidate:
+                    is_food = True
+                    break
+            if is_food:
+                break
+
+        food_taxon_cache[cache_key] = (time.monotonic(), is_food)
+        log.info(
+            "FOOD TAXON CHECK: candidate=%r food=%s results=%d",
+            candidate, is_food, len(docs)
+        )
+        return is_food
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, TypeError) as error:
+        log.warning("FOOD TAXON CHECK FAILED for %r: %s", candidate, error)
+        return False
+
+
+async def extract_dynamic_food_image_query(text):
+    """Recognize food and dishes absent from the built-in dictionary."""
+    candidate = get_unknown_food_candidate(text)
+    if not candidate or not await is_food_taxon(candidate):
+        return None
+    return candidate
+
+
 ANIMAL_IMAGE_PATTERNS = (
     # Russian
     (r"\bкошк\w*", "кошка"), (r"\bкот(?:а|у|ом|е|ы|ов|ам|ами|ах)?\b", "кот"),
@@ -941,6 +1042,8 @@ async def maybe_post_entity_image(message, text):
         return
 
     query = extract_entity_image_query(text)
+    if not query:
+        query = await extract_dynamic_food_image_query(text)
     if not query:
         query = await extract_dynamic_animal_image_query(text)
     if not query or not re.fullmatch(
