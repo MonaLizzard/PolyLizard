@@ -18,7 +18,12 @@ from zoneinfo import ZoneInfo
 import aiohttp
 import geonamescache
 import pycountry
-from animal_dictionary import find_animal, resolve_gbif_animal
+from animal_dictionary import (
+    animal_dictionary_stats,
+    expand_gbif_animal_dictionary,
+    find_animal,
+    resolve_gbif_animal,
+)
 from PIL import Image
 import discord
 from discord import app_commands
@@ -1893,6 +1898,58 @@ intents.message_content = True
 
 bot = PolyLizardBot(command_prefix="!", intents=intents)
 commands_synced = False
+
+
+@bot.tree.command(
+    name="animal_dictionary_expand",
+    description="Import the next batch of animal species from GBIF (admins)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.describe(batch_size="Number of species to import (1–25)")
+async def animal_dictionary_expand(
+    interaction: discord.Interaction,
+    batch_size: app_commands.Range[int, 1, 25] = 20,
+):
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        result = await expand_gbif_animal_dictionary(HTTP_SESSION, batch_size)
+    except Exception as error:
+        log.exception("GBIF ANIMAL IMPORT COMMAND FAILED")
+        await interaction.followup.send(
+            f"Не удалось расширить словарь: {type(error).__name__}. Подробности записаны в лог.",
+            ephemeral=True,
+        )
+        return
+
+    stats = animal_dictionary_stats()
+    status = "Импорт завершён." if result["complete"] else "Можно импортировать следующую порцию."
+    await interaction.followup.send(
+        f"🦎 **Импорт GBIF завершён.**\n"
+        f"Добавлено новых записей: {result['added']}\n"
+        f"Обработано в этой порции: {result['updated'] + result['added']}\n"
+        f"Всего записей в словаре: {stats['animals']}\n"
+        f"Позиция каталога: {result['offset']} / {result['total']}\n"
+        f"{status}",
+        ephemeral=True,
+    )
+
+
+@bot.tree.command(
+    name="animal_dictionary_stats",
+    description="Show the local animal dictionary size (admins)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+async def animal_dictionary_stats_command(interaction: discord.Interaction):
+    stats = animal_dictionary_stats()
+    groups = ", ".join(stats["groups"]) if stats["groups"] else "пока нет"
+    await interaction.response.send_message(
+        f"🦎 Записей в словаре: **{stats['animals']}**\nГруппы: {groups}",
+        ephemeral=True,
+    )
 
 
 @bot.tree.command(
