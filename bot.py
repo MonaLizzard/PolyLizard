@@ -916,6 +916,9 @@ PLACE_IMAGE_ALIASES = {
     "вьетнам", "vietnam", "индонезия", "indonesia", "юар",
     "south africa", "марокко", "morocco", "израиль", "israel",
     # Russian names and common aliases for cities.
+    # Varese is not always included in the GeoNames city cache; include its
+    # Italian spelling and common Russian forms (including the locative case).
+    "varese", "варезе", "варесе",
     "детройт", "амстердам", "роттердам", "гаага", "утрехт",
     "эйдховен", "берлин", "мюнхен", "гамбург", "париж", "рим",
     "милан", "мадрид", "барселона", "лиссабон", "лондон",
