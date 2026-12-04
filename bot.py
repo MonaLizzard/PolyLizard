@@ -312,6 +312,7 @@ YANDEX_LAST_REQUEST_AT = 0.0
 WIKIDATA_SEARCH_URL = "https://www.wikidata.org/w/api.php"
 ENTITY_IMAGE_COOLDOWN_SECONDS = 15
 last_entity_image_at = {}
+entity_image_tasks = set()
 
 async def maybe_post_entity_image(message, text):
     """Post one uncaptioned Commons image for a clearly named animal, city, or country."""
@@ -1586,7 +1587,8 @@ async def community_enable(interaction: discord.Interaction, channel: discord.Te
     previous = community_settings.get(guild_key, {})
     community_settings[guild_key] = {
         "enabled": True,
-        "channel_id": str(channel.id),        "last_sent_dates": previous.get("last_sent_dates", {}),
+        "channel_id": str(channel.id),
+        "last_sent_dates": previous.get("last_sent_dates", {}),
     }
     save_community_settings()
     await interaction.response.send_message(
@@ -2129,8 +2131,11 @@ async def process_message(message: discord.Message, is_edit=False):
         return
 
     if not is_edit:
-        # Run image lookup in the background so slow external APIs cannot delay translation.
-        asyncio.create_task(maybe_post_entity_image(message, text))
+        # Keep a strong reference while the lookup runs in the background.
+        # Slow external APIs must not delay the original message translation.
+        image_task = asyncio.create_task(maybe_post_entity_image(message, text))
+        entity_image_tasks.add(image_task)
+        image_task.add_done_callback(entity_image_tasks.discard)
 
     if not is_edit:
         now = time.monotonic()
