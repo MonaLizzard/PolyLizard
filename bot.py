@@ -1901,7 +1901,7 @@ async def _translate_plain_text(text, target, source, guild_id=None):
         ).encode("utf-8")
     ).hexdigest()[:16]
     cache_scope = (
-        f"discord-markup-segment-safe-v7:yandex-primary:guild-{guild_id}:"
+        f"discord-markup-and-emoji-safe-v8:yandex-primary:guild-{guild_id}:"
         f"glossary-{glossary_signature}"
     )
     cache_key = make_translation_cache_key(
@@ -2012,8 +2012,61 @@ async def _translate_plain_text(text, target, source, guild_id=None):
     return translated, source
 
 
+def emoji_token_end(text, start):
+    """Return the end of one Unicode emoji cluster, or None if no emoji starts here."""
+    char = text[start]
+    code = ord(char)
+
+    # Keycap sequences: 1️⃣, #️⃣, and *️⃣.
+    if char in "0123456789#*":
+        pos = start + 1
+        if pos < len(text) and text[pos] == "\ufe0f":
+            pos += 1
+        if pos < len(text) and text[pos] == "\u20e3":
+            return pos + 1
+        return None
+
+    # Regional-indicator flags are made from pairs of code points.
+    if 0x1F1E6 <= code <= 0x1F1FF:
+        if start + 1 < len(text) and 0x1F1E6 <= ord(text[start + 1]) <= 0x1F1FF:
+            return start + 2
+        return start + 1
+
+    if unicodedata.category(char) != "So":
+        return None
+
+    pos = start + 1
+
+    def consume_extensions(index):
+        while index < len(text):
+            value = ord(text[index])
+            category = unicodedata.category(text[index])
+            if value in (0xFE0E, 0xFE0F, 0x20E3) or category in {"Mn", "Me"}:
+                index += 1
+            elif 0x1F3FB <= value <= 0x1F3FF:
+                index += 1
+            elif 0xE0020 <= value <= 0xE007F:
+                index += 1
+            else:
+                break
+        return index
+
+    pos = consume_extensions(pos)
+
+    # Keep compound emoji (family, professions, rainbow flag, etc.) as one token.
+    while pos < len(text) and ord(text[pos]) == 0x200D:
+        if pos + 1 >= len(text):
+            break
+        next_char = text[pos + 1]
+        if unicodedata.category(next_char) != "So":
+            break
+        pos = consume_extensions(pos + 2)
+
+    return pos
+
+
 async def translate_message(text, target, source, guild_id=None):
-    """Translate text segments separately and preserve Discord markup verbatim."""
+    """Translate text segments while preserving Discord markup and Unicode emoji."""
     markup_pattern = re.compile(
         r"<a?:[A-Za-z0-9_]{2,32}:\d{17,20}>"
         r"|<@!?\d{17,20}>"
@@ -2028,7 +2081,6 @@ async def translate_message(text, target, source, guild_id=None):
         if not segment or not any(char.isalpha() for char in segment):
             return segment
 
-        # Preserve whitespace exactly; providers often trim it.
         whitespace_match = re.match(r"^(\s*)(.*?)(\s*)$", segment, re.DOTALL)
         if not whitespace_match:
             return segment
@@ -2042,13 +2094,39 @@ async def translate_message(text, target, source, guild_id=None):
         )
         return leading + translated_core + trailing
 
+    def append_emoji_aware_segments(segment):
+        """Split a segment into translatable text and exact emoji clusters."""
+        parts = []
+        text_start = 0
+        index = 0
+        while index < len(segment):
+            emoji_end = emoji_token_end(segment, index)
+            if emoji_end is None:
+                index += 1
+                continue
+            if text_start < index:
+                parts.append(("text", segment[text_start:index]))
+            parts.append(("emoji", segment[index:emoji_end]))
+            index = emoji_end
+            text_start = index
+        if text_start < len(segment):
+            parts.append(("text", segment[text_start:]))
+        return parts
+
+    async def append_safe_segment(segment):
+        for kind, value in append_emoji_aware_segments(segment):
+            if kind == "emoji":
+                output.append(value)
+            else:
+                output.append(await translate_segment(value))
+
     for match in markup_pattern.finditer(text):
-        output.append(await translate_segment(text[cursor:match.start()]))
-        # Keep the original Discord token untouched and clickable.
+        await append_safe_segment(text[cursor:match.start()])
+        # Preserve the original Discord token exactly, including custom emoji.
         output.append(match.group(0))
         cursor = match.end()
 
-    output.append(await translate_segment(text[cursor:]))
+    await append_safe_segment(text[cursor:])
     return "".join(output), source
 
 
