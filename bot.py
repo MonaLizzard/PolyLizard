@@ -501,16 +501,17 @@ def extract_food_image_query(text):
 
 
 def extract_entity_image_query(text):
-    """Extract a food, named place/entity, or short standalone query."""
+    """Extract a food, named place/entity, or likely standalone entity name."""
     cleaned = text.strip()
 
-    # Food detection takes priority over generic short-message handling.
+    # Food detection takes priority and works inside complete sentences.
     food_query = extract_food_image_query(cleaned)
     if food_query:
         return food_query
 
-    # Check location phrases before the short-message fallback. This prevents
-    # messages such as "И в Нидерланды" from being searched as a whole sentence.
+    # Check location phrases before standalone-name handling.
+    # This extracts only the place name from messages such as
+    # "На каникулах мы поедем в Детройт" and "И в Нидерланды".
     name = r"[A-ZА-ЯЁÀ-ÖØ-Þ][\wÀ-ÿА-Яа-яЁё'’.-]*"
     pattern = re.compile(
         r"(?i:(?:\bв(?:о)?|\bиз|\bоколо|\bрядом\s+с|\bк|\bна|"
@@ -524,9 +525,42 @@ def extract_entity_image_query(text):
         if candidate and len(candidate) <= 80:
             return candidate
 
-    # Keep support for short standalone names such as "Detroit" or "capybara".
+    # A one-word standalone query can be lowercase (e.g. "capybara"),
+    # but common conversational words should not trigger image searches.
     short_query = cleaned.strip(" \t\r\n.,!?;:()[]{}«»'“”")
-    if 1 <= len(short_query.split()) <= 4 and len(short_query) <= 80:
+    words = short_query.split()
+    if not 1 <= len(words) <= 3 or len(short_query) > 80:
+        return None
+
+    conversational_words = {
+        "я", "ты", "он", "она", "оно", "мы", "вы", "они", "мне", "меня",
+        "мой", "моя", "моё", "мои", "твой", "наш", "ваш",
+        "и", "а", "но", "да", "нет", "не", "в", "во", "на", "к", "из",
+        "за", "по", "для", "с", "со", "у", "о", "об", "от", "до",
+        "как", "что", "где", "когда", "почему", "зачем", "кто",
+        "это", "вот", "там", "тут", "здесь", "так", "же", "ли",
+        "привет", "здравствуйте", "здравствуй", "доброе", "утро", "день",
+        "вечер", "ночь", "пока", "спасибо", "пожалуйста", "извини",
+        "извините", "ура", "класс", "круто", "отлично", "хорошо",
+        "ладно", "понятно", "конечно", "возможно", "наверное",
+        "hello", "hi", "hey", "good", "morning", "afternoon", "evening",
+        "night", "thanks", "thank", "please", "yes", "no", "ok", "okay",
+        "i", "you", "he", "she", "we", "they", "it", "my", "your",
+        "the", "a", "an", "and", "but", "or", "is", "are", "am",
+        "what", "where", "when", "why", "how", "this", "that",
+        "hallo", "guten", "morgen", "danke", "bonjour", "salut",
+        "buongiorno", "ciao", "goedemorgen", "hallo", "gracias",
+    }
+    normalized_words = [word.casefold() for word in words]
+    if any(word in conversational_words for word in normalized_words):
+        return None
+
+    if len(words) == 1:
+        return short_query if re.fullmatch(r"[\wÀ-ÿА-Яа-яЁё'’.-]{3,40}", short_query) else None
+
+    # Multi-word standalone names must look like a proper name ("New York",
+    # "Black Panther"), not an ordinary sentence ("Я в восторге").
+    if all(word[0].isupper() for word in words):
         return short_query
     return None
 
