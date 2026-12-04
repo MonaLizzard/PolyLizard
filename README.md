@@ -68,9 +68,9 @@ If the host supports persistent storage, mount the configured DATA_DIR (default:
 
 ## Privacy and limitations
 
-Translation providers receive message text for translation. Wikidata and Wikimedia Commons are queried for entity-image lookup and community information. Do not use the bot to translate private or sensitive information.
+Translation providers receive message text for translation. The image lookup reads public Yandex Images search results; community features may still use Wikidata and Wikimedia Commons. Do not use the bot to translate private or sensitive information.
 
-The entity-image feature only attempts a lookup for short messages that look like a standalone name. Results depend on Wikidata classification and Wikimedia Commons availability.
+The entity-image feature attempts a lookup for short standalone names using the public Yandex Images page, without an API key. Yandex may change its page structure or return a CAPTCHA/rate limit; the bot does not attempt to bypass those restrictions, so image lookup is best-effort.
 
 ## Documentation
 
