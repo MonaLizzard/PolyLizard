@@ -3125,6 +3125,45 @@ async def get_ai_prompt(message: discord.Message):
 
 
 async def handle_ai_request(message: discord.Message, prompt: str):
+    video_match = re.match(
+        r"^(?:создай|сгенерируй|сделай)\\s+видео\\s*[:—-]\\s*(.+)$",
+        prompt,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    if video_match:
+        if HTTP_SESSION is None or HTTP_SESSION.closed:
+            await message.reply(
+                "Видеогенератор сейчас запускается. Попробуй немного позже.",
+                mention_author=False,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            return
+        try:
+            async with message.channel.typing():
+                video_data, filename = await generate_video(
+                    HTTP_SESSION, video_match.group(1).strip()
+                )
+            await message.reply(
+                "🎬 Готово! Видео создано.",
+                file=discord.File(io.BytesIO(video_data), filename=filename),
+                mention_author=False,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        except VideoGenerationError as error:
+            await message.reply(
+                str(error),
+                mention_author=False,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        except Exception:
+            log.exception("Unexpected video generation error from Lizzard AI")
+            await message.reply(
+                "Не удалось создать видео из-за внутренней ошибки. Попробуй позже.",
+                mention_author=False,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        return
+
     if HTTP_SESSION is None or HTTP_SESSION.closed:
         await message.reply(
             "ИИ-помощник сейчас запускается. Попробуй ещё раз через минуту.",
