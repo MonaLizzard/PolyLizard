@@ -389,17 +389,15 @@ def remember_entity_image(image_hash, perceptual_hash):
         posted_entity_image_hashes.pop()
     posted_entity_image_phashes[:] = posted_entity_image_phashes[-ENTITY_IMAGE_HISTORY_LIMIT:]
 
-    try:
-        ENTITY_IMAGE_HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
-        temporary_file = ENTITY_IMAGE_HISTORY_FILE.with_suffix(".tmp")
-        with temporary_file.open("w", encoding="utf-8") as history_file:
-            json.dump({
-                "sha256": sorted(posted_entity_image_hashes),
-                "phash": posted_entity_image_phashes,
-            }, history_file)
-        temporary_file.replace(ENTITY_IMAGE_HISTORY_FILE)
-    except OSError:
-        log.exception("Could not save entity image history")
+    write_json_atomic(
+        ENTITY_IMAGE_HISTORY_FILE,
+        {
+            "sha256": sorted(posted_entity_image_hashes),
+            "phash": posted_entity_image_phashes,
+        },
+        log,
+        "Could not save entity image history",
+    )
 
 
 FOOD_IMAGE_PATTERNS = (
