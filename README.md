@@ -36,6 +36,23 @@ The assistant keeps up to 10 recent messages per member and channel in RAM. This
 
 **Privacy notice:** Vireonix's terms state that prompts, outputs, and related chat traces may be retained and used to improve services and train models. Tell server members that messages sent to the AI assistant are processed by Vireonix. Do not send passwords, authentication codes, sensitive personal information, or confidential server content. Review the provider's current terms and privacy policy before enabling the assistant.
 
+## Code structure
+
+The bot is split into small helper modules so core Discord event handling stays in `bot.py`:
+
+- `ai_assistant.py` — optional Lizzard AI integration.
+- `animal_dictionary.py` — animal dictionary lookup and expansion.
+- `language_detection.py` — source-language detection and fallbacks.
+- `message_utils.py` — Discord markup, emoji-only messages, and link checks.
+- `translation_text_utils.py` — text chunking, emoji-cluster boundaries, and translation sanity checks.
+- `translation_cache_utils.py` — translation cache keys and expiry.
+- `json_storage.py` — safe JSON reads and atomic writes.
+- `image_search_utils.py` — parsing image-search provider responses.
+- `image_query_filters.py` — image query normalization and exclusion rules.
+- `image_hash_utils.py` — perceptual image hashes and duplicate detection.
+
+Unit tests live in `tests/` and run automatically through GitHub Actions on pushes and pull requests.
+
 ## Supported languages
 
 Russian, English, German, French, Italian, Dutch, Spanish, and Portuguese.

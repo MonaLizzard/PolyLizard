@@ -1,8 +1,7 @@
 import asyncio
 import hashlib
-import io
 import html
-from html.parser import HTMLParser
+import io
 import json
 import logging
 import os
@@ -25,17 +24,35 @@ from animal_dictionary import (
     find_animal,
     resolve_gbif_animal,
 )
-from PIL import Image
 import discord
 from discord import app_commands
 from discord.ext import commands, tasks
-from langdetect import DetectorFactory, LangDetectException, detect, detect_langs
+from language_detection import detect_source_language
+from image_search_utils import extract_image_urls_from_html
+from image_hash_utils import get_perceptual_image_hash, is_duplicate_perceptual_hash
+from image_query_filters import (
+    contains_non_target_object,
+    is_denied_image_query,
+    normalize_place_name,
+)
+from json_storage import read_json_dict, write_json_atomic
+from message_utils import (
+    is_emoji_only,
+    is_single_link,
+    protect_discord_markup,
+    restore_discord_markup,
+)
+from translation_cache_utils import get_cached_translation, make_translation_cache_key
+from translation_text_utils import (
+    emoji_token_end,
+    is_suspicious_translation,
+    split_for_mymemory,
+    split_for_yandex,
+)
 from googletrans import Translator as GoogleTranslator
 from googletrans import RateLimitError as GoogleRateLimitError
 from ai_assistant import ai_assistant
 
-# Make language detection results more consistent.
-DetectorFactory.seed = 0
 
 TOKEN = os.getenv("DISCORD_BOT_TOKEN") or os.getenv("DISCORD_TOKEN")
 DATA_DIR = Path(os.getenv("DATA_DIR", "/app/data"))
@@ -128,60 +145,36 @@ if not TOKEN:
 
 
 def load_preferences():
-    try:
-        with DATA_FILE.open("r", encoding="utf-8") as file:
-            data = json.load(file)
-            return data if isinstance(data, dict) else {}
-    except FileNotFoundError:
-        return {}
-    except (json.JSONDecodeError, OSError):
-        log.exception("Could not read the language settings file")
-        return {}
+    return read_json_dict(
+        DATA_FILE, log, "Could not read the language settings file"
+    )
 
 
 preferences = load_preferences()
 
 
 def load_enabled_channels():
-    try:
-        with CHANNELS_FILE.open("r", encoding="utf-8") as file:
-            data = json.load(file)
-            return data if isinstance(data, dict) else {}
-    except FileNotFoundError:
-        return {}
-    except (json.JSONDecodeError, OSError):
-        log.exception("Could not read the translation channel settings")
-        return {}
+    return read_json_dict(
+        CHANNELS_FILE, log, "Could not read the translation channel settings"
+    )
 
 
 enabled_channels = load_enabled_channels()
 
 
 def load_morning_settings():
-    try:
-        with MORNING_FILE.open("r", encoding="utf-8") as file:
-            data = json.load(file)
-            return data if isinstance(data, dict) else {}
-    except FileNotFoundError:
-        return {}
-    except (json.JSONDecodeError, OSError):
-        log.exception("Could not read morning greeting settings")
-        return {}
+    return read_json_dict(
+        MORNING_FILE, log, "Could not read morning greeting settings"
+    )
 
 
 morning_settings = load_morning_settings()
 
 
 def load_community_settings():
-    try:
-        with COMMUNITY_FILE.open("r", encoding="utf-8") as file:
-            data = json.load(file)
-            return data if isinstance(data, dict) else {}
-    except FileNotFoundError:
-        return {}
-    except (json.JSONDecodeError, OSError):
-        log.exception("Could not read community activity settings")
-        return {}
+    return read_json_dict(
+        COMMUNITY_FILE, log, "Could not read community activity settings"
+    )
 
 
 community_settings = load_community_settings()
@@ -274,25 +267,16 @@ glossary = load_glossary()
 
 
 def save_glossary():
-    try:
-        GLOSSARY_FILE.parent.mkdir(parents=True, exist_ok=True)
-        temporary_file = GLOSSARY_FILE.with_suffix(".tmp")
-        with temporary_file.open("w", encoding="utf-8") as file:
-            json.dump(glossary, file, ensure_ascii=False, indent=2)
-        temporary_file.replace(GLOSSARY_FILE)
-    except OSError:
-        log.exception("Could not save glossary")
+    write_json_atomic(GLOSSARY_FILE, glossary, log, "Could not save glossary", indent=2)
+
 
 
 def save_translation_messages():
-    try:
-        TRANSLATION_MESSAGES_FILE.parent.mkdir(parents=True, exist_ok=True)
-        temporary_file = TRANSLATION_MESSAGES_FILE.with_suffix(".tmp")
-        with temporary_file.open("w", encoding="utf-8") as file:
-            json.dump(translation_messages, file, ensure_ascii=False)
-        temporary_file.replace(TRANSLATION_MESSAGES_FILE)
-    except OSError:
-        log.exception("Could not save translation message map")
+    write_json_atomic(
+        TRANSLATION_MESSAGES_FILE, translation_messages, log,
+        "Could not save translation message map"
+    )
+
 
 
 async def remove_translation_messages(original_message_id, channel):
@@ -349,34 +333,8 @@ except (OSError, json.JSONDecodeError, TypeError):
     log.warning("Could not load entity image history; starting with an empty history")
 
 
-def get_perceptual_image_hash(image_bytes):
-    """Build a 64-bit visual fingerprint that survives resizing/re-encoding."""
-    try:
-        with Image.open(io.BytesIO(image_bytes)) as image:
-            image.seek(0)
-            pixels = list(image.convert("L").resize((8, 8)).getdata())
-        average = sum(pixels) / len(pixels)
-        value = 0
-        for pixel in pixels:
-            value = (value << 1) | int(pixel >= average)
-        return f"{value:016x}"
-    except Exception as error:
-        log.debug("Could not calculate perceptual image hash: %s", error)
-        return None
 
 
-def is_duplicate_perceptual_hash(image_hash):
-    """Treat visually near-identical images as duplicates."""
-    if not image_hash:
-        return False
-    current = int(image_hash, 16)
-    for previous_hash in posted_entity_image_phashes:
-        try:
-            if bin(current ^ int(previous_hash, 16)).count("1") <= 5:
-                return True
-        except ValueError:
-            continue
-    return False
 
 
 def remember_entity_image(image_hash, perceptual_hash):
@@ -389,106 +347,15 @@ def remember_entity_image(image_hash, perceptual_hash):
         posted_entity_image_hashes.pop()
     posted_entity_image_phashes[:] = posted_entity_image_phashes[-ENTITY_IMAGE_HISTORY_LIMIT:]
 
-    try:
-        ENTITY_IMAGE_HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
-        temporary_file = ENTITY_IMAGE_HISTORY_FILE.with_suffix(".tmp")
-        with temporary_file.open("w", encoding="utf-8") as history_file:
-            json.dump({
-                "sha256": sorted(posted_entity_image_hashes),
-                "phash": posted_entity_image_phashes,
-            }, history_file)
-        temporary_file.replace(ENTITY_IMAGE_HISTORY_FILE)
-    except OSError:
-        log.exception("Could not save entity image history")
-
-
-class YandexImagesStateParser(HTMLParser):
-    """Extract the embedded image-search state from Yandex's public HTML page."""
-
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.data_state = None
-
-    def handle_starttag(self, tag, attrs):
-        if tag != "div" or self.data_state:
-            return
-        attributes = dict(attrs)
-        if attributes.get("id", "").startswith("ImagesApp-"):
-            self.data_state = attributes.get("data-state")
-
-
-def extract_image_urls_from_html(page_html, provider):
-    """Extract direct image URLs from a search engine's public HTML results."""
-    urls = []
-
-    if provider == "Yandex":
-        parser = YandexImagesStateParser()
-        parser.feed(page_html)
-        if not parser.data_state:
-            return urls
-        try:
-            state = json.loads(parser.data_state)
-            items = state["initialState"]["serpList"]["items"]
-            keys = items["keys"]
-            entities = items["entities"]
-        except (json.JSONDecodeError, KeyError, TypeError):
-            return urls
-
-        for image_id in keys:
-            item = entities.get(image_id)
-            if not isinstance(item, dict):
-                continue
-            viewer_data = item.get("viewerData")
-            if not isinstance(viewer_data, dict):
-                viewer_data = {}
-            candidates = (
-                item.get("origUrl"),
-                viewer_data.get("img_href"),
-                item.get("image"),
-            )
-            for candidate in candidates:
-                if isinstance(candidate, str):
-                    candidate = candidate.strip()
-                    if candidate.startswith("//"):
-                        candidate = "https:" + candidate
-                    if candidate.startswith("https://") and candidate not in urls:
-                        urls.append(candidate)
-            if len(urls) >= 8:
-                break
-
-    elif provider == "Bing":
-        # Bing's public image results commonly embed the original URL as murl.
-        patterns = (
-            r'"murl"\s*:\s*"(https?://[^"]+)"',
-            r'&quot;murl&quot;\s*:\s*&quot;(https?://[^&]+?)&quot;',
-        )
-        for pattern in patterns:
-            for match in re.findall(pattern, page_html, flags=re.IGNORECASE):
-                candidate = html.unescape(match).replace("\\/", "/")
-                if candidate.startswith("https://") and candidate not in urls:
-                    urls.append(candidate)
-                if len(urls) >= 8:
-                    break
-            if urls:
-                break
-
-    elif provider == "Google":
-        # Google Images pages may expose original image URLs in "ou" fields.
-        patterns = (
-            r'"ou"\s*:\s*"(https?://[^"]+)"',
-            r'"imgurl"\s*:\s*"(https?://[^"]+)"',
-        )
-        for pattern in patterns:
-            for match in re.findall(pattern, page_html, flags=re.IGNORECASE):
-                candidate = html.unescape(match).replace("\\/", "/")
-                if candidate.startswith("https://") and candidate not in urls:
-                    urls.append(candidate)
-                if len(urls) >= 8:
-                    break
-            if urls:
-                break
-
-    return urls[:8]
+    write_json_atomic(
+        ENTITY_IMAGE_HISTORY_FILE,
+        {
+            "sha256": sorted(posted_entity_image_hashes),
+            "phash": posted_entity_image_phashes,
+        },
+        log,
+        "Could not save entity image history",
+    )
 
 
 FOOD_IMAGE_PATTERNS = (
@@ -934,11 +801,6 @@ PLACE_IMAGE_ALIASES = {
     "ереван",
 }
 
-def normalize_place_name(value):
-    value = unicodedata.normalize("NFKC", value).casefold()
-    value = value.replace("’", "'")
-    return re.sub(r"\s+", " ", value).strip(" \t\r\n.,!?;:()[]{}«»'“”")
-
 PLACE_NAMES_CACHE_FILE = DATA_DIR / "place_names_cache.json"
 GEONAMES_CITIES_URL = "https://download.geonames.org/export/dump/cities500.zip"
 GEONAMES_COUNTRIES_URL = "https://download.geonames.org/export/dump/countryInfo.txt"
@@ -1206,59 +1068,6 @@ def extract_animal_image_query(text):
         return None
 
     return " ".join(descriptors + [animal])
-
-
-IMAGE_QUERY_DENYLIST = {
-    # People, music groups and generic non-image topics that can collide
-    # with place, food or taxonomy search results.
-    "тарантино",
-    "квентин тарантино",
-    "quentin tarantino",
-    "баста",
-    "basta",
-    "miyagi",
-    "мияги",
-    "kidd",
-    "киш",
-    "король и шут",
-    "king and the jester",
-    "банк",
-    "банки",
-    "bank",
-    # Fairy-tale characters are not animals or image-search entities.
-    "гном",
-    "gnome",
-    "белоснежка",
-    "snow white",
-}
-
-
-def is_denied_image_query(text):
-    normalized = unicodedata.normalize("NFKC", str(text or "")).casefold()
-    normalized = re.sub(r"[^\w]+", " ", normalized, flags=re.UNICODE)
-    normalized = re.sub(r"\s+", " ", normalized).strip()
-    return normalized in IMAGE_QUERY_DENYLIST
-
-
-NON_TARGET_OBJECT_PATTERNS = (
-    r"\bсифон\w*",
-    r"\bsiphon\w*",
-    r"\bкран\w*",
-    r"\btap\b",
-    r"\bfaucet\w*",
-    r"\bраковин\w*",
-    r"\bsink\b",
-    r"\bтруб\w*",
-    r"\bpipe\w*",
-)
-
-
-def contains_non_target_object(text):
-    """Reject messages mentioning household objects, even if another word looks like food."""
-    return any(
-        re.search(pattern, str(text or ""), flags=re.IGNORECASE | re.UNICODE)
-        for pattern in NON_TARGET_OBJECT_PATTERNS
-    )
 
 
 def extract_entity_image_query(text):
@@ -1562,10 +1371,10 @@ async def maybe_post_entity_image(message, text):
                     # Hash the downloaded bytes, not just the URL: different
                     # search engines often expose the same photo under different URLs.
                     image_hash = hashlib.sha256(image_bytes).hexdigest()
-                    perceptual_hash = get_perceptual_image_hash(image_bytes)
+                    perceptual_hash = get_perceptual_image_hash(image_bytes, log)
                     if (
                         image_hash in posted_entity_image_hashes
-                        or is_duplicate_perceptual_hash(perceptual_hash)
+                        or is_duplicate_perceptual_hash(perceptual_hash, posted_entity_image_phashes)
                     ):
                         log.info(
                             "ENTITY IMAGE DUPLICATE SKIP: provider=%s query=%r sha=%s phash=%s",
@@ -1605,71 +1414,37 @@ async def maybe_post_entity_image(message, text):
 
 
 def save_preferences():
-    try:
-        DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
-        temporary_file = DATA_FILE.with_suffix(".tmp")
-        with temporary_file.open("w", encoding="utf-8") as file:
-            json.dump(preferences, file, ensure_ascii=False, indent=2)
-        temporary_file.replace(DATA_FILE)
-    except OSError:
-        log.exception("Could not save language settings")
+    write_json_atomic(DATA_FILE, preferences, log, "Could not save language settings", indent=2)
+
 
 
 def save_enabled_channels():
-    try:
-        CHANNELS_FILE.parent.mkdir(parents=True, exist_ok=True)
-        temporary_file = CHANNELS_FILE.with_suffix(".tmp")
-        with temporary_file.open("w", encoding="utf-8") as file:
-            json.dump(enabled_channels, file, ensure_ascii=False, indent=2)
-        temporary_file.replace(CHANNELS_FILE)
-    except OSError:
-        log.exception("Could not save translation channel settings")
+    write_json_atomic(
+        CHANNELS_FILE, enabled_channels, log,
+        "Could not save translation channel settings", indent=2
+    )
+
 
 
 def save_morning_settings():
-    try:
-        MORNING_FILE.parent.mkdir(parents=True, exist_ok=True)
-        temporary_file = MORNING_FILE.with_suffix(".tmp")
-        with temporary_file.open("w", encoding="utf-8") as file:
-            json.dump(morning_settings, file, ensure_ascii=False, indent=2)
-        temporary_file.replace(MORNING_FILE)
-    except OSError:
-        log.exception("Could not save morning greeting settings")
-
-
-def make_translation_cache_key(text, source, target):
-    """Hash the input so original Discord messages are not stored in the cache key."""
-    value = json.dumps(
-        [source, target, text],
-        ensure_ascii=False,
-        separators=(",", ":"),
+    write_json_atomic(
+        MORNING_FILE, morning_settings, log,
+        "Could not save morning greeting settings", indent=2
     )
-    return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
-def get_cached_translation(key):
-    item = translation_cache.get(key)
-    if not item:
-        return None
 
-    age = time.time() - item["created_at"]
-    if age < 0 or age >= TRANSLATION_CACHE_TTL:
-        translation_cache.pop(key, None)
-        return None
 
-    return item["translation"]
+
 
 
 def save_translation_cache():
     """Persist cache atomically so a restart does not erase it."""
-    try:
-        TRANSLATION_CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
-        temporary_file = TRANSLATION_CACHE_FILE.with_suffix(".tmp")
-        with temporary_file.open("w", encoding="utf-8") as file:
-            json.dump(translation_cache, file, ensure_ascii=False, separators=(",", ":"))
-        temporary_file.replace(TRANSLATION_CACHE_FILE)
-    except OSError:
-        log.exception("Could not save translation cache")
+    write_json_atomic(
+        TRANSLATION_CACHE_FILE, translation_cache, log,
+        "Could not save translation cache", separators=(",", ":"),
+    )
+
 
 
 def set_cached_translation(key, translated):
@@ -1689,40 +1464,6 @@ def set_cached_translation(key, translated):
     save_translation_cache()
 
 
-def split_for_mymemory(text, max_bytes=450):
-    """Split text into pieces below MyMemory's 500-byte request limit."""
-    words = text.split()
-    chunks = []
-    current = ""
-
-    for word in words:
-        candidate = f"{current} {word}".strip()
-        if len(candidate.encode("utf-8")) <= max_bytes:
-            current = candidate
-            continue
-
-        if current:
-            chunks.append(current)
-            current = ""
-
-        # Handle a single unusually long word.
-        while len(word.encode("utf-8")) > max_bytes:
-            piece = ""
-            for character in word:
-                if len((piece + character).encode("utf-8")) > max_bytes:
-                    break
-                piece += character
-            if not piece:
-                break
-            chunks.append(piece)
-            word = word[len(piece):]
-
-        current = word
-
-    if current:
-        chunks.append(current)
-
-    return chunks
 
 
 async def translate_piece(text, source, target):
@@ -1751,22 +1492,6 @@ async def translate_piece(text, source, target):
     return html.unescape(translated).strip()
 
 
-def split_for_yandex(text, max_units=5000):
-    """Split text into chunks of at most 5000 UTF-16 code units."""
-    chunks = []
-    current = ""
-    units = 0
-    for character in text:
-        character_units = len(character.encode("utf-16-le")) // 2
-        if current and units + character_units > max_units:
-            chunks.append(current)
-            current = ""
-            units = 0
-        current += character
-        units += character_units
-    if current:
-        chunks.append(current)
-    return chunks
 
 
 async def translate_yandex_piece(text, target):
@@ -1829,43 +1554,6 @@ async def translate_with_yandex(text, target):
     return "".join(translated_chunks).strip()
 
 
-def protect_discord_markup(text):
-    """Protect Discord mentions and custom emojis from machine translation."""
-    pattern = re.compile(
-        r"<a?:[A-Za-z0-9_]{2,32}:\d{17,20}>"  # custom emoji
-        r"|<@!?\d{17,20}>"                    # user mention
-        r"|<@&\d{17,20}>"                     # role mention
-        r"|<#\d{17,20}>"                      # channel mention
-    )
-    protected_tokens = {}
-
-    def replace_match(match):
-        token = f"ZXQPLZMARKUP{len(protected_tokens):04d}QXZ"
-        protected_tokens[token] = match.group(0)
-        return token
-
-    return pattern.sub(replace_match, text), protected_tokens
-
-
-def restore_discord_markup(text, protected_tokens):
-    """Restore exact Discord markup after machine translation."""
-    for token, original_markup in protected_tokens.items():
-        text = re.sub(
-            re.escape(token),
-            lambda _match: original_markup,
-            text,
-            flags=re.IGNORECASE,
-        )
-    return text
-
-
-def is_suspicious_translation(original, translated, source, target):
-    """Reject a known incorrect provider result without blocking normal translations."""
-    if source == "en" and target == "de":
-        source_text = re.sub(r"[.!?\s]+$", "", original).strip().casefold()
-        translated_text = re.sub(r"[.!?\s]+$", "", translated).strip().casefold()
-        return source_text == "pretty" and translated_text == "achtung"
-    return False
 
 
 def apply_glossary(text, guild_id, source, target):
@@ -1926,7 +1614,7 @@ async def _translate_plain_text(text, target, source, guild_id=None):
     )
 
     async with cache_lock:
-        cached = get_cached_translation(cache_key)
+        cached = get_cached_translation(translation_cache, cache_key, time.time(), TRANSLATION_CACHE_TTL)
 
     if cached is not None:
         if is_suspicious_translation(text, cached, source, target):
@@ -2029,57 +1717,6 @@ async def _translate_plain_text(text, target, source, guild_id=None):
     return translated, source
 
 
-def emoji_token_end(text, start):
-    """Return the end of one Unicode emoji cluster, or None if no emoji starts here."""
-    char = text[start]
-    code = ord(char)
-
-    # Keycap sequences: 1️⃣, #️⃣, and *️⃣.
-    if char in "0123456789#*":
-        pos = start + 1
-        if pos < len(text) and text[pos] == "\ufe0f":
-            pos += 1
-        if pos < len(text) and text[pos] == "\u20e3":
-            return pos + 1
-        return None
-
-    # Regional-indicator flags are made from pairs of code points.
-    if 0x1F1E6 <= code <= 0x1F1FF:
-        if start + 1 < len(text) and 0x1F1E6 <= ord(text[start + 1]) <= 0x1F1FF:
-            return start + 2
-        return start + 1
-
-    if unicodedata.category(char) != "So":
-        return None
-
-    pos = start + 1
-
-    def consume_extensions(index):
-        while index < len(text):
-            value = ord(text[index])
-            category = unicodedata.category(text[index])
-            if value in (0xFE0E, 0xFE0F, 0x20E3) or category in {"Mn", "Me"}:
-                index += 1
-            elif 0x1F3FB <= value <= 0x1F3FF:
-                index += 1
-            elif 0xE0020 <= value <= 0xE007F:
-                index += 1
-            else:
-                break
-        return index
-
-    pos = consume_extensions(pos)
-
-    # Keep compound emoji (family, professions, rainbow flag, etc.) as one token.
-    while pos < len(text) and ord(text[pos]) == 0x200D:
-        if pos + 1 >= len(text):
-            break
-        next_char = text[pos + 1]
-        if unicodedata.category(next_char) != "So":
-            break
-        pos = consume_extensions(pos + 2)
-
-    return pos
 
 
 async def translate_message(text, target, source, guild_id=None):
@@ -2205,25 +1842,11 @@ ai_disabled_guilds = load_ai_disabled_guilds()
 
 
 def save_ai_settings():
-    try:
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
-        temporary = AI_SETTINGS_FILE.with_suffix(".json.tmp")
-        with temporary.open("w", encoding="utf-8") as file:
-            json.dump(
-                {"disabled_guilds": sorted(ai_disabled_guilds)},
-                file,
-                ensure_ascii=False,
-                indent=2,
-            )
-        temporary.replace(AI_SETTINGS_FILE)
-    except OSError:
-        log.exception("Could not save AI assistant settings")
+    write_json_atomic(
+        AI_SETTINGS_FILE, {"disabled_guilds": sorted(ai_disabled_guilds)}, log,
+        "Could not save AI assistant settings", indent=2,
+    )
 
-
-@bot.tree.command(name="ai_enable", description="Enable the PolyLizard AI assistant (admins)")
-@app_commands.guild_only()
-@app_commands.default_permissions(administrator=True)
-@app_commands.checks.has_permissions(administrator=True)
 async def ai_enable(interaction: discord.Interaction):
     ai_disabled_guilds.discard(str(interaction.guild_id))
     save_ai_settings()
@@ -2256,14 +1879,11 @@ animal_auto_import_status = {
 
 
 def save_animal_auto_import_state(enabled):
-    try:
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
-        temporary = ANIMAL_AUTO_IMPORT_FILE.with_suffix(".json.tmp")
-        with temporary.open("w", encoding="utf-8") as file:
-            json.dump({"enabled": bool(enabled)}, file, ensure_ascii=False)
-        temporary.replace(ANIMAL_AUTO_IMPORT_FILE)
-    except OSError:
-        log.exception("Could not save automatic animal import setting")
+    write_json_atomic(
+        ANIMAL_AUTO_IMPORT_FILE, {"enabled": bool(enabled)}, log,
+        "Could not save automatic animal import setting",
+    )
+
 
 
 def animal_auto_import_was_enabled():
@@ -2533,29 +2153,20 @@ WIKIDATA_CACHE_TTL = 30 * 24 * 60 * 60
 
 
 def load_country_cache():
-    try:
-        with COUNTRY_CACHE_FILE.open("r", encoding="utf-8") as file:
-            data = json.load(file)
-        return data if isinstance(data, dict) else {}
-    except FileNotFoundError:
-        return {}
-    except (json.JSONDecodeError, OSError):
-        log.exception("Could not read country data cache")
-        return {}
+    return read_json_dict(
+        COUNTRY_CACHE_FILE, log, "Could not read country data cache"
+    )
 
 
 country_data_cache = load_country_cache()
 
 
 def save_country_cache():
-    try:
-        COUNTRY_CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
-        temporary_file = COUNTRY_CACHE_FILE.with_suffix(".tmp")
-        with temporary_file.open("w", encoding="utf-8") as file:
-            json.dump(country_data_cache, file, ensure_ascii=False)
-        temporary_file.replace(COUNTRY_CACHE_FILE)
-    except OSError:
-        log.exception("Could not save country data cache")
+    write_json_atomic(
+        COUNTRY_CACHE_FILE, country_data_cache, log,
+        "Could not save country data cache",
+    )
+
 
 
 def country_flag(cca2):
@@ -2858,14 +2469,11 @@ async def community_question_text(today):
 
 
 def save_community_settings():
-    try:
-        COMMUNITY_FILE.parent.mkdir(parents=True, exist_ok=True)
-        temporary_file = COMMUNITY_FILE.with_suffix(".tmp")
-        with temporary_file.open("w", encoding="utf-8") as file:
-            json.dump(community_settings, file, ensure_ascii=False, indent=2)
-        temporary_file.replace(COMMUNITY_FILE)
-    except OSError:
-        log.exception("Could not save community activity settings")
+    write_json_atomic(
+        COMMUNITY_FILE, community_settings, log,
+        "Could not save community activity settings", indent=2,
+    )
+
 
 
 def community_daily_text(activity, today):
@@ -3547,67 +3155,6 @@ async def translation_channels(interaction: discord.Interaction):
     )
 
 
-def is_emoji_only(text: str) -> bool:
-    """Return True when a message contains only Unicode or custom Discord emoji."""
-    # Discord represents custom emoji in message.content as <:name:id> or <a:name:id>.
-    text = re.sub(r"<a?:[A-Za-z0-9_]{2,32}:\d{17,20}>", "", text).strip()
-    if not text:
-        return True
-
-    visible_emoji = False
-    index = 0
-
-    while index < len(text):
-        char = text[index]
-
-        if char.isspace():
-            index += 1
-            continue
-
-        # Keycap emoji: digit, # or *, optional variation selector, then U+20E3.
-        if char in "0123456789#*":
-            next_index = index + 1
-            if next_index < len(text) and text[next_index] == "\ufe0f":
-                next_index += 1
-            if next_index < len(text) and text[next_index] == "\u20e3":
-                visible_emoji = True
-                index = next_index + 1
-                continue
-            return False
-
-        category = unicodedata.category(char)
-        if category not in {"So", "Sk", "Mn", "Me", "Cf"}:
-            return False
-
-        if category == "So":
-            visible_emoji = True
-
-        index += 1
-
-    return visible_emoji
-
-
-def is_single_link(text: str) -> bool:
-    """Return True when a message contains only one URL or Markdown link."""
-    value = text.strip()
-    if not value:
-        return False
-
-    # Discord can display a URL wrapped in angle brackets to suppress embeds.
-    if value.startswith("<") and value.endswith(">"):
-        value = value[1:-1].strip()
-
-    # A Markdown link with no other message content.
-    if re.fullmatch(r"\[[^\]\n]+\]\((?:https?://|www\.)[^)\s]+\)", value, re.IGNORECASE):
-        return True
-
-    # Explicit URLs, www links, and bare domains with an optional path.
-    return bool(re.fullmatch(
-        r"(?:(?:https?://|www\.)\S+|[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?::\d+)?(?:/\S*)?)",
-        value,
-        re.IGNORECASE,
-    ))
-
 async def get_ai_prompt(message: discord.Message):
     """Return prompt when a member mentions PolyLizard or replies to its message."""
     if bot.user is None:
@@ -3760,155 +3307,9 @@ async def process_message(message: discord.Message, is_edit=False):
     )
 
     try:
-        # Remove Discord custom emoji markup from the detection copy.
-        # Examples: <:emoji_44:123456789> and <a:animated:123456789>.
-        # Keep the original message unchanged for translation.
-        detection_source = re.sub(
-            r"<a?:[A-Za-z0-9_~]+:\d+>",
-            " ",
-            text,
+        source, detected_candidates = detect_source_language(
+            text, SUPPORTED_CODES, log
         )
-        # Ignore remaining emoji and punctuation during language detection.
-        detection_text = "".join(
-            char for char in detection_source if char.isalpha()
-        )
-        detected_candidates = []
-        try:
-            detected_candidates = detect_langs(detection_text) if detection_text else []
-            supported_candidates = [
-                candidate for candidate in detected_candidates
-                if candidate.lang in SUPPORTED_CODES
-            ]
-            source = supported_candidates[0].lang if supported_candidates else None
-            log.info(
-                "LANGUAGE DETECTED: %s (supported_candidates=%s, chars=%s, letters=%s)",
-                source,
-                ",".join(
-                    f"{candidate.lang}:{candidate.prob:.2f}"
-                    for candidate in supported_candidates
-                ) or "none",
-                len(text),
-                len(detection_text),
-            )
-        except LangDetectException:
-            source = None
-            log.warning("LANGUAGE DETECTION FAILED: chars=%s", len(text))
-
-        # langdetect is unreliable for isolated Italian words. These exact
-        # single-token overrides prevent common words such as "Nipote???" from
-        # being skipped or assigned to the wrong language.
-        normalized_single_word = re.sub(
-            r"[^a-zà-öø-ÿ]", "", detection_source.casefold()
-        )
-        italian_short_words = {"nipote"}
-        german_short_words = {"danke", "dankeschön", "dankeschon"}
-        if normalized_single_word in italian_short_words:
-            source = "it"
-            log.info(
-                "LANGUAGE FALLBACK: exact Italian short-word match (%s)",
-                normalized_single_word,
-            )
-        elif normalized_single_word in german_short_words:
-            source = "de"
-            log.info(
-                "LANGUAGE FALLBACK: exact German short-word match (%s)",
-                normalized_single_word,
-            )
-
-        # Mixed Cyrillic/Latin messages can fool langdetect (for example,
-        # "Как с Энн? Who is this Anne?" may be detected as Estonian).
-        # Detect the Cyrillic part separately so the message is not discarded.
-        cyrillic_letters = [
-            char for char in detection_text
-            if "А" <= char <= "я" or char in "Ёё"
-        ]
-        alphabetic_letters = list(detection_text)
-        has_other_cyrillic_markers = any(
-            char.lower() in "іїєґѓќѕјљњџ"
-            for char in detection_text
-        )
-        cyrillic_ratio = (
-            len(cyrillic_letters) / len(alphabetic_letters)
-            if alphabetic_letters else 0
-        )
-        latin_letters = [
-            char for char in detection_text
-            if ("A" <= char <= "Z") or ("a" <= char <= "z")
-        ]
-        is_mixed_script = bool(cyrillic_letters and latin_letters)
-
-        if is_mixed_script and len(cyrillic_letters) >= 4:
-            cyrillic_text = "".join(cyrillic_letters)
-            try:
-                cyrillic_source = detect(cyrillic_text)
-            except LangDetectException:
-                cyrillic_source = None
-
-            if cyrillic_source in SUPPORTED_CODES:
-                log.info(
-                    "LANGUAGE MIXED-SCRIPT: using Cyrillic segment language %s "
-                    "(detector=%s, cyrillic_letters=%s, latin_letters=%s)",
-                    cyrillic_source,
-                    source,
-                    len(cyrillic_letters),
-                    len(latin_letters),
-                )
-                source = cyrillic_source
-            elif not has_other_cyrillic_markers:
-                log.info(
-                    "LANGUAGE MIXED-SCRIPT FALLBACK: treating Cyrillic segment as Russian "
-                    "(detector=%s, cyrillic_detector=%s)",
-                    source,
-                    cyrillic_source or "unknown",
-                )
-                source = "ru"
-
-        # This Discord server uses Russian as its only Cyrillic language.
-        # Treat messages written mostly in Cyrillic as Russian instead of
-        # allowing langdetect to misclassify short phrases as Macedonian,
-        # Bulgarian, or another language.
-        if alphabetic_letters and cyrillic_ratio >= 0.5:
-            log.info(
-                "LANGUAGE FALLBACK: Cyrillic text treated as Russian "
-                "(detector=%s, chars=%s, cyrillic_ratio=%.2f)",
-                source or "unknown",
-                len(text),
-                cyrillic_ratio,
-            )
-            source = "ru"
-        elif source not in SUPPORTED_CODES:
-            log.info(
-                "LANGUAGE FALLBACK NOT USED: detector=%s, letters=%s, "
-                "cyrillic_ratio=%.2f, other_markers=%s",
-                source or "unknown",
-                len(alphabetic_letters),
-                cyrillic_ratio,
-                has_other_cyrillic_markers,
-            )
-
-        # Short Latin phrases are often misclassified by langdetect
-        # (for example, "Mad cat" may be labelled Catalan). For a small,
-        # explicit set of common English words, use English only when every
-        # token is recognised; otherwise keep the safe skip behaviour.
-        if source not in SUPPORTED_CODES and latin_letters and len(latin_letters) <= 20:
-            english_short_words = {
-                "a", "about", "after", "again", "all", "am", "an", "and",
-                "are", "as", "at", "bad", "be", "beautiful", "big", "bird",
-                "boy", "but", "cat", "cool", "crazy", "cute", "day", "do",
-                "dog", "good", "great", "happy", "he", "hello", "her",
-                "here", "hey", "hi", "his", "how", "i", "is", "it", "love",
-                "mad", "man", "me", "my", "no", "not", "of", "oh", "ok",
-                "on", "one", "or", "our", "please", "pretty", "sad", "she",
-                "small", "so", "the", "this", "to", "very", "we", "what",
-                "who", "why", "yes", "you", "your",
-            }
-            short_tokens = re.findall(r"[a-z]+", detection_source.lower())
-            if short_tokens and all(token in english_short_words for token in short_tokens):
-                source = "en"
-                log.info(
-                    "LANGUAGE FALLBACK: short Latin phrase matched English word list"
-                )
-
         if source not in SUPPORTED_CODES:
             log.info(
                 "TRANSLATION SKIP: no supported source language detected "
