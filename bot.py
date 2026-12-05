@@ -32,6 +32,7 @@ from discord.ext import commands, tasks
 from langdetect import DetectorFactory, LangDetectException, detect, detect_langs
 from googletrans import Translator as GoogleTranslator
 from googletrans import RateLimitError as GoogleRateLimitError
+from ai_assistant import ai_assistant
 
 # Make language detection results more consistent.
 DetectorFactory.seed = 0
@@ -3551,11 +3552,92 @@ def is_single_link(text: str) -> bool:
         re.IGNORECASE,
     ))
 
+async def get_ai_prompt(message: discord.Message):
+    """Return prompt when a member mentions PolyLizard or replies to its message."""
+    if bot.user is None:
+        return None
+
+    mentioned = bot.user in message.mentions
+    replied_to_bot = False
+    reference = message.reference
+    if reference and reference.message_id:
+        resolved = reference.resolved
+        if isinstance(resolved, discord.Message):
+            replied_to_bot = resolved.author.id == bot.user.id
+        elif resolved is None:
+            try:
+                referenced_message = await message.channel.fetch_message(reference.message_id)
+                replied_to_bot = referenced_message.author.id == bot.user.id
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                replied_to_bot = False
+
+    if not mentioned and not replied_to_bot:
+        return None
+
+    prompt = re.sub(rf"<@!?{bot.user.id}>", "", message.content).strip()
+    return prompt
+
+
+async def handle_ai_request(message: discord.Message, prompt: str):
+    if HTTP_SESSION is None or HTTP_SESSION.closed:
+        await message.reply(
+            "ИИ-помощник сейчас запускается. Попробуй ещё раз через минуту.",
+            mention_author=False,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+        return
+
+    async with message.channel.typing():
+        answer = await ai_assistant.answer(
+            session=HTTP_SESSION,
+            guild_id=message.guild.id,
+            channel_id=message.channel.id,
+            user_id=message.author.id,
+            prompt=prompt,
+        )
+
+    # Discord limits a message to 2,000 characters. Split long answers safely.
+    remaining = answer.strip()
+    first = True
+    while remaining:
+        if len(remaining) <= 1900:
+            chunk, remaining = remaining, ""
+        else:
+            split_at = remaining.rfind("\\n", 0, 1900)
+            if split_at < 900:
+                split_at = remaining.rfind(" ", 0, 1900)
+            if split_at < 900:
+                split_at = 1900
+            chunk, remaining = remaining[:split_at].rstrip(), remaining[split_at:].lstrip()
+
+        if first:
+            await message.reply(
+                chunk,
+                mention_author=False,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            first = False
+        else:
+            await message.channel.send(
+                chunk,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+
+
 async def process_message(message: discord.Message, is_edit=False):
     if message.author.bot or message.guild is None:
         return
 
     text = message.content.strip()
+
+    # AI requests are handled before translation filters so the assistant works
+    # even in channels where automatic translation is not enabled.
+    if not is_edit:
+        ai_prompt = await get_ai_prompt(message)
+        if ai_prompt is not None:
+            await handle_ai_request(message, ai_prompt)
+            return
+
     if text and HEART_KEYWORD_PATTERN.search(text):
         try:
             await message.add_reaction("❤️")
