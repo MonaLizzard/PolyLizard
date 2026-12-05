@@ -34,6 +34,7 @@ from image_query_filters import (
     is_denied_image_query,
     normalize_place_name,
 )
+from json_storage import write_json_atomic
 from message_utils import (
     is_emoji_only,
     is_single_link,
@@ -282,25 +283,16 @@ glossary = load_glossary()
 
 
 def save_glossary():
-    try:
-        GLOSSARY_FILE.parent.mkdir(parents=True, exist_ok=True)
-        temporary_file = GLOSSARY_FILE.with_suffix(".tmp")
-        with temporary_file.open("w", encoding="utf-8") as file:
-            json.dump(glossary, file, ensure_ascii=False, indent=2)
-        temporary_file.replace(GLOSSARY_FILE)
-    except OSError:
-        log.exception("Could not save glossary")
+    write_json_atomic(GLOSSARY_FILE, glossary, log, "Could not save glossary", indent=2)
+
 
 
 def save_translation_messages():
-    try:
-        TRANSLATION_MESSAGES_FILE.parent.mkdir(parents=True, exist_ok=True)
-        temporary_file = TRANSLATION_MESSAGES_FILE.with_suffix(".tmp")
-        with temporary_file.open("w", encoding="utf-8") as file:
-            json.dump(translation_messages, file, ensure_ascii=False)
-        temporary_file.replace(TRANSLATION_MESSAGES_FILE)
-    except OSError:
-        log.exception("Could not save translation message map")
+    write_json_atomic(
+        TRANSLATION_MESSAGES_FILE, translation_messages, log,
+        "Could not save translation message map"
+    )
+
 
 
 async def remove_translation_messages(original_message_id, channel):
@@ -1466,36 +1458,24 @@ async def maybe_post_entity_image(message, text):
 
 
 def save_preferences():
-    try:
-        DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
-        temporary_file = DATA_FILE.with_suffix(".tmp")
-        with temporary_file.open("w", encoding="utf-8") as file:
-            json.dump(preferences, file, ensure_ascii=False, indent=2)
-        temporary_file.replace(DATA_FILE)
-    except OSError:
-        log.exception("Could not save language settings")
+    write_json_atomic(DATA_FILE, preferences, log, "Could not save language settings", indent=2)
+
 
 
 def save_enabled_channels():
-    try:
-        CHANNELS_FILE.parent.mkdir(parents=True, exist_ok=True)
-        temporary_file = CHANNELS_FILE.with_suffix(".tmp")
-        with temporary_file.open("w", encoding="utf-8") as file:
-            json.dump(enabled_channels, file, ensure_ascii=False, indent=2)
-        temporary_file.replace(CHANNELS_FILE)
-    except OSError:
-        log.exception("Could not save translation channel settings")
+    write_json_atomic(
+        CHANNELS_FILE, enabled_channels, log,
+        "Could not save translation channel settings", indent=2
+    )
+
 
 
 def save_morning_settings():
-    try:
-        MORNING_FILE.parent.mkdir(parents=True, exist_ok=True)
-        temporary_file = MORNING_FILE.with_suffix(".tmp")
-        with temporary_file.open("w", encoding="utf-8") as file:
-            json.dump(morning_settings, file, ensure_ascii=False, indent=2)
-        temporary_file.replace(MORNING_FILE)
-    except OSError:
-        log.exception("Could not save morning greeting settings")
+    write_json_atomic(
+        MORNING_FILE, morning_settings, log,
+        "Could not save morning greeting settings", indent=2
+    )
+
 
 
 def make_translation_cache_key(text, source, target):
@@ -1523,14 +1503,11 @@ def get_cached_translation(key):
 
 def save_translation_cache():
     """Persist cache atomically so a restart does not erase it."""
-    try:
-        TRANSLATION_CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
-        temporary_file = TRANSLATION_CACHE_FILE.with_suffix(".tmp")
-        with temporary_file.open("w", encoding="utf-8") as file:
-            json.dump(translation_cache, file, ensure_ascii=False, separators=(",", ":"))
-        temporary_file.replace(TRANSLATION_CACHE_FILE)
-    except OSError:
-        log.exception("Could not save translation cache")
+    write_json_atomic(
+        TRANSLATION_CACHE_FILE, translation_cache, log,
+        "Could not save translation cache", separators=(",", ":"),
+    )
+
 
 
 def set_cached_translation(key, translated):
@@ -2036,25 +2013,11 @@ ai_disabled_guilds = load_ai_disabled_guilds()
 
 
 def save_ai_settings():
-    try:
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
-        temporary = AI_SETTINGS_FILE.with_suffix(".json.tmp")
-        with temporary.open("w", encoding="utf-8") as file:
-            json.dump(
-                {"disabled_guilds": sorted(ai_disabled_guilds)},
-                file,
-                ensure_ascii=False,
-                indent=2,
-            )
-        temporary.replace(AI_SETTINGS_FILE)
-    except OSError:
-        log.exception("Could not save AI assistant settings")
+    write_json_atomic(
+        AI_SETTINGS_FILE, {"disabled_guilds": sorted(ai_disabled_guilds)}, log,
+        "Could not save AI assistant settings", indent=2,
+    )
 
-
-@bot.tree.command(name="ai_enable", description="Enable the PolyLizard AI assistant (admins)")
-@app_commands.guild_only()
-@app_commands.default_permissions(administrator=True)
-@app_commands.checks.has_permissions(administrator=True)
 async def ai_enable(interaction: discord.Interaction):
     ai_disabled_guilds.discard(str(interaction.guild_id))
     save_ai_settings()
@@ -2087,14 +2050,11 @@ animal_auto_import_status = {
 
 
 def save_animal_auto_import_state(enabled):
-    try:
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
-        temporary = ANIMAL_AUTO_IMPORT_FILE.with_suffix(".json.tmp")
-        with temporary.open("w", encoding="utf-8") as file:
-            json.dump({"enabled": bool(enabled)}, file, ensure_ascii=False)
-        temporary.replace(ANIMAL_AUTO_IMPORT_FILE)
-    except OSError:
-        log.exception("Could not save automatic animal import setting")
+    write_json_atomic(
+        ANIMAL_AUTO_IMPORT_FILE, {"enabled": bool(enabled)}, log,
+        "Could not save automatic animal import setting",
+    )
+
 
 
 def animal_auto_import_was_enabled():
@@ -2379,14 +2339,11 @@ country_data_cache = load_country_cache()
 
 
 def save_country_cache():
-    try:
-        COUNTRY_CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
-        temporary_file = COUNTRY_CACHE_FILE.with_suffix(".tmp")
-        with temporary_file.open("w", encoding="utf-8") as file:
-            json.dump(country_data_cache, file, ensure_ascii=False)
-        temporary_file.replace(COUNTRY_CACHE_FILE)
-    except OSError:
-        log.exception("Could not save country data cache")
+    write_json_atomic(
+        COUNTRY_CACHE_FILE, country_data_cache, log,
+        "Could not save country data cache",
+    )
+
 
 
 def country_flag(cca2):
@@ -2689,14 +2646,11 @@ async def community_question_text(today):
 
 
 def save_community_settings():
-    try:
-        COMMUNITY_FILE.parent.mkdir(parents=True, exist_ok=True)
-        temporary_file = COMMUNITY_FILE.with_suffix(".tmp")
-        with temporary_file.open("w", encoding="utf-8") as file:
-            json.dump(community_settings, file, ensure_ascii=False, indent=2)
-        temporary_file.replace(COMMUNITY_FILE)
-    except OSError:
-        log.exception("Could not save community activity settings")
+    write_json_atomic(
+        COMMUNITY_FILE, community_settings, log,
+        "Could not save community activity settings", indent=2,
+    )
+
 
 
 def community_daily_text(activity, today):
