@@ -2189,6 +2189,62 @@ intents.message_content = True
 bot = PolyLizardBot(command_prefix="!", intents=intents)
 commands_synced = False
 
+AI_SETTINGS_FILE = DATA_DIR / "ai_settings.json"
+
+
+def load_ai_disabled_guilds():
+    try:
+        with AI_SETTINGS_FILE.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+        return {str(guild_id) for guild_id in data.get("disabled_guilds", [])}
+    except (OSError, json.JSONDecodeError, AttributeError):
+        return set()
+
+
+ai_disabled_guilds = load_ai_disabled_guilds()
+
+
+def save_ai_settings():
+    try:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        temporary = AI_SETTINGS_FILE.with_suffix(".json.tmp")
+        with temporary.open("w", encoding="utf-8") as file:
+            json.dump(
+                {"disabled_guilds": sorted(ai_disabled_guilds)},
+                file,
+                ensure_ascii=False,
+                indent=2,
+            )
+        temporary.replace(AI_SETTINGS_FILE)
+    except OSError:
+        log.exception("Could not save AI assistant settings")
+
+
+@bot.tree.command(name="ai_enable", description="Enable the PolyLizard AI assistant (admins)")
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+async def ai_enable(interaction: discord.Interaction):
+    ai_disabled_guilds.discard(str(interaction.guild_id))
+    save_ai_settings()
+    await interaction.response.send_message(
+        "ИИ-помощник PolyLizard включён на этом сервере.",
+        ephemeral=True,
+    )
+
+
+@bot.tree.command(name="ai_disable", description="Disable the PolyLizard AI assistant (admins)")
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+async def ai_disable(interaction: discord.Interaction):
+    ai_disabled_guilds.add(str(interaction.guild_id))
+    save_ai_settings()
+    await interaction.response.send_message(
+        "ИИ-помощник PolyLizard отключён на этом сервере.",
+        ephemeral=True,
+    )
+
 # Automatic GBIF import: 10 taxa per batch, with a pause between batches.
 ANIMAL_AUTO_IMPORT_FILE = DATA_DIR / "animal_dictionary_auto_import.json"
 animal_auto_import_task = None
@@ -3635,6 +3691,13 @@ async def process_message(message: discord.Message, is_edit=False):
     if not is_edit:
         ai_prompt = await get_ai_prompt(message)
         if ai_prompt is not None:
+            if str(message.guild.id) in ai_disabled_guilds:
+                await message.reply(
+                    "ИИ-помощник отключён администраторами этого сервера.",
+                    mention_author=False,
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
+                return
             await handle_ai_request(message, ai_prompt)
             return
 
