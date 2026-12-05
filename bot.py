@@ -29,6 +29,7 @@ from discord import app_commands
 from discord.ext import commands, tasks
 from language_detection import detect_source_language
 from image_search_utils import extract_image_urls_from_html
+from image_hash_utils import get_perceptual_image_hash, is_duplicate_perceptual_hash
 from image_query_filters import (
     contains_non_target_object,
     is_denied_image_query,
@@ -331,34 +332,8 @@ except (OSError, json.JSONDecodeError, TypeError):
     log.warning("Could not load entity image history; starting with an empty history")
 
 
-def get_perceptual_image_hash(image_bytes):
-    """Build a 64-bit visual fingerprint that survives resizing/re-encoding."""
-    try:
-        with Image.open(io.BytesIO(image_bytes)) as image:
-            image.seek(0)
-            pixels = list(image.convert("L").resize((8, 8)).getdata())
-        average = sum(pixels) / len(pixels)
-        value = 0
-        for pixel in pixels:
-            value = (value << 1) | int(pixel >= average)
-        return f"{value:016x}"
-    except Exception as error:
-        log.debug("Could not calculate perceptual image hash: %s", error)
-        return None
 
 
-def is_duplicate_perceptual_hash(image_hash):
-    """Treat visually near-identical images as duplicates."""
-    if not image_hash:
-        return False
-    current = int(image_hash, 16)
-    for previous_hash in posted_entity_image_phashes:
-        try:
-            if bin(current ^ int(previous_hash, 16)).count("1") <= 5:
-                return True
-        except ValueError:
-            continue
-    return False
 
 
 def remember_entity_image(image_hash, perceptual_hash):
@@ -1395,10 +1370,10 @@ async def maybe_post_entity_image(message, text):
                     # Hash the downloaded bytes, not just the URL: different
                     # search engines often expose the same photo under different URLs.
                     image_hash = hashlib.sha256(image_bytes).hexdigest()
-                    perceptual_hash = get_perceptual_image_hash(image_bytes)
+                    perceptual_hash = get_perceptual_image_hash(image_bytes, log)
                     if (
                         image_hash in posted_entity_image_hashes
-                        or is_duplicate_perceptual_hash(perceptual_hash)
+                        or is_duplicate_perceptual_hash(perceptual_hash, posted_entity_image_phashes)
                     ):
                         log.info(
                             "ENTITY IMAGE DUPLICATE SKIP: provider=%s query=%r sha=%s phash=%s",
