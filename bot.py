@@ -54,6 +54,7 @@ from translation_text_utils import (
 from googletrans import Translator as GoogleTranslator
 from googletrans import RateLimitError as GoogleRateLimitError
 from ai_assistant import ai_assistant
+from video_generator import VideoGenerationError, generate_video
 
 
 TOKEN = os.getenv("DISCORD_BOT_TOKEN") or os.getenv("DISCORD_TOKEN")
@@ -1775,6 +1776,41 @@ async def ai_disable(interaction: discord.Interaction):
         ephemeral=True,
     )
 
+@bot.tree.command(name="video", description="Создать видео через подключённый ComfyUI")
+@app_commands.guild_only()
+async def video_command(interaction: discord.Interaction, prompt: str):
+    if str(interaction.guild_id) in ai_disabled_guilds:
+        await interaction.response.send_message(
+            "ИИ-функции отключены администраторами этого сервера.",
+            ephemeral=True,
+        )
+        return
+    if HTTP_SESSION is None or HTTP_SESSION.closed:
+        await interaction.response.send_message(
+            "Сервис ещё запускается. Попробуй немного позже.",
+            ephemeral=True,
+        )
+        return
+
+    await interaction.response.defer(thinking=True)
+    try:
+        async with interaction.channel.typing():
+            video_data, filename = await generate_video(HTTP_SESSION, prompt)
+        await interaction.followup.send(
+            content="🎬 Готово! Видео создано.",
+            file=discord.File(io.BytesIO(video_data), filename=filename),
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+    except VideoGenerationError as error:
+        await interaction.followup.send(str(error), ephemeral=True)
+    except Exception:
+        log.exception("Unexpected video generation error")
+        await interaction.followup.send(
+            "Не удалось создать видео из-за внутренней ошибки. Попробуй позже.",
+            ephemeral=True,
+        )
+
+
 # Automatic GBIF import: 10 taxa per batch, with a pause between batches.
 ANIMAL_AUTO_IMPORT_FILE = DATA_DIR / "animal_dictionary_auto_import.json"
 animal_auto_import_task = None
@@ -3089,6 +3125,45 @@ async def get_ai_prompt(message: discord.Message):
 
 
 async def handle_ai_request(message: discord.Message, prompt: str):
+    video_match = re.match(
+        r"^(?:создай|сгенерируй|сделай)\s+видео\s*[:—-]\s*(.+)$",
+        prompt,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    if video_match:
+        if HTTP_SESSION is None or HTTP_SESSION.closed:
+            await message.reply(
+                "Видеогенератор сейчас запускается. Попробуй немного позже.",
+                mention_author=False,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            return
+        try:
+            async with message.channel.typing():
+                video_data, filename = await generate_video(
+                    HTTP_SESSION, video_match.group(1).strip()
+                )
+            await message.reply(
+                "🎬 Готово! Видео создано.",
+                file=discord.File(io.BytesIO(video_data), filename=filename),
+                mention_author=False,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        except VideoGenerationError as error:
+            await message.reply(
+                str(error),
+                mention_author=False,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        except Exception:
+            log.exception("Unexpected video generation error from Lizzard AI")
+            await message.reply(
+                "Не удалось создать видео из-за внутренней ошибки. Попробуй позже.",
+                mention_author=False,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        return
+
     if HTTP_SESSION is None or HTTP_SESSION.closed:
         await message.reply(
             "ИИ-помощник сейчас запускается. Попробуй ещё раз через минуту.",
