@@ -11,7 +11,6 @@ import os
 from pathlib import Path
 from urllib.parse import urlencode
 
-import aiohttp
 
 log = logging.getLogger("polylizard.video")
 
@@ -91,6 +90,7 @@ def _find_video_file(history_item):
 
 async def generate_video(session, prompt):
     """Submit one configured ComfyUI workflow and return (bytes, filename)."""
+    import aiohttp
     prompt = (prompt or "").strip()
     if not prompt:
         raise VideoGenerationError("Добавь описание видео.")
