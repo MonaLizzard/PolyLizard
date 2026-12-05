@@ -45,6 +45,8 @@ The bot is split into small helper modules so core Discord event handling stays 
 - `language_detection.py` — source-language detection and fallbacks.
 - `message_utils.py` — Discord markup, emoji-only messages, and link checks.
 - `translation_text_utils.py` — text chunking, emoji-cluster boundaries, and translation sanity checks.
+- `translation_pipeline.py` — Discord-safe translation orchestration with mention and emoji preservation.
+- `glossary_utils.py` — per-server terminology replacement and restoration.
 - `translation_cache_utils.py` — translation cache keys and expiry.
 - `json_storage.py` — safe JSON reads and atomic writes.
 - `image_search_utils.py` — parsing image-search provider responses.
