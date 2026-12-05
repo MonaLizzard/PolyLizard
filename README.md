@@ -21,20 +21,20 @@ A multilingual Discord translation bot written in Python.
   - 21:00 — country of the day
 - Administrative slash commands for language settings, channel settings, glossary management, cache clearing, and community activities.
 
-## AI assistant (GigaChat)
+## AI assistant (Vireonix)
 
 The optional AI assistant responds when a member mentions the bot or replies to one of its messages. Server administrators can enable or disable it with `/ai_enable` and `/ai_disable`.
 
-Configure these environment variables on the hosting panel:
+The assistant uses Vireonix's OpenAI-compatible API and does not require an account, API key, or authorization header. The default endpoint is `https://vireonix.ai/v1/chat/completions`; the public model selector is `auto`.
 
-- `GIGACHAT_AUTH_KEY`: Authorization Key from a GigaChat API project. Keep it secret; do not put it in GitHub or Discord.
-- `GIGACHAT_SCOPE`: API scope; defaults to `GIGACHAT_API_PERS`.
-- `GIGACHAT_MODEL`: model name; defaults to `GigaChat-3-Ultra`.
-- `GIGACHAT_CA_BUNDLE`: optional path to a PEM CA certificate bundle if the host does not trust the GigaChat certificate chain by default.
+Optional environment variables:
 
-The assistant keeps up to 10 recent messages per member and channel in memory. This context is cleared when the bot restarts. GigaChat access tokens are refreshed automatically. TLS certificate verification remains enabled; do not disable it to work around certificate errors.
+- `VIREONIX_API_URL`: API endpoint; defaults to the endpoint above.
+- `VIREONIX_MODEL`: model selector; defaults to `auto`.
 
-GigaChat model availability, free limits, and API access depend on the provider's current account terms and project settings.
+The assistant keeps up to 10 recent messages per member and channel in RAM. This context is cleared when the bot restarts. Existing request cooldowns and concurrency limits remain enabled.
+
+**Privacy notice:** Vireonix's terms state that prompts, outputs, and related chat traces may be retained and used to improve services and train models. Tell server members that messages sent to the AI assistant are processed by Vireonix. Do not send passwords, authentication codes, sensitive personal information, or confidential server content. Review the provider's current terms and privacy policy before enabling the assistant.
 
 ## Supported languages
 
@@ -78,7 +78,7 @@ Build and run the included Dockerfile. Configure one of these environment variab
 
 - DISCORD_BOT_TOKEN or DISCORD_TOKEN: your Discord bot token
 - MYMEMORY_EMAIL: optional MyMemory contact email
-- GIGACHAT_AUTH_KEY, GIGACHAT_SCOPE, GIGACHAT_MODEL, GIGACHAT_CA_BUNDLE: optional AI assistant settings described above
+- VIREONIX_API_URL, VIREONIX_MODEL: optional AI assistant settings described above
 
 If the host supports persistent storage, mount the configured DATA_DIR (default: /app/data) so server settings, glossary entries, translation mappings, and caches survive restarts.
 
