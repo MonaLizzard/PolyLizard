@@ -8,7 +8,7 @@ def write_json_atomic(path, data, logger, error_message, *, indent=None, separat
     path = Path(path)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        temporary_file = path.with_suffix(path.suffix + ".tmp")
+        temporary_file = path.with_suffix(".tmp")
         with temporary_file.open("w", encoding="utf-8") as file:
             json.dump(
                 data,
