@@ -17,9 +17,25 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install test dependency
+      - name: Install test dependencies
         run: python -m pip install "langdetect==1.0.9" "Pillow>=10.0,<12.0"
       - name: Compile Python files
         run: python -m compileall -q .
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+
+  bot-import-smoke:
+    runs-on: ubuntu-latest
+    env:
+      DATA_DIR: ${{ runner.temp }}/polylizard-data
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install bot dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Import bot without starting Discord connection
+        run: python -c "import bot; print('PolyLizard bot import OK')"
