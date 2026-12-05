@@ -60,7 +60,6 @@ class AIAssistant:
             "model": VIREONIX_MODEL,
             "messages": messages,
             "temperature": 0.5,
-            "max_tokens": 500,
         }
         timeout = aiohttp.ClientTimeout(total=60)
         headers = {
