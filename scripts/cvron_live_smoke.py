@@ -1,14 +1,9 @@
 #!/usr/bin/env python3
-"""One-off live smoke test for CVRON image -> WAN 2.2 video flow.
-
-This script is intentionally not part of the regular unit-test suite.
-It makes real requests to a third-party service and downloads the returned MP4.
-"""
+"""One-off live smoke test for CVRON image -> WAN 2.2 video flow."""
 from __future__ import annotations
 
 import json
 import sys
-import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -18,14 +13,15 @@ PROMPT = "A small orange cat sitting on a toy rocket, gently waving, colorful ca
 VIDEO_PROMPT = "The orange cat smiles and waves while the rocket gently lifts off, smooth playful cartoon motion"
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
 MAX_VIDEO_BYTES = 24 * 1024 * 1024
+FALLBACK_IMAGE = "https://upload.wikimedia.org/wikipedia/commons/3/3a/Cat03.jpg"
 
 
-def request(url: str, timeout: int = 180) -> tuple[bytes, str]:
+def request(url: str, timeout: int = 180, limit: int = MAX_VIDEO_BYTES) -> tuple[bytes, str]:
     req = Request(url, headers={"User-Agent": "PolyLizard-CVRON-smoke-test/1.0"})
     with urlopen(req, timeout=timeout) as response:
         content_type = response.headers.get("Content-Type", "")
-        body = response.read(MAX_VIDEO_BYTES + 1)
-        if len(body) > MAX_VIDEO_BYTES:
+        body = response.read(limit + 1)
+        if len(body) > limit:
             raise RuntimeError("Response exceeds configured size safety limit")
         return body, content_type
 
@@ -48,30 +44,40 @@ def json_response(url: str, label: str) -> dict:
 
 
 def main() -> int:
-    print("1/4 Requesting a generated test image from CVRON...")
-    image_url = BASE + "/cvronai/flux-dev.php?" + urlencode({"prompt": PROMPT})
-    image_data = json_response(image_url, "Image generation")
-    image = image_data.get("image_url") or image_data.get("imageUrl") or image_data.get("url")
-    if not isinstance(image, str) or not image.startswith(("https://", "http://")):
-        raise RuntimeError(f"Image endpoint did not return a public image URL: {str(image_data)[:700]}")
-    print("Image endpoint returned a URL.")
+    print("1/4 Trying CVRON image-generation endpoints...")
+    candidates = [
+        ("Flux Dev", BASE + "/cvronai/flux-dev.php?" + urlencode({"prompt": PROMPT})),
+        ("ChatGPT Imager", BASE + "/cvronai/chatgpt-imager.php?" + urlencode({"prompt": PROMPT})),
+        ("Nano Banana", BASE + "/cvronai/multi-gen.php?" + urlencode({"model": "nano-banana", "prompt": PROMPT})),
+    ]
+    image = None
+    image_errors = []
+    for label, endpoint in candidates:
+        try:
+            data = json_response(endpoint, label)
+            candidate = data.get("image_url") or data.get("imageUrl") or data.get("url")
+            if isinstance(candidate, str) and candidate.startswith(("https://", "http://")):
+                image = candidate
+                print(f"{label} returned an image URL.")
+                break
+            image_errors.append(f"{label}: no image URL in response {str(data)[:250]}")
+        except Exception as exc:
+            image_errors.append(f"{label}: {exc}")
+            print(f"{label} unavailable: {exc}")
 
-    print("2/4 Verifying the generated image is reachable...")
-    image_req = Request(image, headers={"User-Agent": "PolyLizard-CVRON-smoke-test/1.0"})
-    with urlopen(image_req, timeout=90) as response:
-        image_type = response.headers.get("Content-Type", "").lower()
-        image_bytes = response.read(MAX_IMAGE_BYTES + 1)
-    if len(image_bytes) > MAX_IMAGE_BYTES:
-        raise RuntimeError("Generated image exceeds 20 MiB")
-    if not image_type.startswith("image/") or len(image_bytes) < 1000:
-        raise RuntimeError(f"Generated image is invalid (Content-Type: {image_type}, bytes: {len(image_bytes)})")
-    print(f"Image verified: {image_type}, {len(image_bytes)} bytes.")
+    generated_image = image is not None
+    if image is None:
+        print("No CVRON image endpoint returned an image. Testing WAN 2.2 independently with a public sample image.")
+        image = FALLBACK_IMAGE
+
+    print("2/4 Verifying the source image is reachable...")
+    image_bytes, image_type = request(image, timeout=90, limit=MAX_IMAGE_BYTES)
+    if not image_type.lower().startswith("image/") or len(image_bytes) < 1000:
+        raise RuntimeError(f"Source image is invalid (Content-Type: {image_type}, bytes: {len(image_bytes)})")
+    print(f"Source image verified: {image_type}, {len(image_bytes)} bytes.")
 
     print("3/4 Sending the image to WAN 2.2...")
-    video_url = BASE + "/cvronai/wan22.php?" + urlencode({
-        "prompt": VIDEO_PROMPT,
-        "image": image,
-    })
+    video_url = BASE + "/cvronai/wan22.php?" + urlencode({"prompt": VIDEO_PROMPT, "image": image})
     video_data = json_response(video_url, "WAN 2.2")
     result_url = video_data.get("videoUrl") or video_data.get("video_url") or video_data.get("url")
     if not isinstance(result_url, str) or not result_url.startswith(("https://", "http://")):
@@ -79,16 +85,16 @@ def main() -> int:
     print("WAN 2.2 returned a video URL.")
 
     print("4/4 Downloading and validating the video...")
-    video_req = Request(result_url, headers={"User-Agent": "PolyLizard-CVRON-smoke-test/1.0"})
-    with urlopen(video_req, timeout=300) as response:
-        video_type = response.headers.get("Content-Type", "").lower()
-        video_bytes = response.read(MAX_VIDEO_BYTES + 1)
-    if len(video_bytes) > MAX_VIDEO_BYTES:
-        raise RuntimeError("Generated video exceeds 24 MiB Discord test limit")
-    if len(video_bytes) < 1024 or not (video_bytes[4:8] == b"ftyp" or "video/" in video_type or result_url.lower().endswith(".mp4")):
+    video_bytes, video_type = request(result_url, timeout=300, limit=MAX_VIDEO_BYTES)
+    if len(video_bytes) < 1024 or not (video_bytes[4:8] == b"ftyp" or "video/" in video_type.lower() or result_url.lower().endswith(".mp4")):
         raise RuntimeError(f"Returned file does not look like a video (Content-Type: {video_type}, bytes: {len(video_bytes)})")
-    print(f"SUCCESS: video validated ({video_type or 'unknown video MIME'}, {len(video_bytes)} bytes).")
-    print("CVRON image -> WAN 2.2 -> downloadable video flow is reachable.")
+    print(f"Video validated: {video_type or 'unknown video MIME'}, {len(video_bytes)} bytes.")
+
+    if not generated_image:
+        print("PARTIAL: WAN 2.2 works, but CVRON's text-to-image stage failed.")
+        print("Image endpoint errors: " + " | ".join(image_errors))
+        return 2
+    print("SUCCESS: CVRON text-to-image -> WAN 2.2 -> downloadable video flow works.")
     return 0
 
 
