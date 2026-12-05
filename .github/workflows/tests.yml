@@ -40,3 +40,17 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Import bot without starting Discord connection
         run: python -c "import bot; print('PolyLizard bot import OK')"
+
+  cvron-live-smoke:
+    if: github.event_name == 'pull_request' && github.head_ref == 'test/cvron-video-api'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test real CVRON image-to-video flow
+        run: python scripts/cvron_live_smoke.py
