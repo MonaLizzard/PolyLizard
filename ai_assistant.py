@@ -41,6 +41,12 @@ class AIAssistant:
         ]
         for key in expired:
             self.histories.pop(key, None)
+        stale_cooldowns = [
+            key for key, timestamp in self.last_request.items()
+            if now - timestamp > self.session_ttl_seconds
+        ]
+        for key in stale_cooldowns:
+            self.last_request.pop(key, None)
         while len(self.histories) > self.max_sessions:
             oldest = min(self.histories, key=lambda item: self.histories[item]["updated"])
             self.histories.pop(oldest, None)
