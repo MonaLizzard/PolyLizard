@@ -16,7 +16,8 @@ def get_perceptual_image_hash(image_bytes, logger=None):
             value = (value << 1) | int(pixel >= average)
         return f"{value:016x}"
     except Exception as error:
-        if logger is not None:\n            logger.debug("Could not calculate perceptual image hash: %s", error)
+        if logger is not None:
+            logger.debug("Could not calculate perceptual image hash: %s", error)
         return None
 
 
