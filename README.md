@@ -115,3 +115,23 @@ The entity-image feature attempts a lookup for short standalone names and recogn
 - MyMemory terms: https://mymemory.translated.net/terms-and-conditions
 - Wikidata API: https://www.wikidata.org/wiki/Wikidata:Data_access
 - Wikimedia Commons API: https://www.mediawiki.org/wiki/API:Main_page
+
+
+## Video generation (self-hosted ComfyUI, no API key)
+
+PolyLizard can submit video jobs to an instance of [ComfyUI](https://github.com/Comfy-Org/ComfyUI) that you own or are authorized to use. ComfyUI is open source and supports video workflows such as Wan and LTX. This integration uses the instance's local workflow endpoint; it does not scrape or automate third-party generator websites.
+
+The Discord slash command is `/video prompt:`. A ComfyUI server with a compatible video workflow and the required model files must already be running. A normal Discord bot host such as a small VPS does not provide the GPU needed to run video models.
+
+Configure these environment variables:
+
+- `COMFYUI_URL`: base URL of your own ComfyUI server (for example, `http://127.0.0.1:8188` when both processes run on the same machine).
+- `VIDEO_WORKFLOW_FILE`: path to a ComfyUI workflow exported in API format (default: `/app/data/video_workflow_api.json`).
+- `VIDEO_PROMPT_NODE_ID`: node ID in that workflow that contains the positive text prompt.
+- `VIDEO_PROMPT_INPUT`: prompt input name in that node (default: `text`).
+- `VIDEO_TIMEOUT_SECONDS`: maximum wait (default: 900).
+- `VIDEO_MAX_BYTES`: maximum result size sent to Discord (default: 25165824).
+
+Export the workflow using ComfyUI's **Save (API Format)** option. Configure the node ID and input name to match the selected text-encoder node. The workflow must produce an MP4, WebM, MOV, or MKV video output.
+
+The integration is disabled until the URL, workflow file, and prompt node ID are configured. Do not expose an unauthenticated ComfyUI server directly to the public internet. Use a private network or a properly secured tunnel. Keep the existing Discord bot token and other secrets out of the workflow and repository.
