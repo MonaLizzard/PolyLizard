@@ -21,6 +21,21 @@ A multilingual Discord translation bot written in Python.
   - 21:00 — country of the day
 - Administrative slash commands for language settings, channel settings, glossary management, cache clearing, and community activities.
 
+## AI assistant (GigaChat)
+
+The optional AI assistant responds when a member mentions the bot or replies to one of its messages. Server administrators can enable or disable it with `/ai_enable` and `/ai_disable`.
+
+Configure these environment variables on the hosting panel:
+
+- `GIGACHAT_AUTH_KEY`: Authorization Key from a GigaChat API project. Keep it secret; do not put it in GitHub or Discord.
+- `GIGACHAT_SCOPE`: API scope; defaults to `GIGACHAT_API_PERS`.
+- `GIGACHAT_MODEL`: model name; defaults to `GigaChat-3-Ultra`.
+- `GIGACHAT_CA_BUNDLE`: optional path to a PEM CA certificate bundle if the host does not trust the GigaChat certificate chain by default.
+
+The assistant keeps up to 10 recent messages per member and channel in memory. This context is cleared when the bot restarts. GigaChat access tokens are refreshed automatically. TLS certificate verification remains enabled; do not disable it to work around certificate errors.
+
+GigaChat model availability, free limits, and API access depend on the provider's current account terms and project settings.
+
 ## Supported languages
 
 Russian, English, German, French, Italian, Dutch, Spanish, and Portuguese.
@@ -63,6 +78,7 @@ Build and run the included Dockerfile. Configure one of these environment variab
 
 - DISCORD_BOT_TOKEN or DISCORD_TOKEN: your Discord bot token
 - MYMEMORY_EMAIL: optional MyMemory contact email
+- GIGACHAT_AUTH_KEY, GIGACHAT_SCOPE, GIGACHAT_MODEL, GIGACHAT_CA_BUNDLE: optional AI assistant settings described above
 
 If the host supports persistent storage, mount the configured DATA_DIR (default: /app/data) so server settings, glossary entries, translation mappings, and caches survive restarts.
 
