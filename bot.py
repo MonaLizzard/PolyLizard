@@ -3603,7 +3603,7 @@ async def handle_ai_request(message: discord.Message, prompt: str):
         if len(remaining) <= 1900:
             chunk, remaining = remaining, ""
         else:
-            split_at = remaining.rfind("\\n", 0, 1900)
+            split_at = remaining.rfind("\n", 0, 1900)
             if split_at < 900:
                 split_at = remaining.rfind(" ", 0, 1900)
             if split_at < 900:
