@@ -28,6 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DATA_DIR: /tmp/polylizard-ci-data
+      DISCORD_TOKEN: ci-import-smoke-token
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
