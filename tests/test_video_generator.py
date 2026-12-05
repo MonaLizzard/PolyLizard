@@ -34,7 +34,7 @@ class WorkflowTests(unittest.TestCase):
                 patch.object(video_generator, "VIDEO_PROMPT_INPUT", "text"),
             ):
                 video_generator._load_workflow("new prompt")
-            self.assertEqual(original["7"]["inputs"]["text"], "old")
+            self.assertEqual(original["prompt"]["7"]["inputs"]["text"], "old")
 
     def test_missing_node_is_reported(self):
         with tempfile.TemporaryDirectory() as directory:
