@@ -3656,10 +3656,17 @@ async def process_message(message: discord.Message, is_edit=False):
             r"[^a-zà-öø-ÿ]", "", detection_source.casefold()
         )
         italian_short_words = {"nipote"}
+        german_short_words = {"danke", "dankeschön", "dankeschon"}
         if normalized_single_word in italian_short_words:
             source = "it"
             log.info(
                 "LANGUAGE FALLBACK: exact Italian short-word match (%s)",
+                normalized_single_word,
+            )
+        elif normalized_single_word in german_short_words:
+            source = "de"
+            log.info(
+                "LANGUAGE FALLBACK: exact German short-word match (%s)",
                 normalized_single_word,
             )
 
