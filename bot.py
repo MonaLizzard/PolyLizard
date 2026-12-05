@@ -1452,7 +1452,7 @@ async def extract_dynamic_animal_image_query(text):
 async def maybe_post_entity_image(message, text):
     """Post one uncaptioned image using Yandex, Bing, then Google Images."""
     # Bare numbers, dates and numeric labels are not image-search entities.
-    if re.fullmatch(r"[\\d\\s.,:/\\-–—№#]+", unicodedata.normalize("NFKC", str(text or "")).strip()):
+    if re.fullmatch(r"[\d\s.,:/\-–—№#]+", unicodedata.normalize("NFKC", str(text or "")).strip()):
         log.info("ENTITY IMAGE SKIP: numeric-only message %r", text)
         return
     if is_denied_image_query(text):
