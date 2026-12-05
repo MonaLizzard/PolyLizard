@@ -1287,6 +1287,12 @@ ANIMAL_ICONIC_TAXA = {
     "Actinopterygii", "Arachnida", "Insecta", "Mollusca",
 }
 
+# Curated animal names that should not depend on fuzzy external taxonomy results.
+KNOWN_ANIMAL_IMAGE_ALIASES = {
+    "тарантул", "тарантулы", "tarantula", "tarantulas",
+    "tarantola", "tarantole", "vogelspin", "vogelspinnen",
+}
+
 
 def get_unknown_animal_candidate(text):
     """Extract a short animal-name candidate, optionally preceded by a known descriptor."""
@@ -1400,6 +1406,12 @@ async def extract_dynamic_animal_image_query(text):
     }
     if any(word.casefold() in blocked_words for word in candidate.split()):
         return None
+
+    normalized_text = re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text)).strip()
+    normalized_text = normalized_text.strip(".,!?;:()[]{}«»'“”").casefold()
+    if candidate.casefold() in KNOWN_ANIMAL_IMAGE_ALIASES and normalized_text == candidate.casefold():
+        log.info("CURATED ANIMAL IMAGE MATCH: candidate=%r", candidate)
+        return candidate
 
     # First check whether a known animal name is embedded in a short
     # descriptive phrase, e.g. "Лондонский лось". This accepts only a
