@@ -3,6 +3,7 @@ import asyncio
 import aiohttp
 import logging
 import os
+import ssl
 import time
 import uuid
 from collections import deque
@@ -36,6 +37,8 @@ class AIAssistant:
         self.token_lock = asyncio.Lock()
         self.access_token = None
         self.token_expires_at = 0
+        self.ca_bundle = os.getenv("GIGACHAT_CA_BUNDLE", "").strip() or None
+        self._ssl_context = None
         self.cooldown_seconds = 8
         self.max_prompt_chars = 1800
         self.max_sessions = 1000
@@ -57,6 +60,14 @@ class AIAssistant:
         while len(self.histories) > self.max_sessions:
             oldest = min(self.histories, key=lambda item: self.histories[item]["updated"])
             self.histories.pop(oldest, None)
+
+    def _get_ssl_context(self):
+        """Use the host trust store by default, or a supplied CA bundle when configured."""
+        if not self.ca_bundle:
+            return None
+        if self._ssl_context is None:
+            self._ssl_context = ssl.create_default_context(cafile=self.ca_bundle)
+        return self._ssl_context
 
     async def _get_access_token(self, session, *, force_refresh=False):
         # GigaChat access tokens live for 30 minutes. Refresh a minute early.
@@ -87,6 +98,7 @@ class AIAssistant:
                 headers=headers,
                 data={"scope": GIGACHAT_SCOPE},
                 timeout=timeout,
+                ssl=self._get_ssl_context(),
             ) as response:
                 if response.status in (401, 403):
                     log.error("GigaChat OAuth authentication/permission error: HTTP %s", response.status)
@@ -127,6 +139,7 @@ class AIAssistant:
                 headers=headers,
                 json=payload,
                 timeout=timeout,
+                ssl=self._get_ssl_context(),
             ) as response:
                 if response.status == 401 and attempt == 0:
                     self.access_token = None
