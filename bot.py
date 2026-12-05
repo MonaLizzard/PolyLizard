@@ -42,6 +42,7 @@ from message_utils import (
     protect_discord_markup,
     restore_discord_markup,
 )
+from translation_cache_utils import get_cached_translation, make_translation_cache_key
 from translation_text_utils import (
     emoji_token_end,
     is_suspicious_translation,
@@ -1433,27 +1434,8 @@ def save_morning_settings():
 
 
 
-def make_translation_cache_key(text, source, target):
-    """Hash the input so original Discord messages are not stored in the cache key."""
-    value = json.dumps(
-        [source, target, text],
-        ensure_ascii=False,
-        separators=(",", ":"),
-    )
-    return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
-def get_cached_translation(key):
-    item = translation_cache.get(key)
-    if not item:
-        return None
-
-    age = time.time() - item["created_at"]
-    if age < 0 or age >= TRANSLATION_CACHE_TTL:
-        translation_cache.pop(key, None)
-        return None
-
-    return item["translation"]
 
 
 def save_translation_cache():
@@ -1632,7 +1614,7 @@ async def _translate_plain_text(text, target, source, guild_id=None):
     )
 
     async with cache_lock:
-        cached = get_cached_translation(cache_key)
+        cached = get_cached_translation(translation_cache, cache_key, time.time(), TRANSLATION_CACHE_TTL)
 
     if cached is not None:
         if is_suspicious_translation(text, cached, source, target):
