@@ -27,7 +27,7 @@ jobs:
   bot-import-smoke:
     runs-on: ubuntu-latest
     env:
-      DATA_DIR: ${{ runner.temp }}/polylizard-data
+      DATA_DIR: /tmp/polylizard-ci-data
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
