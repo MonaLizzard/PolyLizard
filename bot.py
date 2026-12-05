@@ -34,7 +34,7 @@ from image_query_filters import (
     is_denied_image_query,
     normalize_place_name,
 )
-from json_storage import write_json_atomic
+from json_storage import read_json_dict, write_json_atomic
 from message_utils import (
     is_emoji_only,
     is_single_link,
@@ -137,60 +137,36 @@ if not TOKEN:
 
 
 def load_preferences():
-    try:
-        with DATA_FILE.open("r", encoding="utf-8") as file:
-            data = json.load(file)
-            return data if isinstance(data, dict) else {}
-    except FileNotFoundError:
-        return {}
-    except (json.JSONDecodeError, OSError):
-        log.exception("Could not read the language settings file")
-        return {}
+    return read_json_dict(
+        DATA_FILE, log, "Could not read the language settings file"
+    )
 
 
 preferences = load_preferences()
 
 
 def load_enabled_channels():
-    try:
-        with CHANNELS_FILE.open("r", encoding="utf-8") as file:
-            data = json.load(file)
-            return data if isinstance(data, dict) else {}
-    except FileNotFoundError:
-        return {}
-    except (json.JSONDecodeError, OSError):
-        log.exception("Could not read the translation channel settings")
-        return {}
+    return read_json_dict(
+        CHANNELS_FILE, log, "Could not read the translation channel settings"
+    )
 
 
 enabled_channels = load_enabled_channels()
 
 
 def load_morning_settings():
-    try:
-        with MORNING_FILE.open("r", encoding="utf-8") as file:
-            data = json.load(file)
-            return data if isinstance(data, dict) else {}
-    except FileNotFoundError:
-        return {}
-    except (json.JSONDecodeError, OSError):
-        log.exception("Could not read morning greeting settings")
-        return {}
+    return read_json_dict(
+        MORNING_FILE, log, "Could not read morning greeting settings"
+    )
 
 
 morning_settings = load_morning_settings()
 
 
 def load_community_settings():
-    try:
-        with COMMUNITY_FILE.open("r", encoding="utf-8") as file:
-            data = json.load(file)
-            return data if isinstance(data, dict) else {}
-    except FileNotFoundError:
-        return {}
-    except (json.JSONDecodeError, OSError):
-        log.exception("Could not read community activity settings")
-        return {}
+    return read_json_dict(
+        COMMUNITY_FILE, log, "Could not read community activity settings"
+    )
 
 
 community_settings = load_community_settings()
@@ -2322,15 +2298,9 @@ WIKIDATA_CACHE_TTL = 30 * 24 * 60 * 60
 
 
 def load_country_cache():
-    try:
-        with COUNTRY_CACHE_FILE.open("r", encoding="utf-8") as file:
-            data = json.load(file)
-        return data if isinstance(data, dict) else {}
-    except FileNotFoundError:
-        return {}
-    except (json.JSONDecodeError, OSError):
-        log.exception("Could not read country data cache")
-        return {}
+    return read_json_dict(
+        COUNTRY_CACHE_FILE, log, "Could not read country data cache"
+    )
 
 
 country_data_cache = load_country_cache()
