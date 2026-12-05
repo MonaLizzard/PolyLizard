@@ -3126,7 +3126,7 @@ async def get_ai_prompt(message: discord.Message):
 
 async def handle_ai_request(message: discord.Message, prompt: str):
     video_match = re.match(
-        r"^(?:создай|сгенерируй|сделай)\\s+видео\\s*[:—-]\\s*(.+)$",
+        r"^(?:создай|сгенерируй|сделай)\s+видео\s*[:—-]\s*(.+)$",
         prompt,
         flags=re.IGNORECASE | re.DOTALL,
     )
