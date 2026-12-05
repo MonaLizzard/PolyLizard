@@ -1,5 +1,6 @@
 """Mention-triggered AI helper for PolyLizard (Groq-compatible chat API)."""
 import asyncio
+import aiohttp
 import logging
 import os
 import time
@@ -88,7 +89,7 @@ class AIAssistant:
 
         try:
             async with self.semaphore:
-                timeout = __import__("aiohttp").ClientTimeout(total=35)
+                timeout = aiohttp.ClientTimeout(total=35)
                 async with session.post(
                     GROQ_API_URL,
                     headers=headers,
