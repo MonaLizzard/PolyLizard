@@ -43,6 +43,8 @@ from message_utils import (
     restore_discord_markup,
 )
 from translation_cache_utils import get_cached_translation, make_translation_cache_key
+from glossary_utils import apply_glossary, restore_glossary
+from translation_pipeline import translate_message
 from translation_text_utils import (
     emoji_token_end,
     is_suspicious_translation,
@@ -1556,47 +1558,15 @@ async def translate_with_yandex(text, target):
 
 
 
-def apply_glossary(text, guild_id, source, target):
-    """Replace known terms with stable placeholders before machine translation."""
-    replacements = {}
-    entries = glossary.get(str(guild_id), [])
-    matching_entries = [
-        item for item in entries
-        if item["source_language"] == source
-        and item["target_language"] == target
-    ]
-    matching_entries.sort(key=lambda item: len(item["term"]), reverse=True)
-
-    for entry in matching_entries:
-        pattern = re.compile(
-            rf"(?<!\w){re.escape(entry['term'])}(?!\w)",
-            re.IGNORECASE,
-        )
-        if not pattern.search(text):
-            continue
-        token = f"ZXQPLGLOSSARY{len(replacements):04d}QXZ"
-        text, count = pattern.subn(lambda _match: token, text)
-        if count:
-            replacements[token] = entry["translation"]
-    return text, replacements
 
 
-def restore_glossary(text, replacements):
-    for token, translated_term in replacements.items():
-        text = re.sub(
-            re.escape(token),
-            lambda _match: translated_term,
-            text,
-            flags=re.IGNORECASE,
-        )
-    return text
 
 
 async def _translate_plain_text(text, target, source, guild_id=None):
     """Translate a plain-text segment that contains no Discord markup."""
     translation_text = text
     translation_text, glossary_replacements = apply_glossary(
-        translation_text, guild_id, source, target
+        translation_text, guild_id, source, target, glossary
     )
     glossary_signature = hashlib.sha256(
         json.dumps(
@@ -1719,69 +1689,6 @@ async def _translate_plain_text(text, target, source, guild_id=None):
 
 
 
-async def translate_message(text, target, source, guild_id=None):
-    """Translate text segments while preserving Discord markup and Unicode emoji."""
-    markup_pattern = re.compile(
-        r"<a?:[A-Za-z0-9_]{2,32}:\d{17,20}>"
-        r"|<@!?\d{17,20}>"
-        r"|<@&\d{17,20}>"
-        r"|<#\d{17,20}>"
-    )
-
-    output = []
-    cursor = 0
-
-    async def translate_segment(segment):
-        if not segment or not any(char.isalpha() for char in segment):
-            return segment
-
-        whitespace_match = re.match(r"^(\s*)(.*?)(\s*)$", segment, re.DOTALL)
-        if not whitespace_match:
-            return segment
-
-        leading, core, trailing = whitespace_match.groups()
-        if not core or not any(char.isalpha() for char in core):
-            return segment
-
-        translated_core, _ = await _translate_plain_text(
-            core, target, source, guild_id
-        )
-        return leading + translated_core + trailing
-
-    def append_emoji_aware_segments(segment):
-        """Split a segment into translatable text and exact emoji clusters."""
-        parts = []
-        text_start = 0
-        index = 0
-        while index < len(segment):
-            emoji_end = emoji_token_end(segment, index)
-            if emoji_end is None:
-                index += 1
-                continue
-            if text_start < index:
-                parts.append(("text", segment[text_start:index]))
-            parts.append(("emoji", segment[index:emoji_end]))
-            index = emoji_end
-            text_start = index
-        if text_start < len(segment):
-            parts.append(("text", segment[text_start:]))
-        return parts
-
-    async def append_safe_segment(segment):
-        for kind, value in append_emoji_aware_segments(segment):
-            if kind == "emoji":
-                output.append(value)
-            else:
-                output.append(await translate_segment(value))
-
-    for match in markup_pattern.finditer(text):
-        await append_safe_segment(text[cursor:match.start()])
-        # Preserve the original Discord token exactly, including custom emoji.
-        output.append(match.group(0))
-        cursor = match.end()
-
-    await append_safe_segment(text[cursor:])
-    return "".join(output), source
 
 
 class PolyLizardBot(commands.Bot):
@@ -2503,7 +2410,7 @@ async def build_community_translations(text, guild_key):
             return target, text
         try:
             translated, _ = await translate_message(
-                text, target, "ru", guild_id=int(guild_key)
+                text, target, "ru", _translate_plain_text, guild_id=int(guild_key)
             )
             return target, translated
         except Exception as error:
@@ -3334,7 +3241,7 @@ async def process_message(message: discord.Message, is_edit=False):
         async def translate_target(target):
             try:
                 translated, _ = await translate_message(
-                    text, target, source, guild_id=message.guild.id
+                    text, target, source, _translate_plain_text, guild_id=message.guild.id
                 )
                 return target, translated
             except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError) as error:
