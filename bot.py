@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import html
 import io
 import json
 import logging
@@ -23,7 +24,6 @@ from animal_dictionary import (
     find_animal,
     resolve_gbif_animal,
 )
-from PIL import Image
 import discord
 from discord import app_commands
 from discord.ext import commands, tasks
