@@ -158,17 +158,14 @@ def build_translation_embed_pages(
     for language, translated in results:
         if not translated:
             continue
-        pieces = _split_embed_description(translated, max_description)
-        for index, piece in enumerate(pieces):
-            title = (
-                f"{language_flags.get(language, '🌐')} "
-                f"{language_names.get(language, language)}"
-            )
-            if index:
-                title += " (продолжение)"
+        flag = language_flags.get(language, "🌐")
+        pieces = _split_embed_description(translated, max(1, max_description - len(flag) - 1))
+        for piece in pieces:
+            # Keep the flag directly before the translated text; omit language names.
+            description = f"{flag} {piece}"
             entries.append({
-                "title": title[:256],
-                "description": piece,
+                "title": None,
+                "description": description,
                 "color": int(language_colors.get(language, 0x5865F2)),
             })
 
@@ -176,7 +173,7 @@ def build_translation_embed_pages(
     current_page = []
     current_chars = 0
     for entry in entries:
-        entry_chars = len(entry["title"]) + len(entry["description"])
+        entry_chars = len(entry.get("title") or "") + len(entry["description"])
         if current_page and (
             len(current_page) >= max_embeds
             or current_chars + entry_chars > max_total_chars
