@@ -120,6 +120,72 @@ def emoji_token_end(text, start):
 
 
 
-def format_discord_subtext_line(text):
-    """Render a non-empty translated line using Discord subtext formatting."""
-    return f"-# {text}" if str(text).strip() else ""
+def _split_embed_description(text, max_chars):
+    """Split text into pieces that fit in a Discord embed description."""
+    remaining = str(text).strip()
+    if not remaining:
+        return []
+    chunks = []
+    while len(remaining) > max_chars:
+        split_at = remaining.rfind("\n", 0, max_chars + 1)
+        if split_at < max_chars // 2:
+            split_at = remaining.rfind(" ", 0, max_chars + 1)
+        if split_at <= 0:
+            split_at = max_chars
+        chunk = remaining[:split_at].rstrip()
+        if not chunk:
+            split_at = max_chars
+            chunk = remaining[:split_at]
+        chunks.append(chunk)
+        remaining = remaining[split_at:].lstrip()
+    if remaining:
+        chunks.append(remaining)
+    return chunks
+
+
+def build_translation_embed_pages(
+    results,
+    language_names,
+    language_flags,
+    language_colors,
+    *,
+    max_description=3500,
+    max_embeds=10,
+    max_total_chars=5500,
+):
+    """Build color-coded translation embed pages within Discord's message limits."""
+    entries = []
+    for language, translated in results:
+        if not translated:
+            continue
+        pieces = _split_embed_description(translated, max_description)
+        for index, piece in enumerate(pieces):
+            title = (
+                f"{language_flags.get(language, '🌐')} "
+                f"{language_names.get(language, language)}"
+            )
+            if index:
+                title += " (продолжение)"
+            entries.append({
+                "title": title[:256],
+                "description": piece,
+                "color": int(language_colors.get(language, 0x5865F2)),
+            })
+
+    pages = []
+    current_page = []
+    current_chars = 0
+    for entry in entries:
+        entry_chars = len(entry["title"]) + len(entry["description"])
+        if current_page and (
+            len(current_page) >= max_embeds
+            or current_chars + entry_chars > max_total_chars
+        ):
+            pages.append(current_page)
+            current_page = []
+            current_chars = 0
+        current_page.append(entry)
+        current_chars += entry_chars
+    if current_page:
+        pages.append(current_page)
+    return pages
