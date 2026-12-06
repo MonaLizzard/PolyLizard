@@ -1730,6 +1730,7 @@ class PolyLizardBot(commands.Bot):
 
 intents = discord.Intents.default()
 intents.message_content = True
+intents.members = True
 
 bot = PolyLizardBot(command_prefix="!", intents=intents)
 commands_synced = False
@@ -3469,6 +3470,50 @@ async def process_message(message: discord.Message, is_edit=False):
         )
     except Exception:
         log.exception("Unexpected error while processing message %s", message.id)
+
+
+@bot.event
+async def on_member_join(member: discord.Member):
+    """Welcome new members in the configured public chat channel."""
+    configured_name = os.getenv("WELCOME_CHANNEL_NAME", "🗨️main-chat").strip().casefold()
+    fallback_name = "main-chat"
+
+    channel = discord.utils.find(
+        lambda item: item.name.casefold() == configured_name,
+        member.guild.text_channels,
+    )
+    if channel is None and configured_name == "🗨️main-chat":
+        channel = discord.utils.find(
+            lambda item: item.name.casefold().endswith(fallback_name),
+            member.guild.text_channels,
+        )
+
+    if channel is None:
+        log.warning(
+            "Welcome channel '%s' was not found in guild %s",
+            configured_name,
+            member.guild.id,
+        )
+        return
+
+    try:
+        await channel.send(
+            f"🎉 Добро пожаловать на сервер, {member.mention}! "
+            "Рады видеть тебя среди нас! 🦎\n"
+            f"Теперь нас **{member.guild.member_count or 'много'}**."
+        )
+        log.info(
+            "WELCOME SENT: member=%s guild=%s channel=%s",
+            member.id,
+            member.guild.id,
+            channel.id,
+        )
+    except (discord.Forbidden, discord.HTTPException):
+        log.exception(
+            "Could not send welcome message for member %s in guild %s",
+            member.id,
+            member.guild.id,
+        )
 
 
 @bot.event
