@@ -36,10 +36,7 @@ class WelcomeTranslationsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(translated["fr"], "fr:Hello")
 
 
-
     def test_long_welcome_translations_are_split_into_discord_safe_messages(self):
-        from welcome_utils import build_welcome_message_chunks
-
         original = "Привет мир! " * 900
         chunks = build_welcome_message_chunks(
             [("🇷🇺 Русский", original), ("🇬🇧 English", "Hello!")],
