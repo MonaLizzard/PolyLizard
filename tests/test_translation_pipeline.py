@@ -2,6 +2,7 @@
 import unittest
 
 from translation_pipeline import translate_message
+from translation_text_utils import format_discord_subtext_line
 
 
 class TranslationPipelineTests(unittest.IsolatedAsyncioTestCase):
@@ -13,6 +14,11 @@ class TranslationPipelineTests(unittest.IsolatedAsyncioTestCase):
             return text.upper(), source
 
         self.translate = fake_translate
+
+    async def test_translation_lines_use_small_text_but_blank_lines_stay_blank(self):
+        self.assertEqual(format_discord_subtext_line("🇩🇪 Hallo"), "-# 🇩🇪 Hallo")
+        self.assertEqual(format_discord_subtext_line(""), "")
+        self.assertEqual(format_discord_subtext_line("   "), "")
 
     async def test_plain_text_is_translated_and_source_preserved(self):
         translated, source = await translate_message("hello world", "ru", "en", self.translate, 42)
