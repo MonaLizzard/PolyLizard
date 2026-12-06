@@ -82,6 +82,8 @@ PolyLizard tries translation providers in this order:
 2. Googletrans — first fallback.
 3. MyMemory — final fallback.
 
+Yandex requests are paced by `YANDEX_MIN_REQUEST_INTERVAL` (default: 0.25 seconds). If Yandex returns HTTP 403 or 429, it is temporarily skipped for `YANDEX_COOLDOWN_SECONDS` (default: 60 seconds), allowing fallback providers to respond without waiting through a queue of repeated failures. Yandex requests time out after 10 seconds; MyMemory requests also use a 10-second timeout. Set a higher Yandex interval if the endpoint starts rate-limiting frequently.
+
 Googletrans is an unofficial client for Google Translate's web interface, not the official Google Cloud Translation API. It is not guaranteed to be available, unlimited, or stable; Google may rate-limit requests or change its interface.
 
 MyMemory usage is subject to daily quotas and other service limits. Requests are split to stay below the service's request-size limit.
