@@ -2,7 +2,7 @@
 import unittest
 
 from translation_pipeline import translate_message
-from translation_text_utils import format_discord_subtext_line
+from translation_text_utils import build_translation_embed_pages
 
 
 class TranslationPipelineTests(unittest.IsolatedAsyncioTestCase):
@@ -15,10 +15,36 @@ class TranslationPipelineTests(unittest.IsolatedAsyncioTestCase):
 
         self.translate = fake_translate
 
-    async def test_translation_lines_use_small_text_but_blank_lines_stay_blank(self):
-        self.assertEqual(format_discord_subtext_line("🇩🇪 Hallo"), "-# 🇩🇪 Hallo")
-        self.assertEqual(format_discord_subtext_line(""), "")
-        self.assertEqual(format_discord_subtext_line("   "), "")
+    async def test_translations_are_grouped_into_language_color_embeds(self):
+        pages = build_translation_embed_pages(
+            [("de", "Hallo"), ("fr", "Bonjour")],
+            {"de": "Deutsch", "fr": "Français"},
+            {"de": "🇩🇪", "fr": "🇫🇷"},
+            {"de": 0x123456, "fr": 0x654321},
+        )
+        self.assertEqual(len(pages), 1)
+        self.assertEqual(len(pages[0]), 2)
+        self.assertEqual(pages[0][0]["title"], "🇩🇪 Deutsch")
+        self.assertEqual(pages[0][0]["description"], "Hallo")
+        self.assertEqual(pages[0][0]["color"], 0x123456)
+        self.assertEqual(pages[0][1]["color"], 0x654321)
+
+    async def test_long_translations_split_and_respect_embed_page_limits(self):
+        pages = build_translation_embed_pages(
+            [("en", "word " * 2200), ("ru", "Привет")],
+            {"en": "English", "ru": "Русский"},
+            {"en": "🇬🇧", "ru": "🇷🇺"},
+            {"en": 1, "ru": 2},
+            max_description=500,
+            max_embeds=2,
+            max_total_chars=1100,
+        )
+        self.assertGreater(len(pages), 1)
+        for page in pages:
+            self.assertLessEqual(len(page), 2)
+            self.assertLessEqual(sum(len(item["title"]) + len(item["description"]) for item in page), 1100)
+            for item in page:
+                self.assertLessEqual(len(item["description"]), 500)
 
     async def test_plain_text_is_translated_and_source_preserved(self):
         translated, source = await translate_message("hello world", "ru", "en", self.translate, 42)
