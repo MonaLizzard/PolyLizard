@@ -25,7 +25,7 @@ class TranslationPipelineTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(pages), 1)
         self.assertEqual(len(pages[0]), 1)
         self.assertIsNone(pages[0][0]["title"])
-        self.assertEqual(pages[0][0]["description"], "🇩🇪 Hallo  │  🇫🇷 Bonjour")
+        self.assertEqual(pages[0][0]["description"], "🇩🇪 Hallo\\n🇫🇷 Bonjour")
         self.assertFalse(any(name in pages[0][0]["description"] for name in ("Deutsch", "Français")))
         self.assertEqual(pages[0][0]["color"], 0x5865F2)
 
