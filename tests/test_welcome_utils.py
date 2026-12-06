@@ -38,3 +38,21 @@ class WelcomeTranslationsTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_long_welcome_translations_are_split_into_discord_safe_messages(self):
+        from welcome_utils import build_welcome_message_chunks
+
+        original = "Привет мир! " * 900
+        chunks = build_welcome_message_chunks(
+            [("🇷🇺 Русский", original), ("🇬🇧 English", "Hello!")],
+            max_chars=1800,
+        )
+
+        self.assertGreater(len(chunks), 1)
+        self.assertTrue(all(len(chunk) <= 1800 for chunk in chunks))
+        combined = "\\n".join(chunks)
+        self.assertIn("🇷🇺 Русский:", combined)
+        self.assertIn("🇬🇧 English:", combined)
+        self.assertIn("Привет мир!", combined)
+        self.assertIn("Hello!", combined)
