@@ -55,6 +55,7 @@ from googletrans import Translator as GoogleTranslator
 from googletrans import RateLimitError as GoogleRateLimitError
 from ai_assistant import ai_assistant
 from video_generator import VideoGenerationError, generate_video
+from welcome_utils import build_welcome_translations
 
 
 TOKEN = os.getenv("DISCORD_BOT_TOKEN") or os.getenv("DISCORD_TOKEN")
@@ -1736,6 +1737,27 @@ bot = PolyLizardBot(command_prefix="!", intents=intents)
 commands_synced = False
 
 AI_SETTINGS_FILE = DATA_DIR / "ai_settings.json"
+WELCOME_SETTINGS_FILE = DATA_DIR / "welcome_settings.json"
+WELCOME_DEFAULT_TEXT = (
+    "🎉 Добро пожаловать на сервер, {user}! "
+    "Рады видеть тебя среди нас! 🦎\nТеперь нас {count}."
+)
+
+
+def load_welcome_settings():
+    return read_json_dict(
+        WELCOME_SETTINGS_FILE, log, "Could not read welcome message settings"
+    )
+
+
+welcome_settings = load_welcome_settings()
+
+
+def save_welcome_settings():
+    write_json_atomic(
+        WELCOME_SETTINGS_FILE, welcome_settings, log,
+        "Could not save welcome message settings", indent=2,
+    )
 
 
 def load_ai_disabled_guilds():
@@ -3472,12 +3494,99 @@ async def process_message(message: discord.Message, is_edit=False):
         log.exception("Unexpected error while processing message %s", message.id)
 
 
+@bot.tree.command(
+    name="welcome_set",
+    description="Set the multilingual welcome message (admins only)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.choices(
+    source_language=[
+        app_commands.Choice(name=name, value=code)
+        for name, code in LANGUAGES.items()
+    ]
+)
+@app_commands.describe(
+    message="Welcome text (up to 350 characters); placeholders: {user}, {count}",
+    source_language="Language of the original text; leave empty for auto-detection",
+)
+async def welcome_set(
+    interaction: discord.Interaction,
+    message: str,
+    source_language: app_commands.Choice[str] | None = None,
+):
+    message = message.strip()
+    if not message or len(message) > 350:
+        await interaction.response.send_message(
+            "⛔ Текст должен содержать от 1 до 350 символов.",
+            ephemeral=True,
+        )
+        return
+
+    source = source_language.value if source_language else None
+    if source is None:
+        source, _ = detect_source_language(message, SUPPORTED_CODES, log)
+    if source not in SUPPORTED_CODES:
+        await interaction.response.send_message(
+            "Не удалось определить язык. Повтори /welcome_set и выбери исходный язык.",
+            ephemeral=True,
+        )
+        return
+
+    guild_key = str(interaction.guild_id)
+    welcome_settings[guild_key] = {
+        "text": message,
+        "source_language": source,
+    }
+    save_welcome_settings()
+    await interaction.response.send_message(
+        f"✅ Текст приветствия сохранён. Исходный язык: **{LANGUAGE_NAMES[source]}**. "
+        "При входе участника бот подготовит версии на всех 8 языках.",
+        ephemeral=True,
+    )
+
+
+@bot.tree.command(
+    name="welcome_reset",
+    description="Restore the default multilingual welcome message (admins only)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+async def welcome_reset(interaction: discord.Interaction):
+    welcome_settings.pop(str(interaction.guild_id), None)
+    save_welcome_settings()
+    await interaction.response.send_message(
+        "✅ Стандартное приветствие восстановлено.",
+        ephemeral=True,
+    )
+
+
+@bot.tree.command(
+    name="welcome_status",
+    description="Show the current welcome message settings (admins only)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+async def welcome_status(interaction: discord.Interaction):
+    settings = welcome_settings.get(str(interaction.guild_id), {})
+    message = settings.get("text", WELCOME_DEFAULT_TEXT)
+    source = settings.get("source_language", "ru")
+    await interaction.response.send_message(
+        f"**Текущий текст приветствия:**\n{message}\n"
+        f"**Исходный язык:** {LANGUAGE_NAMES.get(source, 'Русский')}\n"
+        "Плейсхолдеры: {user} — имя участника; {count} — количество участников.",
+        ephemeral=True,
+    )
+
+
 @bot.event
 async def on_member_join(member: discord.Member):
-    """Welcome new members in the configured public chat channel."""
+    """Send a customized welcome translated into all supported languages."""
     configured_name = os.getenv("WELCOME_CHANNEL_NAME", "🗨️main-chat").strip().casefold()
     fallback_name = "main-chat"
-
     channel = discord.utils.find(
         lambda item: item.name.casefold() == configured_name,
         member.guild.text_channels,
@@ -3487,7 +3596,6 @@ async def on_member_join(member: discord.Member):
             lambda item: item.name.casefold().endswith(fallback_name),
             member.guild.text_channels,
         )
-
     if channel is None:
         log.warning(
             "Welcome channel '%s' was not found in guild %s",
@@ -3496,23 +3604,74 @@ async def on_member_join(member: discord.Member):
         )
         return
 
+    settings = welcome_settings.get(str(member.guild.id), {})
+    source = settings.get("source_language", "ru")
+    if source not in SUPPORTED_CODES:
+        source = "ru"
+    template = settings.get("text", WELCOME_DEFAULT_TEXT)
+    template = template.replace("{user}", member.mention)
+    template = template.replace(
+        "{count}", str(member.guild.member_count or "—")
+    )
+
+    async def translate_target(text, target, source_code, guild_id):
+        return await translate_message(
+            text, target, source_code, _translate_plain_text, guild_id=guild_id
+        )
+
     try:
+        results = await build_welcome_translations(
+            template, source, translate_target, guild_id=member.guild.id
+        )
+        display_name = discord.utils.escape_markdown(member.display_name)
+        successful = []
+        for language, translated in results:
+            if translated:
+                translated = translated.replace(member.mention, display_name)
+                successful.append((language, translated))
+            else:
+                log.warning(
+                    "Welcome translation failed: guild=%s language=%s",
+                    member.guild.id,
+                    language,
+                )
+
+        embeds = []
+        for start_index in range(0, len(successful), 4):
+            embed = discord.Embed(
+                title="🌍 Приветствие участника",
+                color=discord.Color.blurple(),
+            )
+            for language, translated in successful[start_index:start_index + 4]:
+                embed.add_field(
+                    name=f"{LANGUAGE_FLAGS[language]} {LANGUAGE_NAMES[language]}",
+                    value=translated,
+                    inline=False,
+                )
+            embeds.append(embed)
+
         await channel.send(
-            f"🎉 Добро пожаловать на сервер, {member.mention}! "
-            "Рады видеть тебя среди нас! 🦎\n"
-            f"Теперь нас **{member.guild.member_count or 'много'}**."
+            content=f"🎉 Добро пожаловать, {member.mention}!",
+            embeds=embeds,
+            allowed_mentions=discord.AllowedMentions(users=[member]),
         )
         log.info(
-            "WELCOME SENT: member=%s guild=%s channel=%s",
+            "MULTILINGUAL WELCOME SENT: member=%s guild=%s channel=%s languages=%s",
             member.id,
             member.guild.id,
             channel.id,
+            len(successful),
         )
     except (discord.Forbidden, discord.HTTPException):
         log.exception(
             "Could not send welcome message for member %s in guild %s",
             member.id,
             member.guild.id,
+        )
+    except Exception:
+        log.exception(
+            "Unexpected error while preparing welcome message for member %s",
+            member.id,
         )
 
 

@@ -13,7 +13,7 @@ A multilingual Discord translation bot written in Python.
 - Per-server special-terms glossary with slash commands.
 - Translation cache with persistent storage.
 - Optional image lookup for messages mentioning a recognized animal, city, country, or food name. Matching images are posted without a caption.
-- Automatic welcome message for new members in the `🗨️main-chat` channel.
+- Customizable welcome messages for new members in `🗨️main-chat`, translated into all eight supported languages.
 - Daily community activities (Moscow time):
   - 09:00 — morning greeting
   - 12:00 — word of the day
@@ -21,6 +21,20 @@ A multilingual Discord translation bot written in Python.
   - 20:45 — funny animal picture
   - 21:00 — country of the day
 - Administrative slash commands for language settings, channel settings, glossary management, cache clearing, and community activities.
+
+## Welcome messages
+
+Server administrators can customize the member-join message with `/welcome_set`. The source language can be selected explicitly or auto-detected. Every welcome is translated into all eight supported languages, independently of the server's ordinary translation-language settings.
+
+- `/welcome_set message [source_language]` — save the welcome text.
+- `/welcome_status` — show the current text and source language.
+- `/welcome_reset` — restore the default welcome text.
+
+Supported placeholders:
+- `{user}` — the new member's display name (the member is also mentioned once above the translations).
+- `{count}` — the current server member count.
+
+The welcome text is limited to 350 characters and is stored separately for each server in `welcome_settings.json` inside `DATA_DIR`. The message is posted in `🗨️main-chat` by default; configure `WELCOME_CHANNEL_NAME` to use another channel name.
 
 ## AI assistant (Vireonix)
 
