@@ -1,7 +1,7 @@
 """Tests for multilingual welcome message translation."""
 import unittest
 
-from welcome_utils import WELCOME_LANGUAGE_ORDER, build_welcome_translations
+from welcome_utils import (\n    WELCOME_LANGUAGE_ORDER,\n    build_welcome_message_chunks,\n    build_welcome_translations,\n)
 
 
 class WelcomeTranslationsTests(unittest.IsolatedAsyncioTestCase):
@@ -36,9 +36,6 @@ class WelcomeTranslationsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(translated["fr"], "fr:Hello")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
     def test_long_welcome_translations_are_split_into_discord_safe_messages(self):
         from welcome_utils import build_welcome_message_chunks
@@ -56,3 +53,7 @@ if __name__ == "__main__":
         self.assertIn("🇬🇧 English:", combined)
         self.assertIn("Привет мир!", combined)
         self.assertIn("Hello!", combined)
+
+
+if __name__ == "__main__":
+    unittest.main()
