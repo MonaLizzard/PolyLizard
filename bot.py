@@ -47,6 +47,7 @@ from glossary_utils import apply_glossary, restore_glossary
 from translation_pipeline import translate_message
 from translation_text_utils import (
     emoji_token_end,
+    format_discord_subtext_line,
     is_suspicious_translation,
     split_for_mymemory,
     split_for_yandex,
@@ -3410,7 +3411,7 @@ async def process_message(message: discord.Message, is_edit=False):
                             remaining = remaining[split_at:].lstrip()
 
                         if piece:
-                            translation_blocks.append(prefix + piece)
+                            translation_blocks.append(format_discord_subtext_line(prefix + piece))
                             flag_pending = False
 
         if not translation_blocks:
