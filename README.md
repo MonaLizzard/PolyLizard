@@ -13,6 +13,7 @@ A multilingual Discord translation bot written in Python.
 - Per-server special-terms glossary with slash commands.
 - Translation cache with persistent storage.
 - Optional image lookup for messages mentioning a recognized animal, city, country, or food name. Matching images are posted without a caption.
+- Automatic welcome message for new members in the `🗨️main-chat` channel.
 - Daily community activities (Moscow time):
   - 09:00 — morning greeting
   - 12:00 — word of the day
@@ -76,6 +77,7 @@ MyMemory usage is subject to daily quotas and other service limits. Requests are
 - Python 3.12+
 - A Discord bot application
 - Discord Message Content Intent enabled
+- Discord Server Members Intent enabled (required for join events)
 - A hosting service that can run the included Dockerfile
 
 ## Run locally
