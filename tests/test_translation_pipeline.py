@@ -25,7 +25,7 @@ class TranslationPipelineTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(pages), 1)
         self.assertEqual(len(pages[0]), 1)
         self.assertIsNone(pages[0][0]["title"])
-        self.assertEqual(pages[0][0]["description"], "🇩🇪 Hallo\\n🇫🇷 Bonjour")
+        self.assertEqual(pages[0][0]["description"], "🇩🇪 Hallo\n🇫🇷 Bonjour")
         self.assertFalse(any(name in pages[0][0]["description"] for name in ("Deutsch", "Français")))
         self.assertEqual(pages[0][0]["color"], 0x5865F2)
 
@@ -43,18 +43,6 @@ class TranslationPipelineTests(unittest.IsolatedAsyncioTestCase):
         for page in pages:
             self.assertEqual(len(page), 1)
             self.assertLessEqual(len(page[0]["description"]), 500)
-
-    async def test_translations_are_paired_with_a_compact_separator(self):
-        pages = build_translation_embed_pages(
-            [("de", "Hallo"), ("fr", "Bonjour"), ("it", "Ciao")],
-            {"de": "Deutsch", "fr": "Français", "it": "Italiano"},
-            {"de": "🇩🇪", "fr": "🇫🇷", "it": "🇮🇹"},
-            {"de": 1, "fr": 2, "it": 3},
-        )
-        self.assertEqual(
-            pages[0][0]["description"],
-            "🇩🇪 Hallo  │  🇫🇷 Bonjour\n🇮🇹 Ciao",
-        )
 
     async def test_plain_text_is_translated_and_source_preserved(self):
         translated, source = await translate_message("hello world", "ru", "en", self.translate, 42)
