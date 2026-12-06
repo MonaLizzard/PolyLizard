@@ -23,13 +23,11 @@ class TranslationPipelineTests(unittest.IsolatedAsyncioTestCase):
             {"de": 0x123456, "fr": 0x654321},
         )
         self.assertEqual(len(pages), 1)
-        self.assertEqual(len(pages[0]), 2)
+        self.assertEqual(len(pages[0]), 1)
         self.assertIsNone(pages[0][0]["title"])
-        self.assertEqual(pages[0][0]["description"], "🇩🇪 Hallo")
+        self.assertEqual(pages[0][0]["description"], "🇩🇪 Hallo  │  🇫🇷 Bonjour")
         self.assertFalse(any(name in pages[0][0]["description"] for name in ("Deutsch", "Français")))
-        self.assertEqual(pages[0][0]["color"], 0x123456)
-        self.assertEqual(pages[0][1]["color"], 0x654321)
-        self.assertEqual(pages[0][1]["description"], "🇫🇷 Bonjour")
+        self.assertEqual(pages[0][0]["color"], 0x5865F2)
 
     async def test_long_translations_split_and_respect_embed_page_limits(self):
         pages = build_translation_embed_pages(
@@ -43,10 +41,20 @@ class TranslationPipelineTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertGreater(len(pages), 1)
         for page in pages:
-            self.assertLessEqual(len(page), 2)
-            self.assertLessEqual(sum(len(item.get("title") or "") + len(item["description"]) for item in page), 1100)
-            for item in page:
-                self.assertLessEqual(len(item["description"]), 500)
+            self.assertEqual(len(page), 1)
+            self.assertLessEqual(len(page[0]["description"]), 500)
+
+    async def test_translations_are_paired_with_a_compact_separator(self):
+        pages = build_translation_embed_pages(
+            [("de", "Hallo"), ("fr", "Bonjour"), ("it", "Ciao")],
+            {"de": "Deutsch", "fr": "Français", "it": "Italiano"},
+            {"de": "🇩🇪", "fr": "🇫🇷", "it": "🇮🇹"},
+            {"de": 1, "fr": 2, "it": 3},
+        )
+        self.assertEqual(
+            pages[0][0]["description"],
+            "🇩🇪 Hallo  │  🇫🇷 Bonjour\n🇮🇹 Ciao",
+        )
 
     async def test_plain_text_is_translated_and_source_preserved(self):
         translated, source = await translate_message("hello world", "ru", "en", self.translate, 42)
