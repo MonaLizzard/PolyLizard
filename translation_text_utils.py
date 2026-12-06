@@ -60,8 +60,8 @@ def split_for_yandex(text, max_units=5000):
 def is_suspicious_translation(original, translated, source, target):
     """Reject a known incorrect provider result without blocking normal translations."""
     if source == "en" and target == "de":
-        source_text = re.sub(r"[.!?\\s]+$", "", original).strip().casefold()
-        translated_text = re.sub(r"[.!?\\s]+$", "", translated).strip().casefold()
+        source_text = re.sub(r"[.!?\s]+$", "", original).strip().casefold()
+        translated_text = re.sub(r"[.!?\s]+$", "", translated).strip().casefold()
         return source_text == "pretty" and translated_text == "achtung"
     return False
 
@@ -74,9 +74,9 @@ def emoji_token_end(text, start):
     # Keycap sequences: 1️⃣, #️⃣, and *️⃣.
     if char in "0123456789#*":
         pos = start + 1
-        if pos < len(text) and text[pos] == "\\ufe0f":
+        if pos < len(text) and text[pos] == "\ufe0f":
             pos += 1
-        if pos < len(text) and text[pos] == "\\u20e3":
+        if pos < len(text) and text[pos] == "\u20e3":
             return pos + 1
         return None
 
@@ -126,7 +126,7 @@ def _split_embed_description(text, max_chars):
         return []
     chunks = []
     while len(remaining) > max_chars:
-        split_at = remaining.rfind("\\n", 0, max_chars + 1)
+        split_at = remaining.rfind("\n", 0, max_chars + 1)
         if split_at < max_chars // 2:
             split_at = remaining.rfind(" ", 0, max_chars + 1)
         if split_at <= 0:
@@ -163,7 +163,7 @@ def build_translation_embed_pages(
     if not translations:
         return []
 
-    description = "\\n".join(translations)
+    description = "\n".join(translations)
     pieces = _split_embed_description(description, max_description)
     return [[{
         "title": None,
