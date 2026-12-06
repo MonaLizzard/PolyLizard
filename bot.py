@@ -1259,7 +1259,7 @@ async def extract_dynamic_animal_image_query(text):
 
     # Dynamic lookup is reserved for a concise entity query, not a sentence.
     query = re.sub(r"\s+", " ", text.strip())
-    query = query.strip(" \\t\\r\\n.,!?;:()[]{}«»'“”")
+    query = query.strip(" \\t\\r\n.,!?;:()[]{}«»'“”")
     return query if 1 <= len(query.split()) <= 4 else None
 
 
@@ -3648,7 +3648,7 @@ async def on_member_join(member: discord.Member):
 
         for index, chunk in enumerate(message_chunks):
             content = (
-                f"🎉 Добро пожаловать, {member.mention}!\\n\\n{chunk}".strip()
+                f"🎉 Добро пожаловать, {member.mention}!\n\n{chunk}".strip()
                 if index == 0
                 else chunk
             )
