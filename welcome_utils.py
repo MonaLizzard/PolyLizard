@@ -35,8 +35,8 @@ def build_welcome_message_chunks(translations, max_chars=1800):
         if not remaining:
             continue
 
-        heading = f"{label}:\\n"
-        continuation_heading = f"{label} (продолжение):\\n"
+        heading = f"{label}:\n"
+        continuation_heading = f"{label} (продолжение):\n"
         while remaining:
             current_heading = heading if heading else continuation_heading
             available = max_chars - len(current_heading)
@@ -59,7 +59,7 @@ def build_welcome_message_chunks(translations, max_chars=1800):
     messages = []
     current = ""
     for block in blocks:
-        candidate = f"{current}\\n\\n{block}" if current else block
+        candidate = f"{current}\n\n{block}" if current else block
         if len(candidate) <= max_chars:
             current = candidate
         else:
