@@ -24,6 +24,14 @@ async def build_welcome_translations(text, source, translator, guild_id=None):
         *(translate_target(target) for target in WELCOME_LANGUAGE_ORDER)
     )
 
+def add_subtext_markers(text):
+    """Prefix non-empty lines with Discord subtext syntax, leaving blank lines untouched."""
+    return "\n".join(
+        f"-# {line}" if line.strip() else ""
+        for line in str(text).splitlines()
+    )
+
+
 def build_welcome_message_chunks(translations, max_chars=1800):
     """Format long multilingual welcome translations into Discord-safe messages."""
     if max_chars < 100:

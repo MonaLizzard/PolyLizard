@@ -55,7 +55,11 @@ from googletrans import Translator as GoogleTranslator
 from googletrans import RateLimitError as GoogleRateLimitError
 from ai_assistant import ai_assistant
 from video_generator import VideoGenerationError, generate_video
-from welcome_utils import build_welcome_message_chunks, build_welcome_translations
+from welcome_utils import (
+    add_subtext_markers,
+    build_welcome_message_chunks,
+    build_welcome_translations,
+)
 
 
 TOKEN = os.getenv("DISCORD_BOT_TOKEN") or os.getenv("DISCORD_TOKEN")
@@ -3652,6 +3656,7 @@ async def on_member_join(member: discord.Member):
                 if index == 0
                 else chunk
             )
+            content = add_subtext_markers(content)
             await channel.send(
                 content=content,
                 allowed_mentions=(

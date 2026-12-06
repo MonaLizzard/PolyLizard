@@ -1,7 +1,12 @@
 """Tests for multilingual welcome message translation."""
 import unittest
 
-from welcome_utils import WELCOME_LANGUAGE_ORDER, build_welcome_message_chunks, build_welcome_translations
+from welcome_utils import (
+    WELCOME_LANGUAGE_ORDER,
+    add_subtext_markers,
+    build_welcome_message_chunks,
+    build_welcome_translations,
+)
 
 
 class WelcomeTranslationsTests(unittest.IsolatedAsyncioTestCase):
@@ -35,6 +40,10 @@ class WelcomeTranslationsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(translated["en"], "Hello")
         self.assertEqual(translated["fr"], "fr:Hello")
 
+
+    def test_subtext_markers_are_not_added_to_blank_lines(self):
+        formatted = add_subtext_markers("Заголовок\n\nТекст\n   \nСсылка")
+        self.assertEqual(formatted, "-# Заголовок\n\n-# Текст\n\n-# Ссылка")
 
     def test_long_welcome_translations_are_split_into_discord_safe_messages(self):
         original = "Привет мир! " * 900
