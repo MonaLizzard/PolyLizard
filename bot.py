@@ -3378,17 +3378,17 @@ async def process_message(message: discord.Message, is_edit=False):
 
         for target, translated in results:
             if translated:
-                first_prefix = f"-# {LANGUAGE_FLAGS.get(target, '🌐')} "
-                continuation_prefix = "-# "
+                first_prefix = f"{LANGUAGE_FLAGS.get(target, '🌐')} "
+                continuation_prefix = ""
                 flag_pending = True
 
-                # Keep the language flag once per translation; use subtext
-                # formatting on every line without repeating the flag.
+                # Keep the language flag once per translation. Do not add
+                # Discord subtext markers; preserve ordinary line breaks.
                 for translated_line in translated.strip().splitlines():
                     remaining = translated_line.strip()
 
                     if not remaining:
-                        translation_blocks.append(continuation_prefix.rstrip())
+                        translation_blocks.append("")
                         continue
 
                     while remaining:
