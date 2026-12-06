@@ -149,40 +149,30 @@ def build_translation_embed_pages(
     language_flags,
     language_colors,
     *,
-    max_description=3500,
+    max_description=4000,
     max_embeds=10,
     max_total_chars=5500,
 ):
-    """Build color-coded translation embed pages within Discord's message limits."""
-    entries = []
+    """Build compact pages with two flag-prefixed translations per row."""
+    translations = []
     for language, translated in results:
         if not translated:
             continue
         flag = language_flags.get(language, "🌐")
-        pieces = _split_embed_description(translated, max(1, max_description - len(flag) - 1))
-        for piece in pieces:
-            # Keep the flag directly before the translated text; omit language names.
-            description = f"{flag} {piece}"
-            entries.append({
-                "title": None,
-                "description": description,
-                "color": int(language_colors.get(language, 0x5865F2)),
-            })
+        translations.append(f"{flag} {str(translated).strip()}")
 
-    pages = []
-    current_page = []
-    current_chars = 0
-    for entry in entries:
-        entry_chars = len(entry.get("title") or "") + len(entry["description"])
-        if current_page and (
-            len(current_page) >= max_embeds
-            or current_chars + entry_chars > max_total_chars
-        ):
-            pages.append(current_page)
-            current_page = []
-            current_chars = 0
-        current_page.append(entry)
-        current_chars += entry_chars
-    if current_page:
-        pages.append(current_page)
-    return pages
+    if not translations:
+        return []
+
+    rows = []
+    for index in range(0, len(translations), 2):
+        pair = translations[index:index + 2]
+        rows.append("  │  ".join(pair))
+
+    description = "\n".join(rows)
+    pieces = _split_embed_description(description, max_description)
+    return [[{
+        "title": None,
+        "description": piece,
+        "color": 0x5865F2,
+    }] for piece in pieces]
