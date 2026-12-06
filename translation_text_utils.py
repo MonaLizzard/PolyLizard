@@ -117,3 +117,9 @@ def emoji_token_end(text, start):
         pos = consume_extensions(pos + 2)
 
     return pos
+
+
+
+def format_discord_subtext_line(text):
+    """Render a non-empty translated line using Discord subtext formatting."""
+    return f"-# {text}" if str(text).strip() else ""
