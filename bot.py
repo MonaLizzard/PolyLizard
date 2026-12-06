@@ -46,8 +46,8 @@ from translation_cache_utils import get_cached_translation, make_translation_cac
 from glossary_utils import apply_glossary, restore_glossary
 from translation_pipeline import translate_message
 from translation_text_utils import (
+    build_translation_embed_pages,
     emoji_token_end,
-    format_discord_subtext_line,
     is_suspicious_translation,
     split_for_mymemory,
     split_for_yandex,
@@ -116,6 +116,17 @@ LANGUAGE_FLAGS = {
     "nl": "🇳🇱",
     "es": "🇪🇸",
     "pt": "🇵🇹",
+}
+
+LANGUAGE_EMBED_COLORS = {
+    "de": 0x1E90FF,
+    "fr": 0x0055A4,
+    "it": 0x009246,
+    "nl": 0xF28C28,
+    "ru": 0xD52B1E,
+    "es": 0xAA151B,
+    "pt": 0x006600,
+    "en": 0x5865F2,
 }
 
 # Keywords that trigger a heart reaction. Covers the languages currently supported by PolyLizard.
@@ -3378,74 +3389,34 @@ async def process_message(message: discord.Message, is_edit=False):
             ",".join(target for target, translated in results if translated),
         )
 
-        # Split all successful translations into Discord-sized messages.
-        translation_blocks = []
-
-        for target, translated in results:
-            if translated:
-                first_prefix = f"{LANGUAGE_FLAGS.get(target, '🌐')} "
-                continuation_prefix = ""
-                flag_pending = True
-
-                # Keep the language flag once per translation. Do not add
-                # Discord subtext markers; preserve ordinary line breaks.
-                for translated_line in translated.strip().splitlines():
-                    remaining = translated_line.strip()
-
-                    if not remaining:
-                        translation_blocks.append("")
-                        continue
-
-                    while remaining:
-                        prefix = first_prefix if flag_pending else continuation_prefix
-                        max_text_length = 1900 - len(prefix)
-
-                        if len(remaining) <= max_text_length:
-                            piece = remaining
-                            remaining = ""
-                        else:
-                            split_at = remaining.rfind(" ", 0, max_text_length + 1)
-                            if split_at <= 0:
-                                split_at = max_text_length
-                            piece = remaining[:split_at].rstrip()
-                            remaining = remaining[split_at:].lstrip()
-
-                        if piece:
-                            translation_blocks.append(format_discord_subtext_line(prefix + piece))
-                            flag_pending = False
-
-        if not translation_blocks:
+        # Create color-coded language embeds and group them within Discord limits.
+        embed_pages = build_translation_embed_pages(
+            results, LANGUAGE_NAMES, LANGUAGE_FLAGS, LANGUAGE_EMBED_COLORS
+        )
+        if not embed_pages:
             if is_edit:
                 await remove_translation_messages(message.id, message.channel)
             return
 
-        # Pack whole translation lines into messages under Discord's 2,000-char limit.
-        message_chunks = []
-        current_chunk = ""
-
-        for block in translation_blocks:
-            candidate = f"{current_chunk}\n{block}" if current_chunk else block
-            if len(candidate) <= 1900:
-                current_chunk = candidate
-            else:
-                if current_chunk:
-                    message_chunks.append(current_chunk)
-                current_chunk = block
-
-        if current_chunk:
-            message_chunks.append(current_chunk)
-
-        # On edits, update the existing translation messages instead of posting duplicates.
         existing_ids = translation_messages.get(str(message.id), []) if is_edit else []
         updated_ids = []
 
-        for index, chunk in enumerate(message_chunks):
+        for index, embed_page in enumerate(embed_pages):
+            embeds = [
+                discord.Embed(
+                    title=item["title"],
+                    description=item["description"],
+                    color=item["color"],
+                )
+                for item in embed_page
+            ]
             translated_message = None
             if index < len(existing_ids):
                 try:
                     translated_message = await message.channel.fetch_message(existing_ids[index])
                     await translated_message.edit(
-                        content=chunk,
+                        content=None,
+                        embeds=embeds,
                         allowed_mentions=discord.AllowedMentions.none(),
                     )
                 except discord.NotFound:
@@ -3461,20 +3432,19 @@ async def process_message(message: discord.Message, is_edit=False):
             if translated_message is None:
                 if index == 0 and not updated_ids:
                     translated_message = await message.reply(
-                        chunk,
+                        embeds=embeds,
                         mention_author=False,
                         allowed_mentions=discord.AllowedMentions.none(),
                     )
                 else:
                     translated_message = await message.channel.send(
-                        chunk,
+                        embeds=embeds,
                         allowed_mentions=discord.AllowedMentions.none(),
                     )
-
             updated_ids.append(translated_message.id)
 
-        # Remove old continuation messages if the edited text now needs fewer chunks.
-        for old_id in existing_ids[len(message_chunks):]:
+        # Remove obsolete continuation messages after an edit.
+        for old_id in existing_ids[len(embed_pages):]:
             try:
                 old_message = await message.channel.fetch_message(old_id)
                 await old_message.delete()
@@ -3482,7 +3452,7 @@ async def process_message(message: discord.Message, is_edit=False):
                 continue
             except (discord.Forbidden, discord.HTTPException):
                 log.exception(
-                    "Could not delete obsolete translated message %s for original %s",
+                    "Could not delete obsolete translation message %s for original %s",
                     old_id,
                     message.id,
                 )
