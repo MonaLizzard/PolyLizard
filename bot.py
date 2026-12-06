@@ -56,11 +56,7 @@ from googletrans import Translator as GoogleTranslator
 from googletrans import RateLimitError as GoogleRateLimitError
 from ai_assistant import ai_assistant
 from video_generator import VideoGenerationError, generate_video
-from welcome_utils import (
-    add_subtext_markers,
-    build_welcome_message_chunks,
-    build_welcome_translations,
-)
+from welcome_utils import build_welcome_translations
 
 
 TOKEN = os.getenv("DISCORD_BOT_TOKEN") or os.getenv("DISCORD_TOKEN")
@@ -3640,31 +3636,35 @@ async def on_member_join(member: discord.Member):
                     language,
                 )
 
-        message_chunks = build_welcome_message_chunks(
-            [
-                (f"{LANGUAGE_FLAGS[language]} {LANGUAGE_NAMES[language]}", translated)
-                for language, translated in successful
-            ],
-            max_chars=1800,
+        embed_pages = build_translation_embed_pages(
+            successful, LANGUAGE_NAMES, LANGUAGE_FLAGS, LANGUAGE_EMBED_COLORS
         )
-        if not message_chunks:
-            message_chunks = [""]
+        welcome_content = f"🎉 Добро пожаловать, {member.mention}!"
 
-        for index, chunk in enumerate(message_chunks):
-            content = (
-                f"🎉 Добро пожаловать, {member.mention}!\n\n{chunk}".strip()
-                if index == 0
-                else chunk
-            )
-            content = add_subtext_markers(content)
+        if not embed_pages:
             await channel.send(
-                content=content,
-                allowed_mentions=(
-                    discord.AllowedMentions(users=[member])
-                    if index == 0
-                    else discord.AllowedMentions.none()
-                ),
+                content=welcome_content,
+                allowed_mentions=discord.AllowedMentions(users=[member]),
             )
+        else:
+            for index, embed_page in enumerate(embed_pages):
+                embeds = [
+                    discord.Embed(
+                        title=item.get("title"),
+                        description=item["description"],
+                        color=item["color"],
+                    )
+                    for item in embed_page
+                ]
+                await channel.send(
+                    content=welcome_content if index == 0 else None,
+                    embeds=embeds,
+                    allowed_mentions=(
+                        discord.AllowedMentions(users=[member])
+                        if index == 0
+                        else discord.AllowedMentions.none()
+                    ),
+                )
         log.info(
             "MULTILINGUAL WELCOME SENT: member=%s guild=%s channel=%s languages=%s",
             member.id,
