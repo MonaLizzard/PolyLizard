@@ -3404,7 +3404,7 @@ async def process_message(message: discord.Message, is_edit=False):
         for index, embed_page in enumerate(embed_pages):
             embeds = [
                 discord.Embed(
-                    title=item["title"],
+                    title=item.get("title"),
                     description=item["description"],
                     color=item["color"],
                 )
