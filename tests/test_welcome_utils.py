@@ -48,7 +48,7 @@ class WelcomeTranslationsTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertGreater(len(chunks), 1)
         self.assertTrue(all(len(chunk) <= 1800 for chunk in chunks))
-        combined = "\\n".join(chunks)
+        combined = "\n".join(chunks)
         self.assertIn("🇷🇺 Русский:", combined)
         self.assertIn("🇬🇧 English:", combined)
         self.assertIn("Привет мир!", combined)
