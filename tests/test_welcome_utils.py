@@ -1,7 +1,7 @@
 """Tests for multilingual welcome message translation."""
 import unittest
 
-from welcome_utils import (\n    WELCOME_LANGUAGE_ORDER,\n    build_welcome_message_chunks,\n    build_welcome_translations,\n)
+from welcome_utils import WELCOME_LANGUAGE_ORDER, build_welcome_message_chunks, build_welcome_translations
 
 
 class WelcomeTranslationsTests(unittest.IsolatedAsyncioTestCase):
