@@ -55,7 +55,7 @@ from googletrans import Translator as GoogleTranslator
 from googletrans import RateLimitError as GoogleRateLimitError
 from ai_assistant import ai_assistant
 from video_generator import VideoGenerationError, generate_video
-from welcome_utils import build_welcome_translations
+from welcome_utils import build_welcome_message_chunks, build_welcome_translations
 
 
 TOKEN = os.getenv("DISCORD_BOT_TOKEN") or os.getenv("DISCORD_TOKEN")
@@ -3508,18 +3508,18 @@ async def process_message(message: discord.Message, is_edit=False):
     ]
 )
 @app_commands.describe(
-    message="Welcome text (up to 350 characters); placeholders: {user}, {count}",
+    message="Welcome text (up to 6000 characters); placeholders: {user}, {count}",
     source_language="Language of the original text; leave empty for auto-detection",
 )
 async def welcome_set(
     interaction: discord.Interaction,
-    message: str,
+    message: app_commands.Range[str, 1, 6000],
     source_language: app_commands.Choice[str] | None = None,
 ):
     message = message.strip()
-    if not message or len(message) > 350:
+    if not message or len(message) > 6000:
         await interaction.response.send_message(
-            "⛔ Текст должен содержать от 1 до 350 символов.",
+            "⛔ Текст должен содержать от 1 до 6000 символов.",
             ephemeral=True,
         )
         return
@@ -3636,25 +3636,30 @@ async def on_member_join(member: discord.Member):
                     language,
                 )
 
-        embeds = []
-        for start_index in range(0, len(successful), 4):
-            embed = discord.Embed(
-                title="🌍 Приветствие участника",
-                color=discord.Color.blurple(),
-            )
-            for language, translated in successful[start_index:start_index + 4]:
-                embed.add_field(
-                    name=f"{LANGUAGE_FLAGS[language]} {LANGUAGE_NAMES[language]}",
-                    value=translated,
-                    inline=False,
-                )
-            embeds.append(embed)
-
-        await channel.send(
-            content=f"🎉 Добро пожаловать, {member.mention}!",
-            embeds=embeds,
-            allowed_mentions=discord.AllowedMentions(users=[member]),
+        message_chunks = build_welcome_message_chunks(
+            [
+                (f"{LANGUAGE_FLAGS[language]} {LANGUAGE_NAMES[language]}", translated)
+                for language, translated in successful
+            ],
+            max_chars=1800,
         )
+        if not message_chunks:
+            message_chunks = [""]
+
+        for index, chunk in enumerate(message_chunks):
+            content = (
+                f"🎉 Добро пожаловать, {member.mention}!\\n\\n{chunk}".strip()
+                if index == 0
+                else chunk
+            )
+            await channel.send(
+                content=content,
+                allowed_mentions=(
+                    discord.AllowedMentions(users=[member])
+                    if index == 0
+                    else discord.AllowedMentions.none()
+                ),
+            )
         log.info(
             "MULTILINGUAL WELCOME SENT: member=%s guild=%s channel=%s languages=%s",
             member.id,
