@@ -324,6 +324,19 @@ GOOGLE_TRANSLATOR = None
 YANDEX_URL = "https://api.browser.yandex.com/instaserp/translate"
 YANDEX_LOCK = asyncio.Lock()
 YANDEX_LAST_REQUEST_AT = 0.0
+YANDEX_COOLDOWN_UNTIL = 0.0
+try:
+    YANDEX_MIN_REQUEST_INTERVAL = max(
+        0.1, min(5.0, float(os.getenv("YANDEX_MIN_REQUEST_INTERVAL", "0.25")))
+    )
+except (TypeError, ValueError):
+    YANDEX_MIN_REQUEST_INTERVAL = 0.25
+try:
+    YANDEX_COOLDOWN_SECONDS = max(
+        10.0, min(600.0, float(os.getenv("YANDEX_COOLDOWN_SECONDS", "60")))
+    )
+except (TypeError, ValueError):
+    YANDEX_COOLDOWN_SECONDS = 60.0
 
 ENTITY_IMAGE_COOLDOWN_SECONDS = 15
 last_entity_image_at = {}
@@ -1498,7 +1511,10 @@ async def translate_piece(text, source, target):
         params["de"] = MYMEMORY_EMAIL
 
     async with translation_semaphore:
-        async with HTTP_SESSION.get(MYMEMORY_URL, params=params) as response:
+        timeout = aiohttp.ClientTimeout(total=10, connect=4, sock_read=8)
+        async with HTTP_SESSION.get(
+            MYMEMORY_URL, params=params, timeout=timeout
+        ) as response:
             if response.status == 429:
                 raise RuntimeError("MyMemory rate limit reached")
             response.raise_for_status()
@@ -1515,8 +1531,8 @@ async def translate_piece(text, source, target):
 
 
 async def translate_yandex_piece(text, target):
-    """Use Yandex's unofficial browser endpoint. No API key is required."""
-    global YANDEX_LAST_REQUEST_AT
+    """Use Yandex's unofficial browser endpoint with pacing and rate-limit cooldown."""
+    global YANDEX_LAST_REQUEST_AT, YANDEX_COOLDOWN_UNTIL
 
     if HTTP_SESSION is None or HTTP_SESSION.closed:
         raise RuntimeError("HTTP session is not ready")
@@ -1540,21 +1556,34 @@ async def translate_yandex_piece(text, target):
         "Accept": "application/json, text/plain, */*",
     }
 
-    # Serialize requests to this unofficial endpoint and keep a conservative pause.
+    # Avoid a slow queue when Yandex has rate-limited this unofficial endpoint.
+    if time.monotonic() < YANDEX_COOLDOWN_UNTIL:
+        raise RuntimeError("Yandex temporarily paused after a rate limit")
+
     async with YANDEX_LOCK:
-        wait_for = 0.75 - (time.monotonic() - YANDEX_LAST_REQUEST_AT)
+        now = time.monotonic()
+        if now < YANDEX_COOLDOWN_UNTIL:
+            raise RuntimeError("Yandex temporarily paused after a rate limit")
+
+        wait_for = YANDEX_MIN_REQUEST_INTERVAL - (now - YANDEX_LAST_REQUEST_AT)
         if wait_for > 0:
             await asyncio.sleep(wait_for)
         YANDEX_LAST_REQUEST_AT = time.monotonic()
 
+        timeout = aiohttp.ClientTimeout(total=10, connect=4, sock_read=8)
         async with HTTP_SESSION.post(
             YANDEX_URL,
             data=form,
             headers=headers,
             allow_redirects=False,
+            timeout=timeout,
         ) as response:
             if response.status in (403, 429):
-                raise RuntimeError(f"Yandex access limited (HTTP {response.status})")
+                YANDEX_COOLDOWN_UNTIL = time.monotonic() + YANDEX_COOLDOWN_SECONDS
+                raise RuntimeError(
+                    f"Yandex access limited (HTTP {response.status}); "
+                    f"cooling down for {YANDEX_COOLDOWN_SECONDS:g}s"
+                )
             response.raise_for_status()
             data = await response.json(content_type=None)
 
