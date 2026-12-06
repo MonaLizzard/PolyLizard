@@ -1740,7 +1740,7 @@ AI_SETTINGS_FILE = DATA_DIR / "ai_settings.json"
 WELCOME_SETTINGS_FILE = DATA_DIR / "welcome_settings.json"
 WELCOME_DEFAULT_TEXT = (
     "🎉 Добро пожаловать на сервер, {user}! "
-    "Рады видеть тебя среди нас! 🦎\\nТеперь нас {count}."
+    "Рады видеть тебя среди нас! 🦎\nТеперь нас {count}."
 )
 
 
