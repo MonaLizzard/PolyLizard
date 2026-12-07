@@ -15,14 +15,14 @@ A multilingual Discord translation bot written in Python.
 - Optional image lookup for messages mentioning a recognized animal, city, country, or food name. Matching images are posted without a caption.
 - Customizable welcome messages for new members in `🗨️main-chat`, translated into all eight supported languages.
 - One daily community activity: a morning greeting at 09:00 Moscow time, in a randomly selected enabled language.
-- Community activity points: members earn 1 point per message with a photo/video attachment or a YouTube/Facebook link in the three configured media channels; notifications are posted to the activity log channel.
+- Catnip rewards: members earn 1 Catnip per qualifying message with a photo/video attachment or a YouTube/Facebook link in the three configured media channels; notifications are posted to the activity log channel.
 - Administrative slash commands for language settings, channel settings, glossary management, cache clearing, and morning greeting control.
 
-## Community activity points
+## Catnip rewards
 
-The configured International Community server awards 1 activity point for each qualifying message posted in one of the three configured media channels. A message qualifies if it includes at least one photo/video attachment or a YouTube/Facebook link. Multiple attachments or links in the same message still award only one point. Duplicate message events do not award points twice.
+The configured International Community server awards 1 Catnip for each qualifying message posted in one of the three configured media channels. A message qualifies if it includes at least one photo/video attachment or a YouTube/Facebook link. Multiple attachments or links in the same message still award only one point. Duplicate message events do not award points twice.
 
-The bot posts the member, source channel, message link, and awarded points to the activity log channel. Members can use `/activity_points` to check their total. Scores and processed message IDs are stored in `activity_points.json` inside `DATA_DIR`.
+The bot posts the member, source channel, message link, and Catnip earned to the activity log channel. Members can use `/activity_points` to check their Catnip balance. Catnip balances and processed message IDs are stored in `activity_points.json` inside `DATA_DIR`.
 
 ## Welcome messages
 
