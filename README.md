@@ -18,6 +18,18 @@ A multilingual Discord translation bot written in Python.
 - Catnip rewards: members earn 1 Catnip per qualifying message with a photo/video attachment or a YouTube/Facebook link in the three configured media channels; notifications are posted to the activity log channel.
 - Administrative slash commands for language settings, channel settings, glossary management, cache clearing, and morning greeting control.
 
+## PolyLizard Games
+
+On the configured International Community server, the bot creates three game channels if they do not already exist:
+
+- `#rock-paper-scissors`
+- `#tic-tac-toe`
+- `#gecko-hunt`
+
+Gecko Hunt runs automatically at a random interval of 2–6 hours. The bot announces each appearance in the activity log channel, posts a catch button in `#gecko-hunt`, and gives the first successful player 5 Catnip. Each hunt stays open for five minutes. The active round and next scheduled time are persisted in `games_state.json`, so a bot restart does not reset the schedule or an active round. The bot needs **Manage Channels** to create missing game channels, plus permission to send messages and embed links in the game and announcement channels.
+
+Rock-Paper-Scissors and Tic-Tac-Toe channels are provisioned for their upcoming game implementations; Gecko Hunt is the first automated game.
+
 ## Catnip rewards
 
 The configured International Community server awards 1 Catnip for each qualifying message posted in one of the three configured media channels. A message qualifies if it includes at least one photo/video attachment or a YouTube/Facebook link. Multiple attachments or links in the same message still award only one point. Duplicate message events do not award points twice.
