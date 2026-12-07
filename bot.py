@@ -57,6 +57,7 @@ from googletrans import RateLimitError as GoogleRateLimitError
 from ai_assistant import ai_assistant
 from video_generator import VideoGenerationError, generate_video
 from welcome_utils import build_welcome_translations
+from game_utils import resolve_rock_paper_scissors
 from activity_points_utils import (
     qualifies_for_activity_points,
     award_activity_points,
@@ -1919,6 +1920,99 @@ bot = PolyLizardBot(command_prefix="!", intents=intents)
 commands_synced = False
 
 
+class RockPaperScissorsView(discord.ui.View):
+    """Private-choice Rock, Paper, Scissors match between two members."""
+
+    CHOICES = {
+        "rock": ("🪨", "Rock"),
+        "paper": ("📄", "Paper"),
+        "scissors": ("✂️", "Scissors"),
+    }
+
+    def __init__(self, challenger_id: int, opponent_id: int):
+        super().__init__(timeout=180)
+        self.player_ids = {challenger_id, opponent_id}
+        self.choices = {}
+        self.message = None
+        self.challenger_id = challenger_id
+        self.opponent_id = opponent_id
+
+    async def submit_choice(self, interaction: discord.Interaction, choice: str):
+        if interaction.user.id not in self.player_ids:
+            await interaction.response.send_message(
+                "This match is only for the two invited players.", ephemeral=True
+            )
+            return
+        if interaction.user.id in self.choices:
+            await interaction.response.send_message(
+                "You have already made your choice.", ephemeral=True
+            )
+            return
+
+        self.choices[interaction.user.id] = choice
+        emoji, label = self.CHOICES[choice]
+        if len(self.choices) < 2:
+            await interaction.response.send_message(
+                f"Your choice is locked in: {emoji} **{label}**. Waiting for the other player.",
+                ephemeral=True,
+            )
+            return
+
+        first = self.choices[self.challenger_id]
+        second = self.choices[self.opponent_id]
+        outcome = resolve_rock_paper_scissors(first, second)
+        first_label = f"{self.CHOICES[first][0]} {self.CHOICES[first][1]}"
+        second_label = f"{self.CHOICES[second][0]} {self.CHOICES[second][1]}"
+        if outcome == "tie":
+            result = "🤝 It's a tie!"
+        elif outcome == "first":
+            result = f"🏆 <@{self.challenger_id}> wins!"
+        else:
+            result = f"🏆 <@{self.opponent_id}> wins!"
+
+        embed = discord.Embed(
+            title="🪨 Rock, Paper, Scissors — Result",
+            description=(
+                f"<@{self.challenger_id}>: **{first_label}**\n"
+                f"<@{self.opponent_id}>: **{second_label}**\n\n"
+                f"{result}"
+            ),
+            color=0x5865F2,
+        )
+        for child in self.children:
+            child.disabled = True
+        await interaction.response.send_message(
+            "Both choices are in — the result is posted in the game channel!",
+            ephemeral=True,
+        )
+        if self.message is not None:
+            await self.message.edit(embed=embed, view=None)
+        self.stop()
+
+    @discord.ui.button(label="Rock", emoji="🪨", style=discord.ButtonStyle.primary)
+    async def choose_rock(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self.submit_choice(interaction, "rock")
+
+    @discord.ui.button(label="Paper", emoji="📄", style=discord.ButtonStyle.primary)
+    async def choose_paper(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self.submit_choice(interaction, "paper")
+
+    @discord.ui.button(label="Scissors", emoji="✂️", style=discord.ButtonStyle.primary)
+    async def choose_scissors(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self.submit_choice(interaction, "scissors")
+
+    async def on_timeout(self):
+        for child in self.children:
+            child.disabled = True
+        if self.message is not None:
+            try:
+                await self.message.edit(
+                    content="⏰ This Rock, Paper, Scissors match expired.", view=None
+                )
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                log.warning("Could not close expired Rock, Paper, Scissors match")
+
+
 class GeckoHuntView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
@@ -2728,6 +2822,41 @@ async def start_gecko_hunt():
     )
     log.info("GECKO HUNT STARTED: round=%s channel=%s", round_id, channel.id)
     return True
+
+
+@bot.tree.command(
+    name="rps",
+    description="Challenge another member to Rock, Paper, Scissors",
+)
+@app_commands.guild_only()
+@app_commands.describe(opponent="The member you want to challenge")
+async def rock_paper_scissors(interaction: discord.Interaction, opponent: discord.Member):
+    channel_id = games_state.get("channels", {}).get("rock_paper_scissors")
+    if not channel_id or interaction.channel_id != int(channel_id):
+        await interaction.response.send_message(
+            "Please play Rock, Paper, Scissors in #rock-paper-scissors.",
+            ephemeral=True,
+        )
+        return
+    if opponent.bot or opponent.id == interaction.user.id:
+        await interaction.response.send_message(
+            "Choose another human member as your opponent.", ephemeral=True
+        )
+        return
+
+    view = RockPaperScissorsView(interaction.user.id, opponent.id)
+    embed = discord.Embed(
+        title="🪨 Rock, Paper, Scissors!",
+        description=(
+            f"{interaction.user.mention} challenged {opponent.mention}!\n\n"
+            "Only the two invited players can use the buttons. "
+            "Choose privately — choices are revealed when both players have selected.\n"
+            "The match expires after 3 minutes."
+        ),
+        color=0x5865F2,
+    )
+    await interaction.response.send_message(embed=embed, view=view)
+    view.message = await interaction.original_response()
 
 
 @bot.tree.command(
