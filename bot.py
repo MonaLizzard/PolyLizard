@@ -2227,12 +2227,17 @@ class GamePlayerSelectView(discord.ui.View):
             color=0x5865F2,
         )
         await interaction.response.send_message(
-            content=f"<@{opponent.id}>",
-            embed=embed,
-            view=invitation,
-            allowed_mentions=discord.AllowedMentions(users=True),
+            f"Invitation sent to {opponent.mention}.", ephemeral=True
         )
-        invitation.message = await interaction.original_response()
+        if isinstance(interaction.channel, discord.TextChannel):
+            invitation.message = await interaction.channel.send(
+                content=f"<@{opponent.id}>",
+                embed=embed,
+                view=invitation,
+                allowed_mentions=discord.AllowedMentions(users=True),
+            )
+        else:
+            log.warning("Game invitation could not be posted outside a text channel")
         self.stop()
 
 
