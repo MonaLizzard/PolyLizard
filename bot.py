@@ -57,7 +57,11 @@ from googletrans import RateLimitError as GoogleRateLimitError
 from ai_assistant import ai_assistant
 from video_generator import VideoGenerationError, generate_video
 from welcome_utils import build_welcome_translations
-from activity_points_utils import qualifies_for_activity_points, award_activity_points
+from activity_points_utils import (
+    qualifies_for_activity_points,
+    award_activity_points,
+    catnip_plant_emojis,
+)
 
 
 TOKEN = os.getenv("DISCORD_BOT_TOKEN") or os.getenv("DISCORD_TOKEN")
@@ -264,7 +268,7 @@ async def process_activity_points(message: discord.Message):
         await log_channel.send(
             f"🐾 {message.author.mention} shared a post in {message.channel.mention}.\n"
             f"[View post]({message.jump_url})\n"
-            f"**+{points_added} Catnip** · Balance: **{total} Catnip**",
+            f"**+{points_added} Catnip** · Balance: **{total} Catnip** {catnip_plant_emojis(total)}",
             allowed_mentions=discord.AllowedMentions.none(),
         )
         log.info(
