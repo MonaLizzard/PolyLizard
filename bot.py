@@ -313,7 +313,7 @@ async def process_activity_points(message: discord.Message):
         bonus_text = ""
         if task_bonuses:
             labels = {"photo": "photo task", "video": "video task", "social_link": "social link task"}
-            bonus_text = "\\n" + "\\n".join(
+            bonus_text = "\n" + "\n".join(
                 f"🎯 Daily {labels[key]} completed: **+{amount} bonus Catnip**"
                 for key, amount in task_bonuses
             )
