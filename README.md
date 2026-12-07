@@ -35,7 +35,7 @@ Rock-Paper-Scissors and Tic-Tac-Toe channels are provisioned for their upcoming 
 The configured International Community server awards 1 Catnip for each qualifying message posted in one of the three configured media channels. A message qualifies if it includes at least one photo/video attachment or a YouTube/Facebook link. Multiple attachments or links in the same message still award only one point. Duplicate message events do not award points twice.
 
 The bot posts the member, source channel, message link, and Catnip earned to the activity log channel. Members can use `/activity_points` to check their Catnip balance. Catnip balances and processed message IDs are stored in `activity_points.json` inside `DATA_DIR`.
-`/activity_top` shows the server's top 10 Catnip earners.
+`/activity_top` shows the server's top 10 Catnip earners. `/activity_history` shows each member their 10 most recent Catnip awards, including the reason, source channel when available, and relative time. New awards are recorded in a bounded history (up to 5,000 entries) in `activity_points.json`; existing balances remain intact.
 
 ## Welcome messages
 
