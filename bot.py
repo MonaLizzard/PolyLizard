@@ -234,6 +234,8 @@ if not isinstance(games_state.get("channels"), dict):
     games_state["channels"] = {}
 if not isinstance(games_state.get("gecko_hunt"), dict):
     games_state["gecko_hunt"] = {}
+if not isinstance(games_state.get("lobby_messages"), dict):
+    games_state["lobby_messages"] = {}
 
 def save_games_state():
     write_json_atomic(
