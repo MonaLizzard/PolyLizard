@@ -14,13 +14,8 @@ A multilingual Discord translation bot written in Python.
 - Translation cache with persistent storage.
 - Optional image lookup for messages mentioning a recognized animal, city, country, or food name. Matching images are posted without a caption.
 - Customizable welcome messages for new members in `🗨️main-chat`, translated into all eight supported languages.
-- Daily community activities (Moscow time):
-  - 09:00 — morning greeting
-  - 12:00 — word of the day
-  - 15:00 — question of the day
-  - 20:45 — funny animal picture
-  - 21:00 — country of the day
-- Administrative slash commands for language settings, channel settings, glossary management, cache clearing, and community activities.
+- One daily community activity: a morning greeting at 09:00 Moscow time, in a randomly selected enabled language.
+- Administrative slash commands for language settings, channel settings, glossary management, cache clearing, and morning greeting control.
 
 ## Welcome messages
 
