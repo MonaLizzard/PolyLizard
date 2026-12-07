@@ -2227,8 +2227,8 @@ async def community_status(interaction: discord.Interaction):
         channel_id = settings.get("channel_id")
         channel_text = f"<#{channel_id}>" if channel_id else "канал не выбран"
         answer = (
-            "🌅 **Утреннее приветствие: включено**\\n"
-            f"Канал: {channel_text}\\n"
+            "🌅 **Утреннее приветствие: включено**\n"
+            f"Канал: {channel_text}\n"
             "Расписание: ежедневно в 09:00 МСК."
         )
     else:
