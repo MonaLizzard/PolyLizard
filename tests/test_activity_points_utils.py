@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 from activity_points_utils import (
     award_activity_points,
+    catnip_plant_emojis,
     qualifies_for_activity_points,
 )
 
@@ -51,6 +52,14 @@ class ActivityPointsTests(unittest.TestCase):
         self.assertEqual(award_activity_points(data, 10, 20, 30), 1)
         self.assertEqual(award_activity_points(data, 10, 20, 30), 0)
         self.assertEqual(data["points"]["10"]["20"], 1)
+
+    def test_catnip_plant_indicator_scales_with_balance(self):
+        self.assertEqual(catnip_plant_emojis(0), "")
+        self.assertEqual(catnip_plant_emojis(1), "🪴")
+        self.assertEqual(catnip_plant_emojis(10), "🪴🪴")
+        self.assertEqual(catnip_plant_emojis(25), "🪴" * 5)
+        self.assertEqual(catnip_plant_emojis(100), "🪴" * 10)
+        self.assertEqual(catnip_plant_emojis(1000), "🪴" * 10)
 
     def test_points_are_separate_per_guild_and_user(self):
         data = {}
