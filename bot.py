@@ -61,6 +61,9 @@ from activity_points_utils import (
     qualifies_for_activity_points,
     award_activity_points,
     catnip_plant_emojis,
+    get_daily_task_matches,
+    claim_daily_task,
+    DAILY_TASKS,
 )
 
 
@@ -246,6 +249,8 @@ if not isinstance(activity_points_data.get("processed_messages"), list):
     activity_points_data["processed_messages"] = []
 if not isinstance(activity_points_data.get("history"), list):
     activity_points_data["history"] = []
+if not isinstance(activity_points_data.get("daily_tasks"), dict):
+    activity_points_data["daily_tasks"] = {}
 
 
 def save_activity_points():
@@ -284,6 +289,16 @@ async def process_activity_points(message: discord.Message):
     if not points_added:
         return
 
+    day_key = datetime.now(ZoneInfo("Europe/Moscow")).date().isoformat()
+    task_bonuses = []
+    for task_key in get_daily_task_matches(message.content, message.attachments):
+        bonus = claim_daily_task(
+            activity_points_data, message.guild.id, message.author.id,
+            task_key, day_key, source_channel_id=message.channel.id,
+        )
+        if bonus:
+            task_bonuses.append((task_key, bonus))
+
     save_activity_points()
     total = activity_points_data["points"][str(message.guild.id)][str(message.author.id)]
 
@@ -295,9 +310,17 @@ async def process_activity_points(message: discord.Message):
             log.warning("Activity log channel %s is not a text channel", ACTIVITY_LOG_CHANNEL_ID)
             return
 
+        bonus_text = ""
+        if task_bonuses:
+            labels = {"photo": "photo task", "video": "video task", "social_link": "social link task"}
+            bonus_text = "\\n" + "\\n".join(
+                f"🎯 Daily {labels[key]} completed: **+{amount} bonus Catnip**"
+                for key, amount in task_bonuses
+            )
         await log_channel.send(
             f"🐾 {message.author.mention} shared a post in {message.channel.mention}.\n"
-            f"**+{points_added} Catnip** · Balance: **{total} Catnip** {catnip_plant_emojis(total)}",
+            f"**+{points_added} Catnip** · Balance: **{total} Catnip** {catnip_plant_emojis(total)}"
+            f"{bonus_text}",
             allowed_mentions=discord.AllowedMentions.none(),
         )
         log.info(
@@ -2349,6 +2372,26 @@ async def community_activities_loop():
 @community_activities_loop.before_loop
 async def before_community_activities_loop():
     await bot.wait_until_ready()
+
+
+@bot.tree.command(
+    name="daily_tasks",
+    description="Check your daily Catnip tasks and progress",
+)
+@app_commands.guild_only()
+async def daily_tasks(interaction: discord.Interaction):
+    day_key = datetime.now(ZoneInfo("Europe/Moscow")).date().isoformat()
+    day_data = activity_points_data.get("daily_tasks", {}).get(day_key, {})
+    user_data = day_data.get(str(interaction.guild_id), {}).get(str(interaction.user.id), {})
+    lines = []
+    for key, task in DAILY_TASKS.items():
+        completed = key in user_data
+        mark = "✅" if completed else "⬜"
+        lines.append(f"{mark} **{task['label']}** — +{task['reward']} Catnip" + (" · completed" if completed else " · not completed"))
+    await interaction.response.send_message(
+        "🎯 **Your daily Catnip tasks** (reset at 00:00 Moscow time)\n\n" + "\n".join(lines),
+        ephemeral=True,
+    )
 
 
 @bot.tree.command(
