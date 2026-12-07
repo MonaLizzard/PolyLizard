@@ -3254,11 +3254,27 @@ async def process_message(message: discord.Message, is_edit=False):
 
             if translated_message is None:
                 if index == 0 and not updated_ids:
-                    translated_message = await message.reply(
-                        embeds=embeds,
-                        mention_author=False,
-                        allowed_mentions=discord.AllowedMentions.none(),
-                    )
+                    try:
+                        translated_message = await message.reply(
+                            embeds=embeds,
+                            mention_author=False,
+                            allowed_mentions=discord.AllowedMentions.none(),
+                        )
+                    except discord.HTTPException as error:
+                        # The source message can disappear between processing
+                        # and sending (for example, when a user deletes it).
+                        # Discord rejects a reply reference to a missing message.
+                        if error.code != 50035:
+                            raise
+                        log.warning(
+                            "Source message %s is unavailable for reply; "
+                            "sending translation without a reply reference",
+                            message.id,
+                        )
+                        translated_message = await message.channel.send(
+                            embeds=embeds,
+                            allowed_mentions=discord.AllowedMentions.none(),
+                        )
                 else:
                     translated_message = await message.channel.send(
                         embeds=embeds,
