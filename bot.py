@@ -2553,6 +2553,9 @@ async def start_gecko_hunt():
         "channel_id": str(channel.id),
         "started_at": now,
         "expires_at": now + GECKO_HUNT_DURATION,
+        "scheduled_at": now + GECKO_HUNT_DURATION + random.randint(
+            GECKO_HUNT_MIN_DELAY, GECKO_HUNT_MAX_DELAY
+        ),
         "winner_id": None,
         "message_id": None,
     }
@@ -2615,10 +2618,6 @@ async def gecko_hunt_scheduler():
     if now >= float(scheduled_at):
         started = await start_gecko_hunt()
         if started:
-            game = games_state["gecko_hunt"]
-            game["next_hunt_after"] = time.time() + random.randint(
-                GECKO_HUNT_MIN_DELAY, GECKO_HUNT_MAX_DELAY
-            )
             save_games_state()
 
 
