@@ -2099,380 +2099,8 @@ async def translation_cache_clear(interaction: discord.Interaction):
         ephemeral=True,
     )
 
-# Временная глобальная пауза ежедневных активностей.
-COMMUNITY_ACTIVITIES_PAUSED = False
-
-COMMUNITY_SCHEDULE = {    "morning": (9, 0),
-    "word": (12, 0),
-    "question": (15, 0),
-    "animal": (20, 45),
-    "country": (21, 0),
-}
-
-WIKIMEDIA_COMMONS_API = "https://commons.wikimedia.org/w/api.php"
-
-COMMUNITY_WORDS = [
-    ("уют", "Чувство тепла, спокойствия и защищённости."),
-    ("любознательность", "Желание узнавать новое и задавать вопросы."),
-    ("вдохновение", "Состояние, когда появляется желание создавать что-то новое."),
-    ("путешествие", "Поездка в новые места и знакомство с ними."),
-    ("дружелюбие", "Доброе и открытое отношение к окружающим."),
-    ("мелодия", "Последовательность звуков, которая воспринимается как музыкальная тема."),
-    ("необычный", "Такой, который отличается от привычного или ожидаемого."),
-    ("бережно", "Аккуратно, заботливо, стараясь не повредить."),
-    ("сокровище", "Что-то очень ценное, важное или дорогое."),
-    ("впечатление", "Чувство или мысль, которые остаются после события или встречи."),
-]
-
-COMMUNITY_QUESTIONS = [
-    "Какую страну вы мечтаете посетить и почему?",
-    "Какое блюдо из вашей страны стоит попробовать каждому?",
-    "Какой язык вам хотелось бы выучить следующим?",
-    "Какую музыку вы обычно слушаете во время отдыха?",
-    "Как выглядит ваш идеальный выходной?",
-    "Какую книгу, игру или фильм вы могли бы посоветовать другим?",
-    "Какой интересный факт о вашем городе знают не все?",
-    "Если бы можно было на день освоить любой навык, что бы вы выбрали?",
-    "Какой праздник или традицию вашей культуры вы особенно любите?",
-    "Что помогает вам быстро поднять настроение?",
-]
-
-COMMUNITY_COUNTRIES = [
-    ("Япония", "В Японии есть традиция ханами — любование цветущей сакурой весной."),
-    ("Италия", "Италия известна региональным разнообразием кухни: рецепты заметно отличаются от региона к региону."),
-    ("Нидерланды", "В Нидерландах велосипеды — привычная часть повседневных поездок во многих городах."),
-    ("Бразилия", "Бразилия — крупнейшая по площади страна Южной Америки; на её территории находится большая часть Амазонии."),
-    ("Египет", "Египет соединяет Африку и Азию через Синайский полуостров, а Нил исторически играл важную роль в жизни страны."),
-    ("Индия", "Индия отличается большим языковым и культурным разнообразием."),
-    ("Финляндия", "В Финляндии культура сауны считается важной частью отдыха и повседневной жизни."),
-    ("Мексика", "В Мексике находится древний город Теотиуакан, известный монументальными пирамидами."),
-    ("Греция", "Греция состоит из тысяч островов и островков, хотя населены далеко не все из них."),
-    ("Новая Зеландия", "Новая Зеландия известна уникальной природой и птицей киви, ставшей одним из символов страны."),
-]
-
-REST_COUNTRIES_URL = "https://restcountries.com/v3.1/all"
-WIKIDATA_QUERY_URL = "https://query.wikidata.org/sparql"
-COUNTRY_CACHE_FILE = Path(
-    os.getenv("COUNTRY_CACHE_FILE", str(DATA_DIR / "country_data_cache.json"))
-)
-COUNTRY_CACHE_TTL = 7 * 24 * 60 * 60
-WIKIDATA_CACHE_TTL = 30 * 24 * 60 * 60
-
-
-def load_country_cache():
-    return read_json_dict(
-        COUNTRY_CACHE_FILE, log, "Could not read country data cache"
-    )
-
-
-country_data_cache = load_country_cache()
-
-
-def save_country_cache():
-    write_json_atomic(
-        COUNTRY_CACHE_FILE, country_data_cache, log,
-        "Could not save country data cache",
-    )
-
-
-
-def country_flag(cca2):
-    if not isinstance(cca2, str) or len(cca2) != 2 or not cca2.isalpha():
-        return "🌍"
-    return "".join(chr(0x1F1E6 + ord(char.upper()) - ord("A")) for char in cca2)
-
-
-async def fetch_rest_countries():
-    cached = country_data_cache.get("countries", {})
-    fetched_at = cached.get("fetched_at", 0) if isinstance(cached, dict) else 0
-    countries = cached.get("items") if isinstance(cached, dict) else None
-    if (
-        isinstance(countries, list)
-        and countries
-        and time.time() - fetched_at < COUNTRY_CACHE_TTL
-    ):
-        return countries
-
-    if HTTP_SESSION is None or HTTP_SESSION.closed:
-        raise RuntimeError("HTTP session is not ready")
-
-    params = {
-        "fields": (
-            "name,cca2,capital,region,subregion,languages,"
-            "currencies,population,translations"
-        )
-    }
-    async with HTTP_SESSION.get(REST_COUNTRIES_URL, params=params) as response:
-        response.raise_for_status()
-        data = await response.json(content_type=None)
-
-    if not isinstance(data, list) or not data:
-        raise RuntimeError("REST Countries returned an empty country list")
-
-    countries = [
-        item for item in data
-        if isinstance(item, dict)
-        and isinstance(item.get("cca2"), str)
-        and isinstance(item.get("name"), dict)
-    ]
-    countries.sort(
-        key=lambda item: item.get("name", {}).get("common", "").casefold()
-    )
-    if not countries:
-        raise RuntimeError("REST Countries returned no usable countries")
-
-    country_data_cache["countries"] = {
-        "fetched_at": time.time(),
-        "items": countries,
-    }
-    save_country_cache()
-    log.info("REST Countries cache refreshed: %s countries", len(countries))
-    return countries
-
-
-async def fetch_wikidata_country_details(country_code):
-    cached = country_data_cache.setdefault("wikidata", {}).get(country_code, {})
-    fetched_at = cached.get("fetched_at", 0) if isinstance(cached, dict) else 0
-    sites = cached.get("unesco_sites", []) if isinstance(cached, dict) else []
-    if (
-        isinstance(sites, list)
-        and time.time() - fetched_at < WIKIDATA_CACHE_TTL
-    ):
-        return sites
-
-    if HTTP_SESSION is None or HTTP_SESSION.closed:
-        raise RuntimeError("HTTP session is not ready")
-
-    sparql = f"""
-    SELECT ?siteLabel ?siteDescription WHERE {{
-      ?country wdt:P297 "{country_code}".
-      OPTIONAL {{
-        ?site wdt:P17 ?country;
-              wdt:P1435 wd:Q9259.
-        OPTIONAL {{
-          ?site schema:description ?siteDescription.
-          FILTER(LANG(?siteDescription) = "ru" || LANG(?siteDescription) = "en")
-        }}
-      }}
-      SERVICE wikibase:label {{ bd:serviceParam wikibase:language "ru,en". }}
-    }}
-    LIMIT 3
-    """
-    headers = {
-        "Accept": "application/sparql-results+json",
-        "User-Agent": "PolyLizard/1.0 (Discord community bot)",
-    }
-    async with HTTP_SESSION.get(
-        WIKIDATA_QUERY_URL,
-        params={"query": sparql, "format": "json"},
-        headers=headers,
-        timeout=aiohttp.ClientTimeout(total=15),
-    ) as response:
-        response.raise_for_status()
-        data = await response.json(content_type=None)
-
-    bindings = data.get("results", {}).get("bindings", [])
-    sites = []
-    seen = set()
-    for item in bindings:
-        label = item.get("siteLabel", {}).get("value", "").strip()
-        description = item.get("siteDescription", {}).get("value", "").strip()
-        if label and label not in seen:
-            seen.add(label)
-            sites.append({"name": label, "description": description})
-
-    country_data_cache.setdefault("wikidata", {})[country_code] = {
-        "fetched_at": time.time(),
-        "unesco_sites": sites,
-    }
-    save_country_cache()
-    log.info("Wikidata details loaded for %s: %s UNESCO sites", country_code, len(sites))
-    return sites
-
-
-async def community_country_text(today):
-    try:
-        countries = await fetch_rest_countries()
-        country = countries[today.toordinal() % len(countries)]
-        name_data = country.get("name", {})
-        translations = country.get("translations", {})
-        russian_name = translations.get("rus", {}).get("common")
-        name = russian_name or name_data.get("common") or "Неизвестная страна"
-        code = country.get("cca2", "")
-        capital = ", ".join(country.get("capital") or []) or "не указана"
-        region = country.get("region") or "не указан"
-        subregion = country.get("subregion")
-        languages = country.get("languages") or {}
-        language_text = ", ".join(languages.values()) or "не указаны"
-        currencies = country.get("currencies") or {}
-        currency_names = [
-            value.get("name")
-            for value in currencies.values()
-            if isinstance(value, dict) and value.get("name")
-        ]
-        currency_text = ", ".join(currency_names) or "не указана"
-        population = country.get("population")
-        population_text = (
-            f"{population:,}".replace(",", " ")
-            if isinstance(population, int)
-            else "нет данных"
-        )
-
-        lines = [
-            f"{country_flag(code)} **Страна дня: {name}**",
-            f"🏙️ Столица: {capital}",
-            f"🧭 Регион: {region}" + (f" · {subregion}" if subregion else ""),
-            f"🗣️ Языки: {language_text}",
-            f"💱 Валюта: {currency_text}",
-            f"👥 Население: {population_text}",
-        ]
-
-        try:
-            sites = await fetch_wikidata_country_details(code)
-            if sites:
-                lines.append("🏛️ **Объекты Всемирного наследия ЮНЕСКО:**")
-                for site in sites[:2]:
-                    detail = f" — {site['description']}" if site.get("description") else ""
-                    lines.append(f"• {site['name']}{detail}")
-        except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError, ValueError) as error:
-            log.warning("Wikidata lookup failed for %s: %s", code, error)
-
-        lines.append("Источники: REST Countries · Wikidata")
-        return "\n".join(lines)
-
-    except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError, ValueError) as error:
-        log.warning("REST Countries lookup failed: %s; using built-in country facts", error)
-        country, fact = COMMUNITY_COUNTRIES[today.toordinal() % len(COMMUNITY_COUNTRIES)]
-        return f"🌍 **Страна дня: {country}**\n{fact}\nИсточник: резервная подборка PolyLizard"
-
-
-DICTIONARY_API_URL = "https://api.dictionaryapi.dev/api/v2/entries/ru"
-DICTIONARY_CACHE_TTL = 30 * 24 * 60 * 60
-
-WIKIDATA_QUESTION_CLASSES = [
-    ("Q571", "книге"),
-    ("Q11424", "фильме"),
-    ("Q7366", "песне"),
-    ("Q515", "городе"),
-    ("Q6256", "стране"),
-    ("Q8502", "горе"),
-    ("Q4022", "реке"),
-    ("Q41176", "здании"),
-    ("Q1004", "картине"),
-]
-
-
-async def community_word_text(today):
-    word, fallback_definition = COMMUNITY_WORDS[today.toordinal() % len(COMMUNITY_WORDS)]
-    dictionary_cache = country_data_cache.setdefault("dictionary", {})
-    cached = dictionary_cache.get(word, {})
-    fetched_at = cached.get("fetched_at", 0) if isinstance(cached, dict) else 0
-    definition = cached.get("definition") if isinstance(cached, dict) else None
-    external_definition = bool(definition)
-
-    if not definition or time.time() - fetched_at >= DICTIONARY_CACHE_TTL:
-        if HTTP_SESSION is not None and not HTTP_SESSION.closed:
-            try:
-                url = f"{DICTIONARY_API_URL}/{quote(word, safe='')}"
-                async with HTTP_SESSION.get(
-                    url,
-                    headers={"User-Agent": "PolyLizard/1.0 (Discord community bot)"},
-                    timeout=aiohttp.ClientTimeout(total=12),
-                ) as response:
-                    response.raise_for_status()
-                    data = await response.json(content_type=None)
-
-                definitions = []
-                if isinstance(data, list):
-                    for entry in data:
-                        for meaning in entry.get("meanings", []):
-                            for item in meaning.get("definitions", []):
-                                value = item.get("definition", "").strip()
-                                if value and value not in definitions:
-                                    definitions.append(value)
-                if definitions:
-                    definition = definitions[0][:450]
-                    external_definition = True
-                    dictionary_cache[word] = {
-                        "fetched_at": time.time(),
-                        "definition": definition,
-                    }
-                    save_country_cache()
-            except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as error:
-                log.warning("Dictionary lookup failed for '%s': %s", word, error)
-
-    definition = definition or fallback_definition
-    source = (
-        "Источник: Wiktionary через Free Dictionary API"
-        if external_definition
-        else "Источник: резервная подборка PolyLizard"
-    )
-    return f"🗣️ **Слово дня: {word}**\n{definition}\n{source}"
-
-
-async def community_question_text(today):
-    questions_cache = country_data_cache.setdefault("community_questions", {})
-    day_key = today.isoformat()
-    cached = questions_cache.get(day_key)
-    if isinstance(cached, dict) and cached.get("question"):
-        return cached["question"]
-
-    class_id, _ = random.choice(WIKIDATA_QUESTION_CLASSES)
-    sparql = f"""
-    SELECT ?label ?description WHERE {{
-      ?item wdt:P31 wd:{class_id};
-            rdfs:label ?label.
-      FILTER(LANG(?label) = "ru")
-      OPTIONAL {{
-        ?item schema:description ?description.
-        FILTER(LANG(?description) = "ru")
-      }}
-      FILTER(STRLEN(STR(?label)) > 2 && STRLEN(STR(?label)) < 65)
-    }}
-    ORDER BY RAND()
-    LIMIT 1
-    """
-    try:
-        if HTTP_SESSION is None or HTTP_SESSION.closed:
-            raise RuntimeError("HTTP session is not ready")
-
-        headers = {
-            "Accept": "application/sparql-results+json",
-            "User-Agent": "PolyLizard/1.0 (Discord community bot)",
-        }
-        async with HTTP_SESSION.get(
-            WIKIDATA_QUERY_URL,
-            params={"query": sparql, "format": "json"},
-            headers=headers,
-            timeout=aiohttp.ClientTimeout(total=18),
-        ) as response:
-            response.raise_for_status()
-            data = await response.json(content_type=None)
-
-        bindings = data.get("results", {}).get("bindings", [])
-        if bindings:
-            item = bindings[0]
-            label = item.get("label", {}).get("value", "").strip()
-            description = item.get("description", {}).get("value", "").strip()
-            if label:
-                topic = f"**{label}**"
-                if description:
-                    topic += f" — {description[:220]}"
-                question = (
-                    f"💬 **Вопрос дня**\n"
-                    f"Тема сегодня — {topic}\n"
-                    f"Что вам известно об этом? Что было бы интересно узнать?"
-                    f"\nИсточник темы: Wikidata"
-                )
-                questions_cache[day_key] = {"question": question}
-                save_country_cache()
-                return question
-
-        raise ValueError("Wikidata returned no Russian topic")
-    except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError, ValueError) as error:
-        log.warning("Wikidata question lookup failed: %s; using built-in question", error)
-        question = COMMUNITY_QUESTIONS[today.toordinal() % len(COMMUNITY_QUESTIONS)]
-        return f"💬 **Вопрос дня**\n{question}\nИсточник: резервная подборка PolyLizard"
+# Only the morning greeting remains as a scheduled community activity.
+COMMUNITY_SCHEDULE = {"morning": (9, 0)}
 
 
 def save_community_settings():
@@ -2482,224 +2110,62 @@ def save_community_settings():
     )
 
 
-
-def community_daily_text(activity, today):
-    index = today.toordinal()
-    if activity == "word":
-        word, definition = COMMUNITY_WORDS[index % len(COMMUNITY_WORDS)]
-        return f"🗣️ **Слово дня: {word}**\n{definition}"
-    if activity == "question":
-        question = COMMUNITY_QUESTIONS[index % len(COMMUNITY_QUESTIONS)]
-        return f"💬 **Вопрос дня**\n{question}"
-    if activity == "country":
-        country, fact = COMMUNITY_COUNTRIES[index % len(COMMUNITY_COUNTRIES)]
-        return f"🌍 **Страна дня: {country}**\n{fact}"
-    raise ValueError(f"Unknown community activity: {activity}")
-
-
-async def build_community_translations(text, guild_key):
-    enabled = [
-        code for code in preferences.get(guild_key, [])
-        if code in SUPPORTED_CODES
-    ]
-    if not enabled:
-        return text
-
-    async def translate_target(target):
-        if target == "ru":
-            return target, text
-        try:
-            translated, _ = await translate_message(
-                text, target, "ru", _translate_plain_text, guild_id=int(guild_key)
-            )
-            return target, translated
-        except Exception as error:
-            log.warning("Community post translation failed (ru -> %s): %s", target, error)
-            return target, None
-
-    results = await asyncio.gather(*(translate_target(code) for code in sorted(enabled)))
-    lines = []
-    for language, translated in results:
-        if translated:
-            lines.append(f"{LANGUAGE_FLAGS.get(language, '🌐')} {translated}")
-    return "\n".join(lines) if lines else text
-
-
-async def send_community_post(channel, content):
-    chunks = []
-    remaining = content.strip()
-    while remaining:
-        if len(remaining) <= 1900:
-            chunks.append(remaining)
-            break
-        split_at = remaining.rfind("\n", 0, 1900)
-        if split_at < 500:
-            split_at = remaining.rfind(" ", 0, 1900)
-        if split_at < 1:
-            split_at = 1900
-        chunks.append(remaining[:split_at].rstrip())
-        remaining = remaining[split_at:].lstrip()
-    for chunk in chunks:
-        await channel.send(
-            chunk,
-            allowed_mentions=discord.AllowedMentions.none(),
-        )
-
-
-async def fetch_funny_animal_post(settings):
-    """Find a funny animal photo on Wikimedia Commons using its public API."""
-    if HTTP_SESSION is None or HTTP_SESSION.closed:
-        raise RuntimeError("HTTP session is unavailable")
-
-    # Search specifically for humorous animal photos, not generic animal images.
-    search_queries = ["funny animal", "funny cats", "funny dogs", "silly animals"]
-    random.shuffle(search_queries)
-    headers = {
-        "User-Agent": "PolyLizardDiscordBot/1.0 (daily funny animal picture)"
-    }
-    candidates = []
-    used_query = None
-    for search_query in search_queries:
-        params = {
-            "action": "query",
-            "generator": "search",
-            "gsrsearch": search_query,
-            "gsrnamespace": 6,
-            "gsrlimit": 50,
-            "prop": "imageinfo",
-            "iiprop": "url|mime",
-            "iiurlwidth": 1200,
-            "format": "json",
-            "formatversion": 2,
-        }
-        try:
-            async with HTTP_SESSION.get(
-                WIKIMEDIA_COMMONS_API,
-                params=params,
-                headers=headers,
-                timeout=aiohttp.ClientTimeout(total=20),
-            ) as response:
-                response.raise_for_status()
-                payload = await response.json(content_type=None)
-        except (aiohttp.ClientError, asyncio.TimeoutError):
-            log.exception("Wikimedia Commons search failed for %r", search_query)
-            continue
-
-        pages = payload.get("query", {}).get("pages", [])
-        if isinstance(pages, dict):
-            pages = list(pages.values())
-        for page in pages:
-            title = page.get("title", "")
-            image_info = (page.get("imageinfo") or [{}])[0]
-            mime = image_info.get("mime", "")
-            image_url = image_info.get("thumburl") or image_info.get("url", "")
-            if (
-                mime.startswith("image/")
-                and mime != "image/svg+xml"
-                and image_url.startswith("https://")
-                and title.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".gif"))
-            ):
-                candidates.append({
-                    "title": title.removeprefix("File:"),
-                    "image_url": image_url,
-                    "page_url": "https://commons.wikimedia.org/wiki/" + quote(title.replace(" ", "_")),
-                })
-        if candidates:
-            used_query = search_query
-            break
-
-    if not candidates:
-        raise RuntimeError("Wikimedia Commons returned no suitable funny animal photos")
-
-    previous_ids = set(settings.get("recent_animal_post_ids", []))
-    fresh = [item for item in candidates if item["page_url"] not in previous_ids]
-    selected = random.choice(fresh or candidates)
-    recent_ids = list(previous_ids)
-    recent_ids.append(selected["page_url"])
-    settings["recent_animal_post_ids"] = recent_ids[-30:]
-    log.info("ANIMAL IMAGE FOUND: source=Wikimedia Commons query=%r title=%r", used_query, selected["title"])
-    return {
-        "title": selected["title"][:250],
-        "image_url": selected["image_url"],
-        "permalink": selected["page_url"],
-        "author": "PolyLizard",
-        "subreddit": "Wikimedia Commons",
-    }
-
-async def publish_community_activity(guild_key, settings, activity, today):
+async def publish_morning_greeting(guild_key, settings):
     channel_id = settings.get("channel_id")
     try:
         channel = bot.get_channel(int(channel_id)) if channel_id else None
         if channel is None and channel_id:
             channel = await bot.fetch_channel(int(channel_id))
     except (TypeError, ValueError, discord.NotFound, discord.Forbidden, discord.HTTPException):
-        log.warning("Community channel unavailable for guild %s", guild_key)
+        log.warning("Morning greeting channel unavailable for guild %s", guild_key)
         return False
 
     if not isinstance(channel, discord.TextChannel):
-        log.warning("Community target is not a text channel for guild %s", guild_key)
+        log.warning("Morning greeting target is not a text channel for guild %s", guild_key)
         return False
+
+    enabled = [
+        code for code in preferences.get(guild_key, [])
+        if code in MORNING_GREETINGS
+    ]
+    language = random.choice(enabled or list(MORNING_GREETINGS))
+    content = f"{LANGUAGE_FLAGS.get(language, '🌐')} {MORNING_GREETINGS[language]}"
 
     try:
-        if activity == "animal":
-            post = await fetch_funny_animal_post(settings)
-            embed = discord.Embed(
-                title=f"🐾 Улыбка дня: {post['title']}",
-                color=discord.Color.blurple(),
-            )
-            embed.set_image(url=post["image_url"])
-            await channel.send(embed=embed)
-            return True
-
-        if activity == "morning":
-            enabled = [
-                code for code in preferences.get(guild_key, [])
-                if code in MORNING_GREETINGS
-            ]
-            language = random.choice(enabled or list(MORNING_GREETINGS))
-            content = f"{LANGUAGE_FLAGS.get(language, '🌐')} {MORNING_GREETINGS[language]}"
-        else:
-            if activity == "country":
-                base_text = await community_country_text(today)
-            elif activity == "word":
-                base_text = await community_word_text(today)
-            elif activity == "question":
-                base_text = await community_question_text(today)
-            else:
-                base_text = community_daily_text(activity, today)
-            content = await build_community_translations(base_text, guild_key)
-
-        await send_community_post(channel, content)
+        await channel.send(
+            content,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+        log.info(
+            "MORNING GREETING SENT: guild=%s channel=%s language=%s",
+            guild_key,
+            channel.id,
+            language,
+        )
         return True
     except (discord.Forbidden, discord.HTTPException, OSError):
-        log.exception("Could not publish community activity %s for guild %s", activity, guild_key)
-        return False
-    except Exception:
-        log.exception("Unexpected error publishing community activity %s for guild %s", activity, guild_key)
+        log.exception("Could not publish morning greeting for guild %s", guild_key)
         return False
 
 
 @tasks.loop(minutes=1)
 async def community_activities_loop():
     now = datetime.now(MOSCOW_TZ)
-    today = now.date()
-    today_key = today.isoformat()
+    if (now.hour, now.minute) != COMMUNITY_SCHEDULE["morning"]:
+        return
 
+    today_key = now.date().isoformat()
     for guild_key, settings in list(community_settings.items()):
         if not isinstance(settings, dict) or not settings.get("enabled"):
             continue
 
         last_sent = settings.setdefault("last_sent_dates", {})
-        for activity, (hour, minute) in COMMUNITY_SCHEDULE.items():
-            if now.hour != hour or now.minute != minute:
-                continue
-            if last_sent.get(activity) == today_key:
-                continue
+        if last_sent.get("morning") == today_key:
+            continue
 
-            sent = await publish_community_activity(guild_key, settings, activity, today)
-            if sent:
-                last_sent[activity] = today_key
-                save_community_settings()
+        if await publish_morning_greeting(guild_key, settings):
+            last_sent["morning"] = today_key
+            save_community_settings()
 
 
 @community_activities_loop.before_loop
@@ -2709,7 +2175,7 @@ async def before_community_activities_loop():
 
 @bot.tree.command(
     name="community_enable",
-    description="Enable daily International Community activities (admins only)",
+    description="Enable the daily morning greeting (admins only)",
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
@@ -2724,16 +2190,14 @@ async def community_enable(interaction: discord.Interaction, channel: discord.Te
     }
     save_community_settings()
     await interaction.response.send_message(
-        f"🌍 Ежедневные активности International Community включены в {channel.mention}.\n"
-        "Публикации (МСК): 09:00 приветствие · 12:00 слово дня · "
-        "15:00 вопрос дня · 20:45 картинка с животным · 21:00 страна дня.",
+        f"🌅 Утреннее приветствие включено в {channel.mention}. Публикация ежедневно в 09:00 МСК.",
         ephemeral=True,
     )
 
 
 @bot.tree.command(
     name="community_disable",
-    description="Disable daily International Community activities (admins only)",
+    description="Disable the daily morning greeting (admins only)",
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
@@ -2745,14 +2209,14 @@ async def community_disable(interaction: discord.Interaction):
     community_settings[guild_key] = settings
     save_community_settings()
     await interaction.response.send_message(
-        "⛔ Ежедневные активности International Community отключены.",
+        "⛔ Ежедневное утреннее приветствие отключено.",
         ephemeral=True,
     )
 
 
 @bot.tree.command(
     name="community_status",
-    description="Show daily International Community activity settings (admins only)",
+    description="Show morning greeting settings (admins only)",
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
@@ -2763,13 +2227,12 @@ async def community_status(interaction: discord.Interaction):
         channel_id = settings.get("channel_id")
         channel_text = f"<#{channel_id}>" if channel_id else "канал не выбран"
         answer = (
-            f"🌍 **International Community: включено**\n"
-            f"Канал: {channel_text}\n"
-            "Расписание (МСК): 09:00 приветствие · 12:00 слово дня · "
-            "15:00 вопрос дня · 20:45 картинка с животным · 21:00 страна дня."
+            "🌅 **Утреннее приветствие: включено**\\n"
+            f"Канал: {channel_text}\\n"
+            "Расписание: ежедневно в 09:00 МСК."
         )
     else:
-        answer = "International Community отключено. Используйте /community_enable."
+        answer = "Утреннее приветствие отключено. Используйте /community_enable."
     await interaction.response.send_message(
         answer,
         ephemeral=True,
@@ -2848,9 +2311,7 @@ async def on_ready():
     if animal_auto_import_was_enabled() and not animal_auto_import_task:
         start_animal_auto_import()
 
-    if COMMUNITY_ACTIVITIES_PAUSED:
-        log.info("Community activities are temporarily paused")
-    elif not community_activities_loop.is_running():
+    if not community_activities_loop.is_running():
         community_activities_loop.start()
 
     log.info("PolyLizard is online as %s", bot.user)
