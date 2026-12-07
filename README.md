@@ -26,7 +26,7 @@ On the configured International Community server, the bot creates three game cha
 - `#tic-tac-toe`
 - `#gecko-hunt`
 
-Gecko Hunt runs automatically at a random interval of 2–6 hours. The bot announces each appearance in the activity log channel, posts a catch button in `#gecko-hunt`, and gives the first successful player 5 Catnip. Each hunt stays open for five minutes. The active round and next scheduled time are persisted in `games_state.json`, so a bot restart does not reset the schedule or an active round. The bot needs **Manage Channels** to create missing game channels, plus permission to send messages and embed links in the game and announcement channels.
+Administrators can start a round immediately with `/gecko_hunt_start`. Gecko Hunt also runs automatically at a random interval of 2–6 hours. The bot announces each appearance in the activity log channel, posts a catch button in `#gecko-hunt`, and gives the first successful player 5 Catnip. Each hunt stays open for five minutes. The active round and next scheduled time are persisted in `games_state.json`, so a bot restart does not reset the schedule or an active round. The bot needs **Manage Channels** to create missing game channels, plus permission to send messages and embed links in the game and announcement channels.
 
 Rock-Paper-Scissors and Tic-Tac-Toe channels are provisioned for their upcoming game implementations; Gecko Hunt is the first automated game.
 
