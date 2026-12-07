@@ -57,6 +57,7 @@ from googletrans import RateLimitError as GoogleRateLimitError
 from ai_assistant import ai_assistant
 from video_generator import VideoGenerationError, generate_video
 from welcome_utils import build_welcome_translations
+from activity_points_utils import qualifies_for_activity_points, award_activity_points
 
 
 TOKEN = os.getenv("DISCORD_BOT_TOKEN") or os.getenv("DISCORD_TOKEN")
@@ -72,6 +73,17 @@ TRANSLATION_MESSAGES_FILE = Path(
     os.getenv("TRANSLATION_MESSAGES_FILE", str(DATA_DIR / "translation_messages.json"))
 )
 GLOSSARY_FILE = Path(os.getenv("GLOSSARY_FILE", str(DATA_DIR / "glossary.json")))
+ACTIVITY_POINTS_FILE = Path(
+    os.getenv("ACTIVITY_POINTS_FILE", str(DATA_DIR / "activity_points.json"))
+)
+ACTIVITY_GUILD_ID = 1509541128796508244
+ACTIVITY_SOURCE_CHANNEL_IDS = {
+    1509866658611597452,
+    1509866622779920484,
+    1512508044200906883,
+}
+ACTIVITY_LOG_CHANNEL_ID = 1509541130193342577
+ACTIVITY_POINTS_PER_POST = 1
 TRANSLATION_CACHE_TTL = 30 * 24 * 60 * 60  # 30 days
 TRANSLATION_CACHE_MAX_ENTRIES = 5000
 MORNING_IMAGES_DIR = Path(__file__).resolve().parent / "morning_images"
@@ -194,6 +206,78 @@ def load_community_settings():
 
 
 community_settings = load_community_settings()
+
+activity_points_data = read_json_dict(
+    ACTIVITY_POINTS_FILE, log, "Could not read activity points"
+)
+if not isinstance(activity_points_data.get("points"), dict):
+    activity_points_data["points"] = {}
+if not isinstance(activity_points_data.get("processed_messages"), list):
+    activity_points_data["processed_messages"] = []
+
+
+def save_activity_points():
+    write_json_atomic(
+        ACTIVITY_POINTS_FILE,
+        activity_points_data,
+        log,
+        "Could not save activity points",
+        indent=2,
+    )
+
+
+async def process_activity_points(message: discord.Message):
+    """Award one point for qualifying posts in the configured community channels."""
+    if (
+        message.guild is None
+        or message.guild.id != ACTIVITY_GUILD_ID
+        or message.channel.id not in ACTIVITY_SOURCE_CHANNEL_IDS
+        or message.author.bot
+        or message.webhook_id is not None
+    ):
+        return
+
+    if not qualifies_for_activity_points(message.content, message.attachments):
+        return
+
+    points_added = award_activity_points(
+        activity_points_data,
+        message.guild.id,
+        message.author.id,
+        message.id,
+        points=ACTIVITY_POINTS_PER_POST,
+    )
+    if not points_added:
+        return
+
+    save_activity_points()
+    total = activity_points_data["points"][str(message.guild.id)][str(message.author.id)]
+
+    try:
+        log_channel = bot.get_channel(ACTIVITY_LOG_CHANNEL_ID)
+        if log_channel is None:
+            log_channel = await bot.fetch_channel(ACTIVITY_LOG_CHANNEL_ID)
+        if not isinstance(log_channel, discord.TextChannel):
+            log.warning("Activity log channel %s is not a text channel", ACTIVITY_LOG_CHANNEL_ID)
+            return
+
+        await log_channel.send(
+            f"🏅 {message.author.mention} добавил сообщение в {message.channel.mention}.\\n"
+            f"[Открыть публикацию]({message.jump_url})\\n"
+            f"**+{points_added} очко активности** · Всего: **{total}**",
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+        log.info(
+            "ACTIVITY POINTS AWARDED: guild=%s user=%s message=%s total=%s",
+            message.guild.id,
+            message.author.id,
+            message.id,
+            total,
+        )
+    except (discord.Forbidden, discord.HTTPException):
+        log.exception("Could not post activity notice for message %s", message.id)
+
+
 
 
 def load_translation_cache():
@@ -2174,6 +2258,20 @@ async def before_community_activities_loop():
 
 
 @bot.tree.command(
+    name="activity_points",
+    description="Show your community activity points",
+)
+@app_commands.guild_only()
+async def activity_points(interaction: discord.Interaction):
+    guild_points = activity_points_data["points"].get(str(interaction.guild_id), {})
+    total = int(guild_points.get(str(interaction.user.id), 0))
+    await interaction.response.send_message(
+        f"🏅 У тебя **{total} очков активности** за публикации фотографий, видео и ссылок YouTube/Facebook.",
+        ephemeral=True,
+    )
+
+
+@bot.tree.command(
     name="community_enable",
     description="Enable the daily morning greeting (admins only)",
 )
@@ -3148,6 +3246,10 @@ async def on_member_join(member: discord.Member):
 
 @bot.event
 async def on_message(message: discord.Message):
+    try:
+        await process_activity_points(message)
+    except Exception:
+        log.exception("Could not process activity points for message %s", message.id)
     await process_message(message, is_edit=False)
 
 
