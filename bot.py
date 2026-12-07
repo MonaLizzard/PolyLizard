@@ -88,6 +88,18 @@ ACTIVITY_SOURCE_CHANNEL_IDS = {
 }
 ACTIVITY_LOG_CHANNEL_ID = 1509541130193342577
 ACTIVITY_POINTS_PER_POST = 1
+GAMES_GUILD_ID = ACTIVITY_GUILD_ID
+GAMES_ANNOUNCEMENT_CHANNEL_ID = ACTIVITY_LOG_CHANNEL_ID
+GAMES_STATE_FILE = DATA_DIR / "games_state.json"
+GAME_CHANNEL_NAMES = {
+    "rock_paper_scissors": ("rock-paper-scissors", "Play Rock, Paper, Scissors with other members."),
+    "tic_tac_toe": ("tic-tac-toe", "Challenge another member to Tic-Tac-Toe."),
+    "gecko_hunt": ("gecko-hunt", "Catch the gecko when it appears!"),
+}
+GECKO_HUNT_MIN_DELAY = 2 * 60 * 60
+GECKO_HUNT_MAX_DELAY = 6 * 60 * 60
+GECKO_HUNT_DURATION = 5 * 60
+GECKO_HUNT_REWARD = 5
 TRANSLATION_CACHE_TTL = 30 * 24 * 60 * 60  # 30 days
 TRANSLATION_CACHE_MAX_ENTRIES = 5000
 MORNING_IMAGES_DIR = Path(__file__).resolve().parent / "morning_images"
@@ -210,6 +222,20 @@ def load_community_settings():
 
 
 community_settings = load_community_settings()
+
+games_state = read_json_dict(
+    GAMES_STATE_FILE, log, "Could not read games state"
+)
+if not isinstance(games_state.get("channels"), dict):
+    games_state["channels"] = {}
+if not isinstance(games_state.get("gecko_hunt"), dict):
+    games_state["gecko_hunt"] = {}
+
+def save_games_state():
+    write_json_atomic(
+        GAMES_STATE_FILE, games_state, log, "Could not save games state", indent=2
+    )
+
 
 activity_points_data = read_json_dict(
     ACTIVITY_POINTS_FILE, log, "Could not read activity points"
@@ -1824,6 +1850,7 @@ async def _translate_plain_text(text, target, source, guild_id=None):
 class PolyLizardBot(commands.Bot):
     async def setup_hook(self):
         global HTTP_SESSION, GOOGLE_TRANSLATOR
+        self.add_view(GeckoHuntView())
         timeout = aiohttp.ClientTimeout(total=25)
         connector = aiohttp.TCPConnector(limit=20, limit_per_host=10)
         HTTP_SESSION = aiohttp.ClientSession(
@@ -1863,6 +1890,64 @@ intents.members = True
 
 bot = PolyLizardBot(command_prefix="!", intents=intents)
 commands_synced = False
+
+
+class GeckoHuntView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(
+        label="Catch the Gecko!",
+        style=discord.ButtonStyle.success,
+        emoji="🦎",
+        custom_id="polylizard:gecko_hunt:catch",
+    )
+    async def catch_gecko(self, interaction: discord.Interaction, button: discord.ui.Button):
+        game = games_state.get("gecko_hunt", {})
+        now = time.time()
+        if not game.get("active") or now >= float(game.get("expires_at", 0)):
+            await interaction.response.send_message(
+                "This gecko hunt has ended. Wait for the next one!",
+                ephemeral=True,
+            )
+            return
+
+        round_id = str(game.get("round_id", ""))
+        points_added = award_activity_points(
+            activity_points_data,
+            GAMES_GUILD_ID,
+            interaction.user.id,
+            f"gecko-hunt-{round_id}",
+            points=GECKO_HUNT_REWARD,
+        )
+        if not points_added:
+            await interaction.response.send_message(
+                "This gecko has already been caught!",
+                ephemeral=True,
+            )
+            return
+
+        game.update({
+            "active": False,
+            "winner_id": interaction.user.id,
+            "caught_at": now,
+        })
+        save_activity_points()
+        save_games_state()
+        balance = activity_points_data["points"][str(GAMES_GUILD_ID)][str(interaction.user.id)]
+        await interaction.response.send_message(
+            f"🎉 <@{interaction.user.id}> caught the gecko and earned **+{GECKO_HUNT_REWARD} Catnip**! "
+            f"Balance: **{balance} Catnip** {catnip_plant_emojis(balance)}",
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+        try:
+            await interaction.message.edit(view=None)
+        except (discord.HTTPException, discord.NotFound):
+            log.warning("Could not disable the caught gecko button")
+        await publish_gecko_hunt_result(
+            f"🎉 <@{interaction.user.id}> caught the gecko and earned **+{GECKO_HUNT_REWARD} Catnip**!",
+        )
+
 
 AI_SETTINGS_FILE = DATA_DIR / "ai_settings.json"
 WELCOME_SETTINGS_FILE = DATA_DIR / "welcome_settings.json"
@@ -2401,6 +2486,147 @@ async def bot_servers(interaction: discord.Interaction):
         await interaction.followup.send(chunk, ephemeral=True)
 
 
+async def ensure_game_channels():
+    guild = bot.get_guild(GAMES_GUILD_ID)
+    if guild is None:
+        try:
+            guild = await bot.fetch_guild(GAMES_GUILD_ID)
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            log.exception("Could not access the games server")
+            return
+
+    changed = False
+    for key, (channel_name, topic) in GAME_CHANNEL_NAMES.items():
+        channel_id = games_state["channels"].get(key)
+        channel = guild.get_channel(int(channel_id)) if channel_id else None
+        if channel is None:
+            channel = discord.utils.get(guild.text_channels, name=channel_name)
+        if channel is None:
+            try:
+                channel = await guild.create_text_channel(
+                    channel_name,
+                    topic=topic,
+                    reason="Create PolyLizard Games channel",
+                )
+            except discord.Forbidden:
+                log.error(
+                    "Cannot create #%s: grant the bot Manage Channels permission",
+                    channel_name,
+                )
+                continue
+            except discord.HTTPException:
+                log.exception("Could not create game channel #%s", channel_name)
+                continue
+        if games_state["channels"].get(key) != str(channel.id):
+            games_state["channels"][key] = str(channel.id)
+            changed = True
+
+    if changed:
+        save_games_state()
+
+
+async def publish_gecko_hunt_result(content):
+    channel = bot.get_channel(GAMES_ANNOUNCEMENT_CHANNEL_ID)
+    if channel is None:
+        try:
+            channel = await bot.fetch_channel(GAMES_ANNOUNCEMENT_CHANNEL_ID)
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            log.exception("Could not access the Gecko Hunt announcement channel")
+            return
+    if isinstance(channel, discord.TextChannel):
+        await channel.send(content, allowed_mentions=discord.AllowedMentions.none())
+
+
+async def start_gecko_hunt():
+    guild = bot.get_guild(GAMES_GUILD_ID)
+    channel_id = games_state["channels"].get("gecko_hunt")
+    channel = guild.get_channel(int(channel_id)) if guild and channel_id else None
+    if not isinstance(channel, discord.TextChannel):
+        log.warning("Gecko Hunt channel is not configured; hunt was not started")
+        return False
+
+    round_id = str(int(time.time() * 1000))
+    now = time.time()
+    game = {
+        "active": True,
+        "round_id": round_id,
+        "channel_id": str(channel.id),
+        "started_at": now,
+        "expires_at": now + GECKO_HUNT_DURATION,
+        "winner_id": None,
+        "message_id": None,
+    }
+    games_state["gecko_hunt"] = game
+    save_games_state()
+
+    embed = discord.Embed(
+        title="🦎 A GECKO HAS APPEARED!",
+        description=(
+            "A wild gecko has appeared in the server!\n\n"
+            f"Be the first to catch it and earn **{GECKO_HUNT_REWARD} Catnip**!\n"
+            "You have **5 minutes**!"
+        ),
+        color=0xE8C547,
+    )
+    message = await channel.send(embed=embed, view=GeckoHuntView())
+    game["message_id"] = str(message.id)
+    save_games_state()
+
+    await publish_gecko_hunt_result(
+        f"🦎 **A GECKO HAS APPEARED!** Catch it in {channel.mention} "
+        f"and earn **{GECKO_HUNT_REWARD} Catnip**!"
+    )
+    log.info("GECKO HUNT STARTED: round=%s channel=%s", round_id, channel.id)
+    return True
+
+
+@tasks.loop(seconds=30)
+async def gecko_hunt_scheduler():
+    game = games_state.setdefault("gecko_hunt", {})
+    now = time.time()
+
+    if game.get("active"):
+        if now >= float(game.get("expires_at", 0)):
+            game["active"] = False
+            game["expired_at"] = now
+            save_games_state()
+            channel_id = game.get("channel_id")
+            channel = bot.get_channel(int(channel_id)) if channel_id else None
+            if isinstance(channel, discord.TextChannel):
+                try:
+                    message_id = game.get("message_id")
+                    if message_id:
+                        old_message = await channel.fetch_message(int(message_id))
+                        await old_message.edit(view=None)
+                    await channel.send("⏰ The gecko escaped! Better luck next time.")
+                except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                    log.exception("Could not close the expired Gecko Hunt")
+            return
+        return
+
+    scheduled_at = game.get("scheduled_at")
+    if not scheduled_at:
+        game["scheduled_at"] = now + random.randint(
+            GECKO_HUNT_MIN_DELAY, GECKO_HUNT_MAX_DELAY
+        )
+        save_games_state()
+        return
+
+    if now >= float(scheduled_at):
+        started = await start_gecko_hunt()
+        if started:
+            game = games_state["gecko_hunt"]
+            game["next_hunt_after"] = time.time() + random.randint(
+                GECKO_HUNT_MIN_DELAY, GECKO_HUNT_MAX_DELAY
+            )
+            save_games_state()
+
+
+@gecko_hunt_scheduler.before_loop
+async def before_gecko_hunt_scheduler():
+    await bot.wait_until_ready()
+
+
 @bot.event
 async def on_ready():
     global commands_synced
@@ -2408,6 +2634,11 @@ async def on_ready():
     if not commands_synced:
         await bot.tree.sync()
         commands_synced = True
+
+    await ensure_game_channels()
+
+    if not gecko_hunt_scheduler.is_running():
+        gecko_hunt_scheduler.start()
 
     if animal_auto_import_was_enabled() and not animal_auto_import_task:
         start_animal_auto_import()
