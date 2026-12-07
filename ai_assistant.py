@@ -2,6 +2,7 @@
 import asyncio
 import aiohttp
 import logging
+import json
 import os
 import time
 from collections import deque
@@ -67,22 +68,42 @@ class AIAssistant:
             "Accept": "application/json",
         }
 
-        async with session.post(
-            VIREONIX_API_URL,
-            headers=headers,
-            json=payload,
-            timeout=timeout,
-        ) as response:
-            if response.status == 429:
-                raise RuntimeError("Vireonix rate limit")
-            if response.status >= 500:
-                log.warning("Vireonix server error: HTTP %s", response.status)
-                raise RuntimeError(f"Vireonix server HTTP {response.status}")
-            if response.status >= 400:
-                details = (await response.text())[:400]
-                log.warning("Vireonix request rejected HTTP %s: %s", response.status, details)
-                raise RuntimeError(f"Vireonix HTTP {response.status}")
-            return await response.json(content_type=None)
+        # Vireonix documents transient 5xx responses as retryable. Retry once
+        # with a short delay; do not retry 429 because that would worsen rate limits.
+        for attempt in range(2):
+            async with session.post(
+                VIREONIX_API_URL,
+                headers=headers,
+                json=payload,
+                timeout=timeout,
+            ) as response:
+                body = await response.text()
+                if response.status == 429:
+                    log.warning("Vireonix rate limit: HTTP 429: %s", body[:400])
+                    raise RuntimeError("Vireonix rate limit")
+                if response.status >= 500:
+                    log.warning(
+                        "Vireonix server error: HTTP %s (attempt %s/2): %s",
+                        response.status,
+                        attempt + 1,
+                        body[:400],
+                    )
+                    if attempt == 0:
+                        await asyncio.sleep(1.5)
+                        continue
+                    raise RuntimeError(f"Vireonix server HTTP {response.status}")
+                if response.status >= 400:
+                    log.warning("Vireonix request rejected HTTP %s: %s", response.status, body[:400])
+                    raise RuntimeError(f"Vireonix HTTP {response.status}")
+                try:
+                    data = json.loads(body)
+                except (TypeError, ValueError) as exc:
+                    log.warning("Vireonix returned non-JSON HTTP %s: %s", response.status, body[:400])
+                    raise RuntimeError("Vireonix returned invalid JSON") from exc
+                if not isinstance(data, dict):
+                    log.warning("Vireonix returned unexpected JSON type: %s", type(data).__name__)
+                    raise RuntimeError("Vireonix returned an unexpected response")
+                return data
 
     async def answer(self, *, session, guild_id, channel_id, user_id, prompt):
         prompt = (prompt or "").strip()
