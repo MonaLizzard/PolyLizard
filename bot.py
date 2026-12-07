@@ -1879,6 +1879,8 @@ class PolyLizardBot(commands.Bot):
     async def setup_hook(self):
         global HTTP_SESSION, GOOGLE_TRANSLATOR
         self.add_view(GeckoHuntView())
+        self.add_view(GameLobbyView("rock_paper_scissors"))
+        self.add_view(GameLobbyView("tic_tac_toe"))
         timeout = aiohttp.ClientTimeout(total=25)
         connector = aiohttp.TCPConnector(limit=20, limit_per_host=10)
         HTTP_SESSION = aiohttp.ClientSession(
@@ -2115,6 +2117,152 @@ class TicTacToeView(discord.ui.View):
                 await self.message.edit(embed=self.make_embed("expired"), view=self)
             except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                 log.warning("Could not close expired Tic-Tac-Toe match")
+
+
+class GameInviteView(discord.ui.View):
+    """Invitation controls; only the invited member can accept or decline."""
+
+    def __init__(self, game_key: str, challenger_id: int, opponent_id: int):
+        super().__init__(timeout=120)
+        self.game_key = game_key
+        self.challenger_id = challenger_id
+        self.opponent_id = opponent_id
+        self.message = None
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.opponent_id:
+            await interaction.response.send_message(
+                "This invitation is for the selected player only.", ephemeral=True
+            )
+            return False
+        return True
+
+    @discord.ui.button(label="Accept", style=discord.ButtonStyle.success, emoji="✅")
+    async def accept(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if self.game_key == "rock_paper_scissors":
+            view = RockPaperScissorsView(self.challenger_id, self.opponent_id)
+            embed = discord.Embed(
+                title="🪨 Rock, Paper, Scissors!",
+                description=(
+                    f"<@{self.challenger_id}> vs <@{self.opponent_id}>\n\n"
+                    "Both players: choose privately. Choices are revealed when both have selected. "
+                    "The match expires after 3 minutes."
+                ),
+                color=0x5865F2,
+            )
+        else:
+            view = TicTacToeView(self.challenger_id, self.opponent_id)
+            embed = view.make_embed()
+            embed.title = "❎ Tic-Tac-Toe — New match"
+            embed.description += (
+                "\n\nTake turns selecting a square. X goes first. "
+                "The match expires after 5 minutes."
+            )
+        await interaction.response.edit_message(
+            content="🎮 Invitation accepted — the game starts now!",
+            embed=embed,
+            view=view,
+        )
+        view.message = interaction.message
+        self.stop()
+
+    @discord.ui.button(label="Decline", style=discord.ButtonStyle.secondary, emoji="✖️")
+    async def decline(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.edit_message(
+            content="The game invitation was declined.", embed=None, view=None
+        )
+        self.stop()
+
+    async def on_timeout(self):
+        if self.message is not None:
+            try:
+                await self.message.edit(
+                    content="⌛ This game invitation expired.", embed=None, view=None
+                )
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                log.warning("Could not close expired game invitation")
+
+
+class GamePlayerSelectView(discord.ui.View):
+    """Ephemeral member picker opened from a game-channel lobby button."""
+
+    def __init__(self, game_key: str, challenger_id: int):
+        super().__init__(timeout=60)
+        self.game_key = game_key
+        self.challenger_id = challenger_id
+        picker = discord.ui.UserSelect(
+            placeholder="Choose a member to invite",
+            min_values=1,
+            max_values=1,
+        )
+        picker.callback = self.select_player
+        self.add_item(picker)
+
+    async def select_player(self, interaction: discord.Interaction):
+        picker = next(
+            item for item in self.children if isinstance(item, discord.ui.UserSelect)
+        )
+        opponent = picker.values[0]
+        if opponent.bot or opponent.id == self.challenger_id:
+            await interaction.response.send_message(
+                "Choose another human member.", ephemeral=True
+            )
+            return
+
+        game_name = (
+            "Rock, Paper, Scissors"
+            if self.game_key == "rock_paper_scissors"
+            else "Tic-Tac-Toe"
+        )
+        invitation = GameInviteView(
+            self.game_key, self.challenger_id, opponent.id
+        )
+        embed = discord.Embed(
+            title=f"🎮 {game_name} invitation",
+            description=(
+                f"<@{self.challenger_id}> invited <@{opponent.id}> to play "
+                f"**{game_name}**.\n\n"
+                "Only the invited player can accept or decline."
+            ),
+            color=0x5865F2,
+        )
+        await interaction.response.send_message(
+            content=f"<@{opponent.id}>",
+            embed=embed,
+            view=invitation,
+            allowed_mentions=discord.AllowedMentions(users=True),
+        )
+        invitation.message = await interaction.original_response()
+        self.stop()
+
+
+class GameLobbyView(discord.ui.View):
+    """Persistent invite button pinned in each two-player game channel."""
+
+    def __init__(self, game_key: str):
+        super().__init__(timeout=None)
+        self.game_key = game_key
+        game_name = (
+            "Rock, Paper, Scissors"
+            if game_key == "rock_paper_scissors"
+            else "Tic-Tac-Toe"
+        )
+        button = discord.ui.Button(
+            label="Invite a player",
+            style=discord.ButtonStyle.success,
+            emoji="🎮",
+            custom_id=f"polylizard:game_lobby:invite:{game_key}",
+        )
+
+        async def callback(interaction: discord.Interaction):
+            await interaction.response.send_message(
+                f"Choose who to invite to **{game_name}**:",
+                view=GamePlayerSelectView(self.game_key, interaction.user.id),
+                ephemeral=True,
+            )
+
+        button.callback = callback
+        self.add_item(button)
 
 
 class GeckoHuntView(discord.ui.View):
@@ -2855,6 +3003,40 @@ async def ensure_game_channels():
         if games_state["channels"].get(key) != str(channel.id):
             games_state["channels"][key] = str(channel.id)
             changed = True
+
+        if key in {"rock_paper_scissors", "tic_tac_toe"}:
+            lobby_messages = games_state.setdefault("lobby_messages", {})
+            lobby_id = lobby_messages.get(key)
+            lobby_message = None
+            if lobby_id:
+                try:
+                    lobby_message = await channel.fetch_message(int(lobby_id))
+                except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                    lobby_message = None
+            if lobby_message is None:
+                game_title = (
+                    "🪨 Rock, Paper, Scissors"
+                    if key == "rock_paper_scissors"
+                    else "❎ Tic-Tac-Toe"
+                )
+                game_description = (
+                    "Challenge another member to a quick match.\n"
+                    "Press **Invite a player**, choose a member, and wait for them to accept."
+                )
+                lobby_embed = discord.Embed(
+                    title=game_title,
+                    description=game_description,
+                    color=0x5865F2,
+                )
+                try:
+                    lobby_message = await channel.send(
+                        embed=lobby_embed, view=GameLobbyView(key)
+                    )
+                except (discord.Forbidden, discord.HTTPException):
+                    log.exception("Could not create the %s game lobby message", key)
+                else:
+                    lobby_messages[key] = str(lobby_message.id)
+                    changed = True
 
     if changed:
         save_games_state()
