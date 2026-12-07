@@ -262,9 +262,9 @@ async def process_activity_points(message: discord.Message):
             return
 
         await log_channel.send(
-            f"🏅 {message.author.mention} добавил сообщение в {message.channel.mention}.\n"
-            f"[Открыть публикацию]({message.jump_url})\n"
-            f"**+{points_added} очко активности** · Всего: **{total}**",
+            f"🐾 {message.author.mention} shared a post in {message.channel.mention}.\n"
+            f"[View post]({message.jump_url})\n"
+            f"**+{points_added} Catnip** · Balance: **{total} Catnip**",
             allowed_mentions=discord.AllowedMentions.none(),
         )
         log.info(
@@ -2259,14 +2259,14 @@ async def before_community_activities_loop():
 
 @bot.tree.command(
     name="activity_points",
-    description="Show your community activity points",
+    description="Check your Catnip balance",
 )
 @app_commands.guild_only()
 async def activity_points(interaction: discord.Interaction):
     guild_points = activity_points_data["points"].get(str(interaction.guild_id), {})
     total = int(guild_points.get(str(interaction.user.id), 0))
     await interaction.response.send_message(
-        f"🏅 У тебя **{total} очков активности** за публикации фотографий, видео и ссылок YouTube/Facebook.",
+        f"🐾 Your Catnip balance: **{total}**. Earn Catnip by sharing photos, videos, and YouTube/Facebook links in the community media channels.",
         ephemeral=True,
     )
 
