@@ -262,8 +262,8 @@ async def process_activity_points(message: discord.Message):
             return
 
         await log_channel.send(
-            f"🏅 {message.author.mention} добавил сообщение в {message.channel.mention}.\\n"
-            f"[Открыть публикацию]({message.jump_url})\\n"
+            f"🏅 {message.author.mention} добавил сообщение в {message.channel.mention}.\n"
+            f"[Открыть публикацию]({message.jump_url})\n"
             f"**+{points_added} очко активности** · Всего: **{total}**",
             allowed_mentions=discord.AllowedMentions.none(),
         )
