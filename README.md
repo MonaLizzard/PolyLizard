@@ -28,7 +28,7 @@ On the configured International Community server, the bot creates three game cha
 
 Administrators can start a round immediately with `/gecko_hunt_start`. Gecko Hunt also runs automatically at a random interval of 2–6 hours. The bot announces each appearance in the activity log channel, posts a catch button in `#gecko-hunt`, and gives the first successful player 5 Catnip. Each hunt stays open for five minutes. The active round and next scheduled time are persisted in `games_state.json`, so a bot restart does not reset the schedule or an active round. The bot needs **Manage Channels** to create missing game channels, plus permission to send messages and embed links in the game and announcement channels.
 
-Rock-Paper-Scissors and Tic-Tac-Toe channels are provisioned for their upcoming game implementations; Gecko Hunt is the first automated game.
+Rock-Paper-Scissors is playable with `/rps @member` in `#rock-paper-scissors`. Each invited player privately selects rock, paper, or scissors; choices are revealed after both have chosen. Matches expire after three minutes. Tic-Tac-Toe is the next game to be implemented.
 
 ## Catnip rewards
 
