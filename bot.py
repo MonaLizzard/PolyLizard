@@ -57,7 +57,7 @@ from googletrans import RateLimitError as GoogleRateLimitError
 from ai_assistant import ai_assistant
 from video_generator import VideoGenerationError, generate_video
 from welcome_utils import build_welcome_translations
-from game_utils import resolve_rock_paper_scissors
+from game_utils import resolve_rock_paper_scissors, apply_tic_tac_toe_move
 from activity_points_utils import (
     qualifies_for_activity_points,
     award_activity_points,
@@ -2013,6 +2013,110 @@ class RockPaperScissorsView(discord.ui.View):
                 log.warning("Could not close expired Rock, Paper, Scissors match")
 
 
+class TicTacToeView(discord.ui.View):
+    """Interactive 3x3 Tic-Tac-Toe match for two invited members."""
+
+    def __init__(self, challenger_id: int, opponent_id: int):
+        super().__init__(timeout=300)
+        self.players = {"X": challenger_id, "O": opponent_id}
+        self.board = [None] * 9
+        self.turn = "X"
+        self.finished = False
+        self.message = None
+
+        for index in range(9):
+            button = discord.ui.Button(
+                label="·",
+                style=discord.ButtonStyle.secondary,
+                row=index // 3,
+                custom_id=f"polylizard:ttt:{id(self)}:{index}",
+            )
+
+            async def callback(interaction: discord.Interaction, cell=index):
+                await self.play(interaction, cell)
+
+            button.callback = callback
+            self.add_item(button)
+
+    def make_embed(self, status="playing"):
+        if status == "win":
+            description = f"🏆 <@{self.players['X' if self.turn == 'X' else 'O']}> wins!"
+        elif status == "draw":
+            description = "🤝 It's a draw!"
+        elif status == "expired":
+            description = "⏰ This match expired."
+        else:
+            description = (
+                f"Current turn: <@{self.players[self.turn]}> "
+                f"(**{self.turn}**)"
+            )
+        return discord.Embed(
+            title="❎ Tic-Tac-Toe",
+            description=(
+                f"<@{self.players['X']}> is ❌ (X) · "
+                f"<@{self.players['O']}> is ⭕ (O)\n\n{description}"
+            ),
+            color=0x5865F2,
+        )
+
+    async def play(self, interaction: discord.Interaction, index: int):
+        if self.finished:
+            await interaction.response.send_message("This match has ended.", ephemeral=True)
+            return
+        expected_player = self.players[self.turn]
+        if interaction.user.id != expected_player:
+            if interaction.user.id not in self.players.values():
+                message = "This match is only for the two invited players."
+            else:
+                message = "It's not your turn."
+            await interaction.response.send_message(message, ephemeral=True)
+            return
+        if self.board[index] is not None:
+            await interaction.response.send_message("That square is already occupied.", ephemeral=True)
+            return
+
+        symbol = self.turn
+        self.board, status = apply_tic_tac_toe_move(self.board, index, symbol)
+        button = self.children[index]
+        button.label = "X" if symbol == "X" else "O"
+        button.emoji = "❌" if symbol == "X" else "⭕"
+        button.style = (
+            discord.ButtonStyle.danger if symbol == "X"
+            else discord.ButtonStyle.primary
+        )
+        button.disabled = True
+
+        if status == "win":
+            self.finished = True
+            for child in self.children:
+                child.disabled = True
+            await interaction.response.edit_message(embed=self.make_embed("win"), view=self)
+            self.stop()
+            return
+        if status == "draw":
+            self.finished = True
+            for child in self.children:
+                child.disabled = True
+            await interaction.response.edit_message(embed=self.make_embed("draw"), view=self)
+            self.stop()
+            return
+
+        self.turn = "O" if self.turn == "X" else "X"
+        await interaction.response.edit_message(embed=self.make_embed(), view=self)
+
+    async def on_timeout(self):
+        if self.finished:
+            return
+        self.finished = True
+        for child in self.children:
+            child.disabled = True
+        if self.message is not None:
+            try:
+                await self.message.edit(embed=self.make_embed("expired"), view=self)
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                log.warning("Could not close expired Tic-Tac-Toe match")
+
+
 class GeckoHuntView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
@@ -2822,6 +2926,33 @@ async def start_gecko_hunt():
     )
     log.info("GECKO HUNT STARTED: round=%s channel=%s", round_id, channel.id)
     return True
+
+
+@bot.tree.command(
+    name="tic_tac_toe",
+    description="Challenge a member to Tic-Tac-Toe",
+)
+@app_commands.guild_only()
+@app_commands.describe(opponent="The member you want to challenge")
+async def tic_tac_toe(interaction: discord.Interaction, opponent: discord.Member):
+    channel_id = games_state.get("channels", {}).get("tic_tac_toe")
+    if not channel_id or interaction.channel_id != int(channel_id):
+        await interaction.response.send_message(
+            "Please play Tic-Tac-Toe in #tic-tac-toe.", ephemeral=True
+        )
+        return
+    if opponent.bot or opponent.id == interaction.user.id:
+        await interaction.response.send_message(
+            "Choose another human member as your opponent.", ephemeral=True
+        )
+        return
+
+    view = TicTacToeView(interaction.user.id, opponent.id)
+    embed = view.make_embed()
+    embed.title = "❎ Tic-Tac-Toe — New match"
+    embed.description += "\n\nTake turns selecting a square. X goes first. The match expires after 5 minutes."
+    await interaction.response.send_message(embed=embed, view=view)
+    view.message = await interaction.original_response()
 
 
 @bot.tree.command(
