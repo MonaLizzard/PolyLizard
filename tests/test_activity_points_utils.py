@@ -6,6 +6,8 @@ from activity_points_utils import (
     award_activity_points,
     catnip_plant_emojis,
     qualifies_for_activity_points,
+    get_daily_task_matches,
+    claim_daily_task,
 )
 
 
@@ -64,6 +66,27 @@ class ActivityPointsTests(unittest.TestCase):
         self.assertEqual(entry["source_channel_id"], "40")
         self.assertEqual(entry["reference_id"], "30")
         self.assertGreater(entry["timestamp"], 0)
+
+    def test_daily_tasks_detect_photo_video_and_social_link(self):
+        photo = SimpleNamespace(content_type="image/jpeg", filename="photo.jpg")
+        video = SimpleNamespace(content_type="video/mp4", filename="clip.mp4")
+        self.assertEqual(get_daily_task_matches("", [photo]), {"photo"})
+        self.assertEqual(get_daily_task_matches("", [video]), {"video"})
+        self.assertEqual(get_daily_task_matches("https://youtu.be/abc", []), {"social_link"})
+        self.assertEqual(get_daily_task_matches("https://facebook.com/post", [photo, video]), {"photo", "video", "social_link"})
+
+    def test_daily_task_reward_is_once_per_day_and_task(self):
+        data = {}
+        self.assertEqual(claim_daily_task(data, 10, 20, "photo", "2026-12-07", 30), 2)
+        self.assertEqual(claim_daily_task(data, 10, 20, "photo", "2026-12-07", 30), 0)
+        self.assertEqual(claim_daily_task(data, 10, 20, "photo", "2026-12-08", 30), 2)
+        self.assertEqual(data["points"]["10"]["20"], 4)
+        self.assertEqual(len(data["history"]), 2)
+
+    def test_daily_tasks_are_separate_for_each_user(self):
+        data = {}
+        self.assertEqual(claim_daily_task(data, 10, 20, "video", "2026-12-07"), 3)
+        self.assertEqual(claim_daily_task(data, 10, 21, "video", "2026-12-07"), 3)
 
     def test_catnip_plant_indicator_scales_with_balance(self):
         self.assertEqual(catnip_plant_emojis(0), "")
