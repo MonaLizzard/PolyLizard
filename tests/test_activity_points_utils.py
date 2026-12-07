@@ -56,10 +56,10 @@ class ActivityPointsTests(unittest.TestCase):
     def test_catnip_plant_indicator_scales_with_balance(self):
         self.assertEqual(catnip_plant_emojis(0), "")
         self.assertEqual(catnip_plant_emojis(1), "🪴")
-        self.assertEqual(catnip_plant_emojis(10), "🪴🪴")
-        self.assertEqual(catnip_plant_emojis(25), "🪴" * 5)
-        self.assertEqual(catnip_plant_emojis(100), "🪴" * 10)
-        self.assertEqual(catnip_plant_emojis(1000), "🪴" * 10)
+        self.assertEqual(catnip_plant_emojis(2), "🪴" * 2)
+        self.assertEqual(catnip_plant_emojis(10), "🪴" * 10)
+        self.assertEqual(catnip_plant_emojis(25), "🪴" * 25)
+        self.assertEqual(catnip_plant_emojis(100), "🪴" * 100)
 
     def test_points_are_separate_per_guild_and_user(self):
         data = {}
