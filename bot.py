@@ -2360,6 +2360,45 @@ async def activity_points(interaction: discord.Interaction):
 
 
 @bot.tree.command(
+    name="activity_top",
+    description="Show the top 10 Catnip earners on this server",
+)
+@app_commands.guild_only()
+async def activity_top(interaction: discord.Interaction):
+    guild_points = activity_points_data["points"].get(str(interaction.guild_id), {})
+    leaderboard = []
+    for user_id, raw_score in guild_points.items():
+        try:
+            score = max(0, int(raw_score))
+        except (TypeError, ValueError):
+            continue
+        if score > 0:
+            leaderboard.append((str(user_id), score))
+
+    leaderboard.sort(key=lambda item: (-item[1], item[0]))
+    if not leaderboard:
+        await interaction.response.send_message(
+            "🏆 The Catnip leaderboard is empty. Share photos, videos, or YouTube/Facebook links to earn Catnip!",
+            ephemeral=True,
+        )
+        return
+
+    lines = []
+    for rank, (user_id, score) in enumerate(leaderboard[:10], start=1):
+        medal = {1: "🥇", 2: "🥈", 3: "🥉"}.get(rank, f"**{rank}.**")
+        lines.append(
+            f"{medal} <@{user_id}> — **{score} Catnip**"
+        )
+
+    await interaction.response.send_message(
+        "🏆 **Catnip Leaderboard — Top 10**\n\n"
+        + "\n".join(lines),
+        ephemeral=False,
+        allowed_mentions=discord.AllowedMentions.none(),
+    )
+
+
+@bot.tree.command(
     name="community_enable",
     description="Enable the daily morning greeting (admins only)",
 )
