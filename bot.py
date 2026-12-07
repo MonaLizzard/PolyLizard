@@ -267,7 +267,6 @@ async def process_activity_points(message: discord.Message):
 
         await log_channel.send(
             f"🐾 {message.author.mention} shared a post in {message.channel.mention}.\n"
-            f"[View post]({message.jump_url})\n"
             f"**+{points_added} Catnip** · Balance: **{total} Catnip** {catnip_plant_emojis(total)}",
             allowed_mentions=discord.AllowedMentions.none(),
         )
