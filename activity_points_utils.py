@@ -49,10 +49,6 @@ def award_activity_points(data, guild_id, user_id, message_id, points=1, max_his
     return int(points)
 
 
-def catnip_plant_emojis(balance, points_per_plant=5, max_plants=10):
-    """Return a compact plant indicator that grows with a Catnip balance."""
-    balance = max(0, int(balance))
-    if balance == 0:
-        return ""
-    count = min(max_plants, max(1, (balance + points_per_plant - 1) // points_per_plant))
-    return "🪴" * count
+def catnip_plant_emojis(balance):
+    """Return one potted-plant emoji for every Catnip in the balance."""
+    return "🪴" * max(0, int(balance))
