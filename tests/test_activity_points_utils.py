@@ -52,6 +52,18 @@ class ActivityPointsTests(unittest.TestCase):
         self.assertEqual(award_activity_points(data, 10, 20, 30), 1)
         self.assertEqual(award_activity_points(data, 10, 20, 30), 0)
         self.assertEqual(data["points"]["10"]["20"], 1)
+        self.assertEqual(len(data["history"]), 1)
+        self.assertEqual(data["history"][0]["reason"], "activity")
+
+    def test_award_records_reason_and_channel(self):
+        data = {}
+        award_activity_points(data, 10, 20, 30, points=5, reason="gecko_hunt", source_channel_id=40)
+        entry = data["history"][0]
+        self.assertEqual(entry["points"], 5)
+        self.assertEqual(entry["reason"], "gecko_hunt")
+        self.assertEqual(entry["source_channel_id"], "40")
+        self.assertEqual(entry["reference_id"], "30")
+        self.assertGreater(entry["timestamp"], 0)
 
     def test_catnip_plant_indicator_scales_with_balance(self):
         self.assertEqual(catnip_plant_emojis(0), "")
