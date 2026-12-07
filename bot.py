@@ -244,6 +244,8 @@ if not isinstance(activity_points_data.get("points"), dict):
     activity_points_data["points"] = {}
 if not isinstance(activity_points_data.get("processed_messages"), list):
     activity_points_data["processed_messages"] = []
+if not isinstance(activity_points_data.get("history"), list):
+    activity_points_data["history"] = []
 
 
 def save_activity_points():
@@ -276,6 +278,8 @@ async def process_activity_points(message: discord.Message):
         message.author.id,
         message.id,
         points=ACTIVITY_POINTS_PER_POST,
+        reason="media_post",
+        source_channel_id=message.channel.id,
     )
     if not points_added:
         return
@@ -1919,6 +1923,8 @@ class GeckoHuntView(discord.ui.View):
             interaction.user.id,
             f"gecko-hunt-{round_id}",
             points=GECKO_HUNT_REWARD,
+            reason="gecko_hunt",
+            source_channel_id=interaction.channel_id,
         )
         if not points_added:
             await interaction.response.send_message(
@@ -2355,6 +2361,55 @@ async def activity_points(interaction: discord.Interaction):
     total = int(guild_points.get(str(interaction.user.id), 0))
     await interaction.response.send_message(
         f"🐾 Your Catnip balance: **{total}**. Earn Catnip by sharing photos, videos, and YouTube/Facebook links in the community media channels.",
+        ephemeral=True,
+    )
+
+
+@bot.tree.command(
+    name="activity_history",
+    description="Show your latest Catnip activity",
+)
+@app_commands.guild_only()
+async def activity_history(interaction: discord.Interaction):
+    entries = [
+        item for item in activity_points_data.get("history", [])
+        if str(item.get("guild_id")) == str(interaction.guild_id)
+        and str(item.get("user_id")) == str(interaction.user.id)
+    ]
+    entries.sort(key=lambda item: float(item.get("timestamp", 0)), reverse=True)
+
+    if not entries:
+        await interaction.response.send_message(
+            "📜 You don't have any recorded Catnip activity yet.",
+            ephemeral=True,
+        )
+        return
+
+    reason_labels = {
+        "media_post": "Shared a photo, video, or YouTube/Facebook link",
+        "gecko_hunt": "Caught the gecko",
+    }
+    lines = []
+    for item in entries[:10]:
+        try:
+            amount = int(item.get("points", 0))
+            timestamp = int(float(item.get("timestamp", 0)))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        reason = reason_labels.get(str(item.get("reason")), "Activity reward")
+        channel_id = item.get("source_channel_id")
+        where = f" in <#{channel_id}>" if channel_id else ""
+        lines.append(f"**+{amount} Catnip** — {reason}{where} · <t:{timestamp}:R>")
+
+    if not lines:
+        await interaction.response.send_message(
+            "📜 No valid Catnip history entries were found.",
+            ephemeral=True,
+        )
+        return
+
+    await interaction.response.send_message(
+        "📜 **Your latest Catnip activity**\n\n" + "\n".join(lines),
         ephemeral=True,
     )
 
