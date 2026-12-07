@@ -2534,7 +2534,10 @@ async def publish_gecko_hunt_result(content):
             log.exception("Could not access the Gecko Hunt announcement channel")
             return
     if isinstance(channel, discord.TextChannel):
-        await channel.send(content, allowed_mentions=discord.AllowedMentions.none())
+        try:
+            await channel.send(content, allowed_mentions=discord.AllowedMentions.none())
+        except (discord.Forbidden, discord.HTTPException):
+            log.exception("Could not publish Gecko Hunt announcement")
 
 
 async def start_gecko_hunt():
@@ -2617,7 +2620,10 @@ async def gecko_hunt_scheduler():
 
     if now >= float(scheduled_at):
         started = await start_gecko_hunt()
-        if started:
+        if not started:
+            game["scheduled_at"] = now + random.randint(
+                GECKO_HUNT_MIN_DELAY, GECKO_HUNT_MAX_DELAY
+            )
             save_games_state()
 
 
