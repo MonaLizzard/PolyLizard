@@ -2541,6 +2541,13 @@ async def publish_gecko_hunt_result(content):
 
 
 async def start_gecko_hunt():
+    current_game = games_state.get("gecko_hunt", {})
+    if current_game.get("active") and time.time() < float(
+        current_game.get("expires_at", 0)
+    ):
+        log.info("Gecko Hunt start skipped: a round is already active")
+        return False
+
     guild = bot.get_guild(GAMES_GUILD_ID)
     channel_id = games_state["channels"].get("gecko_hunt")
     channel = guild.get_channel(int(channel_id)) if guild and channel_id else None
@@ -2584,6 +2591,47 @@ async def start_gecko_hunt():
     )
     log.info("GECKO HUNT STARTED: round=%s channel=%s", round_id, channel.id)
     return True
+
+
+@bot.tree.command(
+    name="gecko_hunt_start",
+    description="Start a Gecko Hunt immediately (admins only)",
+)
+@app_commands.guild_only()
+@app_commands.default_permissions(administrator=True)
+@app_commands.checks.has_permissions(administrator=True)
+async def gecko_hunt_start(interaction: discord.Interaction):
+    current_game = games_state.get("gecko_hunt", {})
+    if current_game.get("active") and time.time() < float(
+        current_game.get("expires_at", 0)
+    ):
+        await interaction.response.send_message(
+            "🦎 A Gecko Hunt is already active. Let this round finish first.",
+            ephemeral=True,
+        )
+        return
+
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        started = await start_gecko_hunt()
+    except (discord.Forbidden, discord.HTTPException):
+        log.exception("Administrator could not start Gecko Hunt")
+        await interaction.followup.send(
+            "Could not start Gecko Hunt. Check the bot's permissions in #gecko-hunt.",
+            ephemeral=True,
+        )
+        return
+
+    if started:
+        await interaction.followup.send(
+            "✅ Gecko Hunt started! The announcement has been sent.",
+            ephemeral=True,
+        )
+    else:
+        await interaction.followup.send(
+            "Could not start Gecko Hunt. The game channel may not be configured.",
+            ephemeral=True,
+        )
 
 
 @tasks.loop(seconds=30)
