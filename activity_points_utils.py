@@ -1,5 +1,6 @@
 """Helpers for awarding activity points for community media posts."""
 import re
+import time
 
 MEDIA_EXTENSIONS = {
     ".apng", ".avif", ".gif", ".jpeg", ".jpg", ".mov", ".mp4",
@@ -32,8 +33,8 @@ def qualifies_for_activity_points(content, attachments):
     return bool(SOCIAL_VIDEO_URL_RE.search(content or ""))
 
 
-def award_activity_points(data, guild_id, user_id, message_id, points=1, max_history=10000):
-    """Award points once per message and retain a bounded duplicate-prevention history."""
+def award_activity_points(data, guild_id, user_id, message_id, points=1, max_history=10000, reason="activity", source_channel_id=None):
+    """Award points once, recording a bounded audit entry and duplicate-prevention history."""
     processed = data.setdefault("processed_messages", [])
     message_key = str(message_id)
     if message_key in processed:
@@ -46,6 +47,19 @@ def award_activity_points(data, guild_id, user_id, message_id, points=1, max_his
     processed.append(message_key)
     if len(processed) > max_history:
         del processed[:-max_history]
+
+    history = data.setdefault("history", [])
+    history.append({
+        "guild_id": str(guild_id),
+        "user_id": user_key,
+        "points": int(points),
+        "reason": str(reason),
+        "source_channel_id": str(source_channel_id) if source_channel_id is not None else None,
+        "reference_id": message_key,
+        "timestamp": time.time(),
+    })
+    if len(history) > 5000:
+        del history[:-5000]
     return int(points)
 
 
