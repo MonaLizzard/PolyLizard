@@ -35,10 +35,9 @@ class TicTacToeRulesTests(unittest.TestCase):
         self.assertEqual(updated[:3], ["X", "X", "X"])
 
     def test_vertical_and_diagonal_wins(self):
-        _, vertical = apply_tic_tac_toe_move(
-            ["O", "X", None, "O", "X", None, None, None, None], 8, "O"
-        )
-        self.assertEqual(vertical, "playing")
+        board = ["O", "X", None, "O", "X", None, None, None, None]
+        _, vertical = apply_tic_tac_toe_move(board, 6, "O")
+        self.assertEqual(vertical, "win")
         board = ["X", "O", None, "O", "X", None, None, None, None]
         _, diagonal = apply_tic_tac_toe_move(board, 8, "X")
         self.assertEqual(diagonal, "win")
