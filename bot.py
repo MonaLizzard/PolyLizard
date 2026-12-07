@@ -2222,9 +2222,9 @@ class GamePlayerSelectView(discord.ui.View):
         embed = discord.Embed(
             title=f"🎮 {game_name} invitation",
             description=(
-                f"<@{self.challenger_id}> invited <@{opponent.id}> to play "
+                f"<@{self.challenger_id}> invited you to play "
                 f"**{game_name}**.\n\n"
-                "Only the invited player can accept or decline."
+                "Accept or decline the invitation below."
             ),
             color=0x5865F2,
         )
