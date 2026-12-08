@@ -6,12 +6,25 @@ from activity_points_utils import (
     award_activity_points,
     catnip_plant_emojis,
     qualifies_for_activity_points,
+    qualifies_for_video_channel,
     get_daily_task_matches,
     claim_daily_task,
 )
 
 
 class ActivityPointsTests(unittest.TestCase):
+    def test_viral_video_channel_accepts_video_attachment(self):
+        attachment = SimpleNamespace(content_type="video/mp4", filename="clip.mp4")
+        self.assertTrue(qualifies_for_video_channel("", [attachment]))
+
+    def test_viral_video_channel_accepts_youtube_link(self):
+        self.assertTrue(qualifies_for_video_channel("https://youtu.be/example", []))
+
+    def test_viral_video_channel_rejects_photo_only(self):
+        attachment = SimpleNamespace(content_type="image/png", filename="photo.png")
+        self.assertFalse(qualifies_for_video_channel("", [attachment]))
+
+
     def test_photo_attachment_qualifies(self):
         attachment = SimpleNamespace(content_type="image/jpeg", filename="photo.jpg")
         self.assertTrue(qualifies_for_activity_points("", [attachment]))
