@@ -60,6 +60,7 @@ from welcome_utils import build_welcome_translations
 from game_utils import resolve_rock_paper_scissors, apply_tic_tac_toe_move
 from activity_points_utils import (
     qualifies_for_activity_points,
+    qualifies_for_video_channel,
     award_activity_points,
     catnip_plant_emojis,
     get_daily_task_matches,
@@ -99,6 +100,7 @@ GAME_CHANNEL_NAMES = {
     "rock_paper_scissors": ("rock-paper-scissors", "Play Rock, Paper, Scissors with other members."),
     "tic_tac_toe": ("tic-tac-toe", "Challenge another member to Tic-Tac-Toe."),
     "gecko_hunt": ("gecko-hunt", "Catch the gecko when it appears!"),
+    "viral_video": ("viral-video", "Share viral videos and earn Catnip."),
 }
 GECKO_HUNT_MIN_DELAY = 2 * 60 * 60
 GECKO_HUNT_MAX_DELAY = 6 * 60 * 60
@@ -271,13 +273,22 @@ async def process_activity_points(message: discord.Message):
     if (
         message.guild is None
         or message.guild.id != ACTIVITY_GUILD_ID
-        or message.channel.id not in ACTIVITY_SOURCE_CHANNEL_IDS
+        or (
+            message.channel.id not in ACTIVITY_SOURCE_CHANNEL_IDS
+            and message.channel.name != "viral-video"
+        )
         or message.author.bot
         or message.webhook_id is not None
     ):
         return
 
-    if not qualifies_for_activity_points(message.content, message.attachments):
+    is_viral_video_channel = message.channel.name == "viral-video"
+    qualifies = (
+        qualifies_for_video_channel(message.content, message.attachments)
+        if is_viral_video_channel
+        else qualifies_for_activity_points(message.content, message.attachments)
+    )
+    if not qualifies:
         return
 
     points_added = award_activity_points(
