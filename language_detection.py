@@ -25,7 +25,7 @@ _SHORT_PHRASE_WORDS = {
         "bonjour", "salut", "merci", "bienvenue", "bonsoir", "bonne",
         "nuit", "journée", "journee", "comment", "ça", "va", "vous",
         "allez", "à", "bientôt", "bientot", "s'il", "te", "plaît",
-        "plait",
+        "plait", "tout", "le", "monde",
     },
     "it": {
         "ciao", "grazie", "buongiorno", "buonasera", "buonanotte",
