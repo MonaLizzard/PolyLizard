@@ -20,6 +20,7 @@ _SHORT_PHRASE_WORDS = {
         "night", "thanks", "thank", "you", "welcome", "please", "sorry",
         "how", "are", "doing", "everyone", "friend", "friends", "have",
         "a", "great", "day", "see", "later", "what", "is", "up",
+        "catnip", "dealer",
     },
     "fr": {
         "bonjour", "salut", "merci", "bienvenue", "bonsoir", "bonne",
@@ -218,18 +219,20 @@ def detect_source_language(text: str, supported_codes: set[str], log: logging.Lo
             )
     
     
-    # When langdetect rejects a short message as an unsupported language,
-    # use a small multilingual phrase vocabulary. It is deliberately strict:
-    # every word must match and only one supported language may match.
-    if source not in supported_codes:
-        short_phrase_source = _detect_short_supported_phrase(
-            detection_source, supported_codes
-        )
-        if short_phrase_source:
-            source = short_phrase_source
+    # A fully-known short phrase can be more reliable than langdetect's
+    # probabilistic guess. Override only when every token matches exactly
+    # one supported language vocabulary.
+    short_phrase_source = _detect_short_supported_phrase(
+        detection_source, supported_codes
+    )
+    if short_phrase_source:
+        if source != short_phrase_source:
             log.info(
-                "LANGUAGE FALLBACK: unambiguous short phrase matched %s",
+                "LANGUAGE FALLBACK: unambiguous short phrase matched %s "
+                "(detector=%s)",
                 short_phrase_source,
+                source or "unknown",
             )
+        source = short_phrase_source
     
     return source, detected_candidates
