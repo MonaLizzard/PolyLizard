@@ -18,6 +18,10 @@ A multilingual Discord translation bot written in Python.
 - Catnip rewards: members earn 1 Catnip per qualifying message in the configured media channels. The automatically created `#viral-video` channel is video-only: video attachments and YouTube/Facebook video links earn 1 Catnip each; photos and plain text do not. Notifications are posted to the activity log channel.
 - Administrative slash commands for language settings, channel settings, glossary management, cache clearing, and morning greeting control.
 
+## Owner-only publishing
+
+The Discord application owner can publish a plain-text message as the bot with `/bot_publish channel message`. The command verifies the application owner, only accepts a text channel from the current server, limits messages to Discord's 2,000-character limit, and suppresses automatic mention notifications.
+
 ## PolyLizard Games
 
 On the configured International Community server, the bot creates the game and video-sharing channels if they do not already exist:
