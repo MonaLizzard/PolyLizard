@@ -7,6 +7,65 @@ from langdetect import DetectorFactory, LangDetectException, detect, detect_lang
 DetectorFactory.seed = 0
 
 
+# Conservative vocabulary for very short messages. A phrase is accepted only
+# when every token belongs to exactly one supported language vocabulary.
+_SHORT_PHRASE_WORDS = {
+    "de": {
+        "hallo", "guten", "morgen", "tag", "abend", "nacht", "danke",
+        "dankeschön", "dankeschon", "bitte", "willkommen", "tschüss",
+        "tschuss", "wie", "geht", "dir", "gut",
+    },
+    "en": {
+        "hello", "hey", "hi", "good", "morning", "afternoon", "evening",
+        "night", "thanks", "thank", "you", "welcome", "please", "sorry",
+        "how", "are", "doing", "everyone", "friend", "friends", "have",
+        "a", "great", "day", "see", "later", "what", "is", "up",
+    },
+    "fr": {
+        "bonjour", "salut", "merci", "bienvenue", "bonsoir", "bonne",
+        "nuit", "journée", "journee", "comment", "ça", "va", "vous",
+        "allez", "à", "bientôt", "bientot", "s'il", "te", "plaît",
+        "plait",
+    },
+    "it": {
+        "ciao", "grazie", "buongiorno", "buonasera", "buonanotte",
+        "benvenuto", "benvenuta", "buona", "notte", "come", "stai",
+        "state", "tutto", "bene", "per", "favore", "arrivederci",
+    },
+    "nl": {
+        "hallo", "hoi", "bedankt", "dank", "goedemorgen", "goedemiddag",
+        "goedenavond", "welkom", "alsjeblieft", "alsjeblieft", "goed",
+        "morgen", "avond", "nacht", "hoe", "gaat", "het", "met", "jou",
+    },
+    "es": {
+        "hola", "gracias", "buenos", "días", "dias", "buenas", "noches",
+        "bienvenido", "bienvenida", "por", "favor", "cómo", "como",
+        "estás", "estas", "está", "esta", "muy", "bien", "hasta", "luego",
+    },
+    "pt": {
+        "olá", "ola", "obrigado", "obrigada", "bom", "dia", "boa",
+        "noite", "bem", "vindo", "vinda", "por", "favor", "como",
+        "está", "esta", "tudo", "bem", "até", "mais", "logo",
+    },
+}
+
+
+def _detect_short_supported_phrase(text: str, supported_codes: set[str]):
+    """Return a language only for an unambiguous, fully-known short phrase."""
+    tokens = re.findall(r"[a-zà-öø-ÿ]+", text.casefold())
+    if not tokens or len(tokens) > 5:
+        return None
+
+    matches = []
+    for language, vocabulary in _SHORT_PHRASE_WORDS.items():
+        if language not in supported_codes:
+            continue
+        if all(token in vocabulary for token in tokens):
+            matches.append(language)
+
+    return matches[0] if len(matches) == 1 else None
+
+
 def detect_source_language(text: str, supported_codes: set[str], log: logging.Logger):
     """Detect a supported source language while preserving PolyLizard's existing fallbacks."""
     # Remove Discord custom emoji markup from the detection copy.
@@ -158,5 +217,19 @@ def detect_source_language(text: str, supported_codes: set[str], log: logging.Lo
                 "LANGUAGE FALLBACK: short Latin phrase matched English word list"
             )
     
+    
+    # When langdetect rejects a short message as an unsupported language,
+    # use a small multilingual phrase vocabulary. It is deliberately strict:
+    # every word must match and only one supported language may match.
+    if source not in supported_codes:
+        short_phrase_source = _detect_short_supported_phrase(
+            detection_source, supported_codes
+        )
+        if short_phrase_source:
+            source = short_phrase_source
+            log.info(
+                "LANGUAGE FALLBACK: unambiguous short phrase matched %s",
+                short_phrase_source,
+            )
     
     return source, detected_candidates
