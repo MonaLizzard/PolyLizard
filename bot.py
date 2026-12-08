@@ -2931,6 +2931,7 @@ async def community_status(interaction: discord.Interaction):
     name="bot_publish",
     description="Publish a message as the bot (application owner only)",
 )
+@app_commands.guilds(discord.Object(id=ACTIVITY_GUILD_ID))
 @app_commands.guild_only()
 async def bot_publish(
     interaction: discord.Interaction,
@@ -3354,6 +3355,9 @@ async def on_ready():
 
     if not commands_synced:
         await bot.tree.sync()
+        # Guild-scoped owner command appears immediately, without waiting for
+        # global slash-command propagation.
+        await bot.tree.sync(guild=discord.Object(id=ACTIVITY_GUILD_ID))
         commands_synced = True
 
     await ensure_game_channels()
