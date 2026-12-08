@@ -2928,6 +2928,77 @@ async def community_status(interaction: discord.Interaction):
 
 
 @bot.tree.command(
+    name="bot_publish",
+    description="Publish a message as the bot (application owner only)",
+)
+@app_commands.guild_only()
+async def bot_publish(
+    interaction: discord.Interaction,
+    channel: discord.TextChannel,
+    message: str,
+):
+    """Let only the Discord application owner publish bot-authored messages."""
+    try:
+        application = await bot.application_info()
+        owner_id = getattr(application.owner, "id", None)
+        if owner_id is None:
+            owner_id = getattr(application.owner, "owner_id", None)
+    except discord.HTTPException:
+        log.exception("Could not verify bot application owner for /bot_publish")
+        await interaction.response.send_message(
+            "⛔ Could not verify the bot owner. Please try again later.",
+            ephemeral=True,
+        )
+        return
+
+    if interaction.user.id != owner_id:
+        await interaction.response.send_message(
+            "⛔ This command is available only to the bot owner.",
+            ephemeral=True,
+        )
+        return
+
+    if channel.guild.id != interaction.guild_id:
+        await interaction.response.send_message(
+            "⛔ Choose a text channel from this server.",
+            ephemeral=True,
+        )
+        return
+
+    message = message.strip()
+    if not message or len(message) > 2000:
+        await interaction.response.send_message(
+            "⛔ Message must contain 1–2000 characters.",
+            ephemeral=True,
+        )
+        return
+
+    try:
+        await channel.send(
+            message,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+    except discord.Forbidden:
+        await interaction.response.send_message(
+            "⛔ The bot does not have permission to publish in that channel.",
+            ephemeral=True,
+        )
+        return
+    except discord.HTTPException:
+        log.exception("Could not publish owner message in channel %s", channel.id)
+        await interaction.response.send_message(
+            "⛔ Discord could not publish the message. Please try again.",
+            ephemeral=True,
+        )
+        return
+
+    await interaction.response.send_message(
+        f"✅ Message published in {channel.mention}.",
+        ephemeral=True,
+    )
+
+
+@bot.tree.command(
     name="bot_servers",
     description="Show all servers where PolyLizard is installed (bot owner only)",
 )
