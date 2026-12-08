@@ -6,6 +6,7 @@ MEDIA_EXTENSIONS = {
     ".apng", ".avif", ".gif", ".jpeg", ".jpg", ".mov", ".mp4",
     ".m4v", ".mkv", ".png", ".webm", ".webp",
 }
+VIDEO_EXTENSIONS = {".mov", ".mp4", ".m4v", ".mkv", ".webm"}
 SOCIAL_VIDEO_URL_RE = re.compile(
     r"https?://(?:www\.)?(?:"
     r"youtube\.com|youtu\.be|m\.youtube\.com|"
@@ -30,6 +31,17 @@ def qualifies_for_activity_points(content, attachments):
     """A message qualifies once if it contains media or a supported social link."""
     if any(is_media_attachment(item) for item in attachments or ()):
         return True
+    return bool(SOCIAL_VIDEO_URL_RE.search(content or ""))
+
+
+def qualifies_for_video_channel(content, attachments):
+    """Only video attachments or supported social-video links qualify in #viral-video."""
+    for attachment in attachments or ():
+        content_type = getattr(attachment, "content_type", None) or ""
+        filename = (getattr(attachment, "filename", "") or "").lower()
+        suffix = "." + filename.rsplit(".", 1)[-1] if "." in filename else ""
+        if content_type.startswith("video/") or suffix in VIDEO_EXTENSIONS:
+            return True
     return bool(SOCIAL_VIDEO_URL_RE.search(content or ""))
 
 
