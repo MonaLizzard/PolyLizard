@@ -32,6 +32,33 @@ class LanguageDetectionTests(unittest.TestCase):
         source, _ = detect_source_language("Mad cat", self.supported, self.logger)
         self.assertEqual(source, "en")
 
+    @patch(
+        "language_detection.detect_langs",
+        return_value=[type("Candidate", (), {"lang": "ro", "prob": 0.86})()],
+    )
+    def test_short_english_greeting_overrides_unsupported_detector_result(self, _detect):
+        source, _ = detect_source_language(
+            "Good morning", self.supported, self.logger
+        )
+        self.assertEqual(source, "en")
+
+    @patch(
+        "language_detection.detect_langs",
+        return_value=[type("Candidate", (), {"lang": "no", "prob": 0.86})()],
+    )
+    def test_short_french_greeting_is_detected_from_supported_vocabulary(self, _detect):
+        source, _ = detect_source_language(
+            "Bonjour tout le monde", self.supported, self.logger
+        )
+        self.assertEqual(source, "fr")
+
+    @patch("language_detection.detect_langs", return_value=[])
+    def test_ambiguous_or_unknown_short_text_is_not_guessed(self, _detect):
+        source, _ = detect_source_language(
+            "xyz qwerty", self.supported, self.logger
+        )
+        self.assertIsNone(source)
+
     @patch("language_detection.detect_langs", return_value=[])
     def test_custom_discord_emoji_is_removed_from_detection_copy(self, detect_mock):
         source, _ = detect_source_language(
