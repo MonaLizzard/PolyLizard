@@ -44,6 +44,16 @@ class LanguageDetectionTests(unittest.TestCase):
 
     @patch(
         "language_detection.detect_langs",
+        return_value=[type("Candidate", (), {"lang": "ro", "prob": 0.86})()],
+    )
+    def test_catnip_dealer_is_recognized_as_english(self, _detect):
+        source, _ = detect_source_language(
+            "Catnip Dealer 😆", self.supported, self.logger
+        )
+        self.assertEqual(source, "en")
+
+    @patch(
+        "language_detection.detect_langs",
         return_value=[type("Candidate", (), {"lang": "no", "prob": 0.86})()],
     )
     def test_short_french_greeting_is_detected_from_supported_vocabulary(self, _detect):
