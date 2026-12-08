@@ -15,16 +15,17 @@ A multilingual Discord translation bot written in Python.
 - Optional image lookup for messages mentioning a recognized animal, city, country, or food name. Matching images are posted without a caption.
 - Customizable welcome messages for new members in `🗨️main-chat`, translated into all eight supported languages.
 - One daily community activity: a morning greeting at 09:00 Moscow time, in a randomly selected enabled language.
-- Catnip rewards: members earn 1 Catnip per qualifying message with a photo/video attachment or a YouTube/Facebook link in the three configured media channels; notifications are posted to the activity log channel.
+- Catnip rewards: members earn 1 Catnip per qualifying message in the configured media channels. The automatically created `#viral-video` channel is video-only: video attachments and YouTube/Facebook video links earn 1 Catnip each; photos and plain text do not. Notifications are posted to the activity log channel.
 - Administrative slash commands for language settings, channel settings, glossary management, cache clearing, and morning greeting control.
 
 ## PolyLizard Games
 
-On the configured International Community server, the bot creates three game channels if they do not already exist:
+On the configured International Community server, the bot creates the game and video-sharing channels if they do not already exist:
 
 - `#rock-paper-scissors`
 - `#tic-tac-toe`
 - `#gecko-hunt`
+- `#viral-video` — share viral videos and earn 1 Catnip per qualifying video post.
 
 Administrators can start a round immediately with `/gecko_hunt_start`. Gecko Hunt also runs automatically at a random interval of 2–6 hours. The bot announces each appearance in the activity log channel, posts a catch button in `#gecko-hunt`, and gives the first successful player 5 Catnip. Each hunt stays open for five minutes. The active round and next scheduled time are persisted in `games_state.json`, so a bot restart does not reset the schedule or an active round. The bot needs **Manage Channels** to create missing game channels, plus permission to send messages and embed links in the game and announcement channels.
 
