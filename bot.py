@@ -1,5 +1,6 @@
 import asyncio
 import html
+import hashlib
 import io
 import json
 import logging
