@@ -12,7 +12,6 @@ A multilingual Discord translation bot written in Python.
 - Discord custom emoji and mention markup are protected during translation.
 - Per-server special-terms glossary with slash commands.
 - Translation cache with persistent storage.
-- Optional image lookup for messages mentioning a recognized animal, city, country, or food name. Matching images are posted without a caption.
 - Customizable welcome messages for new members in `🗨️main-chat`, translated into all eight supported languages.
 - One daily community activity: a morning greeting at 09:00 Moscow time, in a randomly selected enabled language.
 - Catnip rewards: members earn 1 Catnip per qualifying message in the configured media channels. The automatically created `#viral-video` channel is video-only: video attachments and YouTube/Facebook video links earn 1 Catnip each; photos and plain text do not. Notifications are posted to the activity log channel.
@@ -76,7 +75,6 @@ The assistant keeps up to 10 recent messages per member and channel in RAM. This
 The bot is split into small helper modules so core Discord event handling stays in `bot.py`:
 
 - `ai_assistant.py` — optional Lizzard AI integration.
-- `animal_dictionary.py` — animal dictionary lookup and expansion.
 - `language_detection.py` — source-language detection and fallbacks.
 - `message_utils.py` — Discord markup, emoji-only messages, and link checks.
 - `translation_text_utils.py` — text chunking, emoji-cluster boundaries, and translation sanity checks.
@@ -84,9 +82,6 @@ The bot is split into small helper modules so core Discord event handling stays 
 - `glossary_utils.py` — per-server terminology replacement and restoration.
 - `translation_cache_utils.py` — translation cache keys and expiry.
 - `json_storage.py` — safe JSON reads and atomic writes.
-- `image_search_utils.py` — parsing image-search provider responses.
-- `image_query_filters.py` — image query normalization and exclusion rules.
-- `image_hash_utils.py` — perceptual image hashes and duplicate detection.
 
 Unit tests live in `tests/` and run automatically through GitHub Actions on pushes and pull requests.
 
@@ -141,9 +136,7 @@ If the host supports persistent storage, mount the configured DATA_DIR (default:
 
 ## Privacy and limitations
 
-Translation providers receive message text for translation. The image lookup tries public Yandex Images first, then Bing Images and Google Images as fallbacks; community features may still use Wikidata and Wikimedia Commons. Do not use the bot to translate private or sensitive information.
-
-The entity-image feature attempts a lookup for short standalone names and recognized food terms inside longer sentences using public Yandex, Bing, and Google Images pages, without API keys. Search engines may change their page structures or return CAPTCHA/rate limits; the bot does not attempt to bypass those restrictions, so image lookup is best-effort.
+Translation providers receive message text for translation. Do not use the bot to translate private or sensitive information.
 
 ## Documentation
 
@@ -151,8 +144,6 @@ The entity-image feature attempts a lookup for short standalone names and recogn
 - MyMemory API: https://mymemory.translated.net/doc/spec.php
 - MyMemory usage limits: https://mymemory.translated.net/doc/usagelimits.php
 - MyMemory terms: https://mymemory.translated.net/terms-and-conditions
-- Wikidata API: https://www.wikidata.org/wiki/Wikidata:Data_access
-- Wikimedia Commons API: https://www.mediawiki.org/wiki/API:Main_page
 
 
 ## Video generation (self-hosted ComfyUI, no API key)
