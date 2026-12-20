@@ -298,22 +298,8 @@ async def process_activity_points(message: discord.Message):
     total = activity_points_data["points"][str(message.guild.id)][str(message.author.id)]
 
     try:
-        log_channel = bot.get_channel(ACTIVITY_LOG_CHANNEL_ID)
-        if log_channel is None:
-            log_channel = await bot.fetch_channel(ACTIVITY_LOG_CHANNEL_ID)
-        if not isinstance(log_channel, discord.TextChannel):
-            log.warning("Activity log channel %s is not a text channel", ACTIVITY_LOG_CHANNEL_ID)
-            return
-
-        bonus_text = ""
-        if task_bonuses:
-            labels = {"photo": "photo task", "video": "video task", "social_link": "social link task"}
-            bonus_text = "\n" + "\n".join(
-                f"🎯 Daily {labels[key]} completed: **+{amount} bonus Catnip**"
-                for key, amount in task_bonuses
-            )
         member_name = discord.utils.escape_markdown(message.author.display_name)
-        await log_channel.send(
+        await message.author.send(
             f"🐾 **{member_name}** shared a post in <#{message.channel.id}>.",
             allowed_mentions=discord.AllowedMentions.none(),
         )
@@ -324,8 +310,15 @@ async def process_activity_points(message: discord.Message):
             message.id,
             total,
         )
-    except (discord.Forbidden, discord.HTTPException):
-        log.exception("Could not post activity notice for message %s", message.id)
+    except discord.Forbidden:
+        log.warning(
+            "Catnip was awarded but the private notification could not be sent: "
+            "user=%s message=%s (DMs may be disabled)",
+            message.author.id,
+            message.id,
+        )
+    except discord.HTTPException:
+        log.exception("Could not send private Catnip notice for message %s", message.id)
 
 
 
