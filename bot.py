@@ -313,11 +313,8 @@ async def process_activity_points(message: discord.Message):
                 for key, amount in task_bonuses
             )
         member_name = discord.utils.escape_markdown(message.author.display_name)
-        channel_name = discord.utils.escape_markdown(message.channel.name)
         await log_channel.send(
-            f"🐾 **{member_name}** shared a post in **#{channel_name}**.\n"
-            f"**+{points_added} Catnip** · Balance: **{total} Catnip** {catnip_plant_emojis(total)}"
-            f"{bonus_text}",
+            f"🐾 **{member_name}** shared a post in <#{message.channel.id}>.",
             allowed_mentions=discord.AllowedMentions.none(),
         )
         log.info(
