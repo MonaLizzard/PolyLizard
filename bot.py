@@ -92,6 +92,9 @@ GECKO_HUNT_BIG_REWARD = 10
 GECKO_HUNT_BIG_CHANCE = 0.20
 GECKO_HUNT_SANTA_REWARD = 20
 GECKO_HUNT_SANTA_CHANCE = 0.05
+GECKO_HUNT_CRAZY_INTERVAL = 3 * 60 * 60
+GECKO_HUNT_CRAZY_DURATION = 15
+GECKO_HUNT_CRAZY_REWARD = 7
 TRANSLATION_CACHE_TTL = 30 * 24 * 60 * 60  # 30 days
 TRANSLATION_CACHE_MAX_ENTRIES = 5000
 MOSCOW_TZ = ZoneInfo("Europe/Moscow")
@@ -1189,6 +1192,7 @@ class GeckoHuntView(discord.ui.View):
         gecko_label = {
             "santa": "Santa Gecko",
             "big": "big gecko",
+            "crazy": "Crazy Gecko",
         }.get(game.get("gecko_type"), "gecko")
         await interaction.response.send_message(
             f"🎉 <@{interaction.user.id}> caught the {gecko_label} and earned **+{reward} Catnip**! "
@@ -1803,7 +1807,7 @@ async def publish_gecko_hunt_result(content):
             log.exception("Could not publish Gecko Hunt announcement")
 
 
-async def start_gecko_hunt():
+async def start_gecko_hunt(gecko_type_override=None):
     current_game = games_state.get("gecko_hunt", {})
     if current_game.get("active") and time.time() < float(
         current_game.get("expires_at", 0)
@@ -1821,16 +1825,23 @@ async def start_gecko_hunt():
     round_id = str(int(time.time() * 1000))
     now = time.time()
     roll = random.random()
-    is_santa_gecko = roll < GECKO_HUNT_SANTA_CHANCE
+    is_crazy_gecko = gecko_type_override == "crazy"
+    is_santa_gecko = not is_crazy_gecko and roll < GECKO_HUNT_SANTA_CHANCE
     is_big_gecko = (
-        not is_santa_gecko
+        not is_crazy_gecko
+        and not is_santa_gecko
         and roll < GECKO_HUNT_SANTA_CHANCE + GECKO_HUNT_BIG_CHANCE
     )
-    gecko_type = "santa" if is_santa_gecko else ("big" if is_big_gecko else "normal")
-    reward = (
-        GECKO_HUNT_SANTA_REWARD if is_santa_gecko
-        else (GECKO_HUNT_BIG_REWARD if is_big_gecko else GECKO_HUNT_REWARD)
+    gecko_type = (
+        "crazy" if is_crazy_gecko
+        else ("santa" if is_santa_gecko else ("big" if is_big_gecko else "normal"))
     )
+    reward = (
+        GECKO_HUNT_CRAZY_REWARD if is_crazy_gecko
+        else (GECKO_HUNT_SANTA_REWARD if is_santa_gecko
+        else (GECKO_HUNT_BIG_REWARD if is_big_gecko else GECKO_HUNT_REWARD))
+    )
+    round_duration = GECKO_HUNT_CRAZY_DURATION if is_crazy_gecko else GECKO_HUNT_DURATION
     game = {
         "active": True,
         "gecko_type": gecko_type,
@@ -1838,7 +1849,7 @@ async def start_gecko_hunt():
         "round_id": round_id,
         "channel_id": str(channel.id),
         "started_at": now,
-        "expires_at": now + GECKO_HUNT_DURATION,
+        "expires_at": now + round_duration,
         "scheduled_at": now + GECKO_HUNT_DURATION + random.randint(
             GECKO_HUNT_MIN_DELAY, GECKO_HUNT_MAX_DELAY
         ),
@@ -1848,7 +1859,14 @@ async def start_gecko_hunt():
     games_state["gecko_hunt"] = game
     save_games_state()
 
-    if is_santa_gecko:
+    if is_crazy_gecko:
+        title = "🤪 A CRAZY GECKO HAS APPEARED!"
+        description = (
+            "A crazy gecko is running wild!\n\n"
+            f"Be the first to catch it and earn **{reward} Catnip**!\n"
+            "You have only **15 seconds**!"
+        )
+    elif is_santa_gecko:
         title = "🎅 SANTA GECKO HAS APPEARED!"
         description = (
             "A festive Santa Gecko has arrived in the server!\n\n"
@@ -1878,7 +1896,12 @@ async def start_gecko_hunt():
     game["message_id"] = str(message.id)
     save_games_state()
 
-    if is_santa_gecko:
+    if is_crazy_gecko:
+        announcement = (
+            f"🤪 **A CRAZY GECKO HAS APPEARED!** Catch it in {channel.mention} "
+            f"within **15 seconds** to earn **{reward} Catnip**!"
+        )
+    elif is_santa_gecko:
         announcement = (
             f"🎅 **SANTA GECKO HAS APPEARED!** Catch it in {channel.mention} "
             f"and earn **{reward} Catnip**!"
@@ -2023,6 +2046,19 @@ async def gecko_hunt_scheduler():
                 except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                     log.exception("Could not close the expired Gecko Hunt")
             return
+        return
+
+    crazy_scheduled_at = game.get("crazy_scheduled_at")
+    if not crazy_scheduled_at:
+        game["crazy_scheduled_at"] = now + GECKO_HUNT_CRAZY_INTERVAL
+        save_games_state()
+        crazy_scheduled_at = game["crazy_scheduled_at"]
+
+    if now >= float(crazy_scheduled_at):
+        started = await start_gecko_hunt(gecko_type_override="crazy")
+        if started:
+            games_state["gecko_hunt"]["crazy_scheduled_at"] = now + GECKO_HUNT_CRAZY_INTERVAL
+            save_games_state()
         return
 
     scheduled_at = game.get("scheduled_at")
