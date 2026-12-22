@@ -90,6 +90,8 @@ GECKO_HUNT_DURATION = 5 * 60
 GECKO_HUNT_REWARD = 5
 GECKO_HUNT_BIG_REWARD = 10
 GECKO_HUNT_BIG_CHANCE = 0.20
+GECKO_HUNT_SANTA_REWARD = 20
+GECKO_HUNT_SANTA_CHANCE = 0.05
 TRANSLATION_CACHE_TTL = 30 * 24 * 60 * 60  # 30 days
 TRANSLATION_CACHE_MAX_ENTRIES = 5000
 MOSCOW_TZ = ZoneInfo("Europe/Moscow")
@@ -1184,7 +1186,10 @@ class GeckoHuntView(discord.ui.View):
         save_games_state()
         balance = activity_points_data["points"][str(GAMES_GUILD_ID)][str(interaction.user.id)]
         reward = int(game.get("reward", GECKO_HUNT_REWARD))
-        gecko_label = "big gecko" if game.get("gecko_type") == "big" else "gecko"
+        gecko_label = {
+            "santa": "Santa Gecko",
+            "big": "big gecko",
+        }.get(game.get("gecko_type"), "gecko")
         await interaction.response.send_message(
             f"🎉 <@{interaction.user.id}> caught the {gecko_label} and earned **+{reward} Catnip**! "
             f"Balance: **{balance} Catnip** {catnip_plant_emojis(balance)}",
@@ -1815,9 +1820,17 @@ async def start_gecko_hunt():
 
     round_id = str(int(time.time() * 1000))
     now = time.time()
-    is_big_gecko = random.random() < GECKO_HUNT_BIG_CHANCE
-    gecko_type = "big" if is_big_gecko else "normal"
-    reward = GECKO_HUNT_BIG_REWARD if is_big_gecko else GECKO_HUNT_REWARD
+    roll = random.random()
+    is_santa_gecko = roll < GECKO_HUNT_SANTA_CHANCE
+    is_big_gecko = (
+        not is_santa_gecko
+        and roll < GECKO_HUNT_SANTA_CHANCE + GECKO_HUNT_BIG_CHANCE
+    )
+    gecko_type = "santa" if is_santa_gecko else ("big" if is_big_gecko else "normal")
+    reward = (
+        GECKO_HUNT_SANTA_REWARD if is_santa_gecko
+        else (GECKO_HUNT_BIG_REWARD if is_big_gecko else GECKO_HUNT_REWARD)
+    )
     game = {
         "active": True,
         "gecko_type": gecko_type,
@@ -1835,7 +1848,14 @@ async def start_gecko_hunt():
     games_state["gecko_hunt"] = game
     save_games_state()
 
-    if is_big_gecko:
+    if is_santa_gecko:
+        title = "🎅 SANTA GECKO HAS APPEARED!"
+        description = (
+            "A festive Santa Gecko has arrived in the server!\n\n"
+            f"Be the first to catch Santa and earn **{reward} Catnip**!\n"
+            "You have **5 minutes**!"
+        )
+    elif is_big_gecko:
         title = "🦎 A BIG GECKO HAS APPEARED!"
         description = (
             "A HUGE wild gecko has appeared in the server!\n\n"
@@ -1858,7 +1878,12 @@ async def start_gecko_hunt():
     game["message_id"] = str(message.id)
     save_games_state()
 
-    if is_big_gecko:
+    if is_santa_gecko:
+        announcement = (
+            f"🎅 **SANTA GECKO HAS APPEARED!** Catch it in {channel.mention} "
+            f"and earn **{reward} Catnip**!"
+        )
+    elif is_big_gecko:
         announcement = (
             f"🦎 **A BIG GECKO HAS APPEARED!** Catch it in {channel.mention} "
             f"and earn **{reward} Catnip**!"
