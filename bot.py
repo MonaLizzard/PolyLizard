@@ -85,7 +85,7 @@ GAME_CHANNEL_NAMES = {
     "viral_video": ("viral-video", "Share viral videos and earn Catnip."),
 }
 GECKO_HUNT_MIN_DELAY = 2 * 60 * 60
-GECKO_HUNT_MAX_DELAY = 6 * 60 * 60
+GECKO_HUNT_MAX_DELAY = 3 * 60 * 60
 GECKO_HUNT_DURATION = 5 * 60
 GECKO_HUNT_REWARD = 5
 GECKO_HUNT_BIG_REWARD = 10
