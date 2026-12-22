@@ -88,6 +88,8 @@ GECKO_HUNT_MIN_DELAY = 2 * 60 * 60
 GECKO_HUNT_MAX_DELAY = 6 * 60 * 60
 GECKO_HUNT_DURATION = 5 * 60
 GECKO_HUNT_REWARD = 5
+GECKO_HUNT_BIG_REWARD = 10
+GECKO_HUNT_BIG_CHANCE = 0.20
 TRANSLATION_CACHE_TTL = 30 * 24 * 60 * 60  # 30 days
 TRANSLATION_CACHE_MAX_ENTRIES = 5000
 MOSCOW_TZ = ZoneInfo("Europe/Moscow")
@@ -1162,7 +1164,7 @@ class GeckoHuntView(discord.ui.View):
             GAMES_GUILD_ID,
             interaction.user.id,
             f"gecko-hunt-{round_id}",
-            points=GECKO_HUNT_REWARD,
+            points=int(game.get("reward", GECKO_HUNT_REWARD)),
             reason="gecko_hunt",
             source_channel_id=interaction.channel_id,
         )
@@ -1181,8 +1183,10 @@ class GeckoHuntView(discord.ui.View):
         save_activity_points()
         save_games_state()
         balance = activity_points_data["points"][str(GAMES_GUILD_ID)][str(interaction.user.id)]
+        reward = int(game.get("reward", GECKO_HUNT_REWARD))
+        gecko_label = "big gecko" if game.get("gecko_type") == "big" else "gecko"
         await interaction.response.send_message(
-            f"🎉 <@{interaction.user.id}> caught the gecko and earned **+{GECKO_HUNT_REWARD} Catnip**! "
+            f"🎉 <@{interaction.user.id}> caught the {gecko_label} and earned **+{reward} Catnip**! "
             f"Balance: **{balance} Catnip** {catnip_plant_emojis(balance)}",
             allowed_mentions=discord.AllowedMentions.none(),
         )
@@ -1191,7 +1195,7 @@ class GeckoHuntView(discord.ui.View):
         except (discord.HTTPException, discord.NotFound):
             log.warning("Could not disable the caught gecko button")
         await publish_gecko_hunt_result(
-            f"🎉 <@{interaction.user.id}> caught the gecko and earned **+{GECKO_HUNT_REWARD} Catnip**!",
+            f"🎉 <@{interaction.user.id}> caught the {gecko_label} and earned **+{reward} Catnip**!",
         )
 
 
@@ -1811,8 +1815,13 @@ async def start_gecko_hunt():
 
     round_id = str(int(time.time() * 1000))
     now = time.time()
+    is_big_gecko = random.random() < GECKO_HUNT_BIG_CHANCE
+    gecko_type = "big" if is_big_gecko else "normal"
+    reward = GECKO_HUNT_BIG_REWARD if is_big_gecko else GECKO_HUNT_REWARD
     game = {
         "active": True,
+        "gecko_type": gecko_type,
+        "reward": reward,
         "round_id": round_id,
         "channel_id": str(channel.id),
         "started_at": now,
@@ -1826,23 +1835,40 @@ async def start_gecko_hunt():
     games_state["gecko_hunt"] = game
     save_games_state()
 
-    embed = discord.Embed(
-        title="🦎 A GECKO HAS APPEARED!",
-        description=(
-            "A wild gecko has appeared in the server!\n\n"
-            f"Be the first to catch it and earn **{GECKO_HUNT_REWARD} Catnip**!\n"
+    if is_big_gecko:
+        title = "🦎 A BIG GECKO HAS APPEARED!"
+        description = (
+            "A HUGE wild gecko has appeared in the server!\n\n"
+            f"Be the first to catch it and earn **{reward} Catnip**!\n"
             "You have **5 minutes**!"
-        ),
+        )
+    else:
+        title = "🦎 A GECKO HAS APPEARED!"
+        description = (
+            "A wild gecko has appeared in the server!\n\n"
+            f"Be the first to catch it and earn **{reward} Catnip**!\n"
+            "You have **5 minutes**!"
+        )
+    embed = discord.Embed(
+        title=title,
+        description=description,
         color=0xE8C547,
     )
     message = await channel.send(embed=embed, view=GeckoHuntView())
     game["message_id"] = str(message.id)
     save_games_state()
 
-    await publish_gecko_hunt_result(
-        f"🦎 **A GECKO HAS APPEARED!** Catch it in {channel.mention} "
-        f"and earn **{GECKO_HUNT_REWARD} Catnip**!"
-    )
+    if is_big_gecko:
+        announcement = (
+            f"🦎 **A BIG GECKO HAS APPEARED!** Catch it in {channel.mention} "
+            f"and earn **{reward} Catnip**!"
+        )
+    else:
+        announcement = (
+            f"🦎 **A GECKO HAS APPEARED!** Catch it in {channel.mention} "
+            f"and earn **{reward} Catnip**!"
+        )
+    await publish_gecko_hunt_result(announcement)
     log.info("GECKO HUNT STARTED: round=%s channel=%s", round_id, channel.id)
     return True
 
