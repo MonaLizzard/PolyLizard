@@ -1372,7 +1372,7 @@ class GeckoHuntView(discord.ui.View):
         await interaction.response.send_message(
             f"🎉 **{interaction.user.display_name}** caught the {gecko_label} and earned **+{reward} Catnip**! "
             f"Balance: **{balance} Catnip** {catnip_plant_emojis(balance)}"
-            + (f"\\n\\n🏅 **{len(newly_unlocked)} achievement(s) unlocked!**" if newly_unlocked else ""),
+            + (f"\n\n🏅 **{len(newly_unlocked)} achievement(s) unlocked!**" if newly_unlocked else ""),
             allowed_mentions=discord.AllowedMentions.none(),
         )
         try:
@@ -1698,10 +1698,10 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
         embeds[page_index].add_field(
             name=f"{details['emoji']} {details['name']} · {details['rarity']}",
             value=(
-                f"**{count} caught in total**\\n"
-                f"I · {details['name']}: **{inventory[gecko_type]['1']}**\\n"
-                f"II · {GECKO_EVOLUTION_FORMS[gecko_type][0]}: **{inventory[gecko_type]['2']}**\\n"
-                f"III · {GECKO_EVOLUTION_FORMS[gecko_type][1]}: **{inventory[gecko_type]['3']}**\\n"
+                f"**{count} caught in total**\n"
+                f"I · {details['name']}: **{inventory[gecko_type]['1']}**\n"
+                f"II · {GECKO_EVOLUTION_FORMS[gecko_type][0]}: **{inventory[gecko_type]['2']}**\n"
+                f"III · {GECKO_EVOLUTION_FORMS[gecko_type][1]}: **{inventory[gecko_type]['3']}**\n"
                 f"Catnip reward per catch: +{details['reward']}"
             ),
             inline=True,
@@ -1854,14 +1854,14 @@ async def gecko_evolve(
     form_name = GECKO_EVOLUTION_FORMS[gecko_type][stage - 2]
     base_name = GECKO_COLLECTION_TYPES[gecko_type]["name"]
     response = (
-        f"🧬 **Evolution successful!**\\n"
-        f"3 × {base_name} (Stage {stage - 1}) were consumed.\\n"
-        f"✨ You obtained **{form_name}** (Stage {stage})!\\n"
+        f"🧬 **Evolution successful!**\n"
+        f"3 × {base_name} (Stage {stage - 1}) were consumed.\n"
+        f"✨ You obtained **{form_name}** (Stage {stage})!\n"
         f"Remaining: Stage {stage - 1} — **{inventory[gecko_type][source_stage]}**, "
         f"Stage {stage} — **{inventory[gecko_type][target_key]}**."
     )
     if newly_unlocked:
-        response += "\\n\\n🏅 New achievements: " + ", ".join(newly_unlocked)
+        response += "\n\n🏅 New achievements: " + ", ".join(newly_unlocked)
     await interaction.response.send_message(response, ephemeral=True)
 
 
@@ -1884,7 +1884,7 @@ async def gecko_evolution(interaction: discord.Interaction):
             stage_2, stage_3 = GECKO_EVOLUTION_FORMS[gecko_type]
             embed.add_field(
                 name=f"{details['emoji']} {details['name']}",
-                value=f"I → II: **{stage_2}**\\nII → III: **{stage_3}**",
+                value=f"I → II: **{stage_2}**\nII → III: **{stage_3}**",
                 inline=True,
             )
         pages.append(embed)
