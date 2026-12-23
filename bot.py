@@ -1675,7 +1675,10 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
     caught_geckos = [
         (gecko_type, details, int(counts.get(gecko_type, 0)))
         for gecko_type, details in GECKO_COLLECTION_TYPES.items()
-        if int(counts.get(gecko_type, 0)) > 0
+        if (
+            int(counts.get(gecko_type, 0)) > 0
+            or any(int(inventory[gecko_type][stage]) > 0 for stage in ("1", "2", "3"))
+        )
     ]
     if not caught_geckos:
         await interaction.response.send_message(
@@ -1771,6 +1774,83 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
             embeds.append(achievement_embed)
 
     await interaction.response.send_message(embeds=embeds, ephemeral=(member is None))
+
+@bot.tree.command(
+    name="gecko_give",
+    description="Give additional geckos to a member (bot owner only)",
+)
+@app_commands.guild_only()
+@app_commands.describe(
+    member="Member who will receive the geckos",
+    species="Gecko species",
+    stage="Gecko evolution stage",
+    quantity="Number of geckos to create",
+)
+@app_commands.choices(
+    species=[
+        app_commands.Choice(name=details["name"], value=key)
+        for key, details in GECKO_COLLECTION_TYPES.items()
+    ],
+    stage=[
+        app_commands.Choice(name="I — Original", value=1),
+        app_commands.Choice(name="II — Improved", value=2),
+        app_commands.Choice(name="III — Perfect", value=3),
+    ],
+)
+async def gecko_give(
+    interaction: discord.Interaction,
+    member: discord.Member,
+    species: app_commands.Choice[str],
+    stage: app_commands.Choice[int],
+    quantity: app_commands.Range[int, 1, 100] = 1,
+):
+    try:
+        application = await bot.application_info()
+        owner = application.owner
+        owner_id = getattr(owner, "id", None)
+        if owner_id is None:
+            owner_id = getattr(owner, "owner_id", None)
+    except discord.HTTPException:
+        log.exception("Could not verify bot owner for /gecko_give")
+        await interaction.response.send_message(
+            "⛔ Не удалось проверить владельца бота. Попробуй позже.",
+            ephemeral=True,
+        )
+        return
+
+    if interaction.user.id != owner_id:
+        await interaction.response.send_message(
+            "⛔ Эта команда доступна только владельцу PolyLizard.",
+            ephemeral=True,
+        )
+        return
+
+    gecko_type = species.value
+    stage_key = str(stage.value)
+    guild_data = games_state.setdefault("gecko_collection", {}).setdefault(
+        str(interaction.guild_id), {}
+    )
+    recipient_data = guild_data.setdefault(
+        str(member.id), {"total": 0, "geckos": {}, "achievements": []}
+    )
+    inventory = ensure_gecko_evolution_inventory(recipient_data)
+    inventory[gecko_type][stage_key] += int(quantity)
+    save_games_state()
+
+    stage_names = {
+        1: GECKO_COLLECTION_TYPES[gecko_type]["name"],
+        2: GECKO_EVOLUTION_FORMS[gecko_type][0],
+        3: GECKO_EVOLUTION_FORMS[gecko_type][1],
+    }
+    await interaction.response.send_message(
+        f"🎁 Выдано участнику {member.mention}: **{quantity} × {stage_names[stage.value]}**.\n"
+        f"Теперь в его запасе этой формы: **{inventory[gecko_type][stage_key]}**.\n"
+        "Гекконы созданы дополнительно: запас владельца не меняется. "
+        "Поимки, кошачья мята и достижения за поимку не начисляются.",
+        ephemeral=True,
+        allowed_mentions=discord.AllowedMentions.none(),
+    )
+
 
 @bot.tree.command(
     name="gecko_evolve",
