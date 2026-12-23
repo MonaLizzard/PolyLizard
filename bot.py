@@ -1698,10 +1698,11 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
         embeds[page_index].add_field(
             name=f"{details['emoji']} {details['name']} · {details['rarity']}",
             value=(
-                f"**{count} caught**\\n"
-                f"Available: I · {inventory[gecko_type]['1']} | "
-                f"II · {inventory[gecko_type]['2']} | III · {inventory[gecko_type]['3']}\\n"
-                f"Catnip reward: +{details['reward']}"
+                f"**{count} caught in total**\\n"
+                f"I · {details['name']}: **{inventory[gecko_type]['1']}**\\n"
+                f"II · {GECKO_EVOLUTION_FORMS[gecko_type][0]}: **{inventory[gecko_type]['2']}**\\n"
+                f"III · {GECKO_EVOLUTION_FORMS[gecko_type][1]}: **{inventory[gecko_type]['3']}**\\n"
+                f"Catnip reward per catch: +{details['reward']}"
             ),
             inline=True,
         )
