@@ -2350,7 +2350,7 @@ async def translation_languages(interaction: discord.Interaction):
 @app_commands.checks.has_permissions(administrator=True)
 async def translation_channel_enable(
     interaction: discord.Interaction,
-    channel: discord.TextChannel,
+    channel: discord.TextChannel | discord.ForumChannel,
 ):
     guild_key = str(interaction.guild_id)
     channels = set(enabled_channels.get(guild_key, []))
@@ -2374,7 +2374,7 @@ async def translation_channel_enable(
 @app_commands.checks.has_permissions(administrator=True)
 async def translation_channel_disable(
     interaction: discord.Interaction,
-    channel: discord.TextChannel,
+    channel: discord.TextChannel | discord.ForumChannel,
 ):
     guild_key = str(interaction.guild_id)
     channels = set(enabled_channels.get(guild_key, []))
@@ -2573,8 +2573,13 @@ async def process_message(message: discord.Message, is_edit=False):
         return
 
     allowed_channel_ids = enabled_channels.get(str(message.guild.id), [])
-    if str(message.channel.id) not in allowed_channel_ids:
-        log.info("TRANSLATION SKIP: channel %s is not enabled (guild %s)", message.channel.id, message.guild.id)
+    # Forum posts are Discord threads; match their parent forum channel too.
+    message_channel_ids = {str(message.channel.id)}
+    parent_channel_id = getattr(message.channel, "parent_id", None)
+    if parent_channel_id is not None:
+        message_channel_ids.add(str(parent_channel_id))
+    if not message_channel_ids.intersection(allowed_channel_ids):
+        log.info("TRANSLATION SKIP: channel %s (parent %s) is not enabled (guild %s)", message.channel.id, parent_channel_id, message.guild.id)
         if is_edit:
             await remove_translation_messages(message.id, message.channel)
         return
