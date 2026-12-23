@@ -226,6 +226,48 @@ if not isinstance(games_state.get("gecko_hunt"), dict):
     games_state["gecko_hunt"] = {}
 if not isinstance(games_state.get("lobby_messages"), dict):
     games_state["lobby_messages"] = {}
+if not isinstance(games_state.get("gecko_collection"), dict):
+    games_state["gecko_collection"] = {}
+
+
+GECKO_COLLECTION_TYPES = {
+    "normal": {"name": "Common Gecko", "emoji": "🦎", "rarity": "Common", "reward": GECKO_HUNT_REWARD},
+    "big": {"name": "Big Gecko", "emoji": "🦎", "rarity": "Rare", "reward": GECKO_HUNT_BIG_REWARD},
+    "crazy": {"name": "Crazy Gecko", "emoji": "🤪", "rarity": "Special", "reward": GECKO_HUNT_CRAZY_REWARD},
+    "santa": {"name": "Santa Gecko", "emoji": "🎅", "rarity": "Festive", "reward": GECKO_HUNT_SANTA_REWARD},
+}
+
+
+def record_gecko_collection_catch(guild_id, user_id, gecko_type, caught_at):
+    guild_data = games_state["gecko_collection"].setdefault(str(guild_id), {})
+    user_data = guild_data.setdefault(str(user_id), {
+        "total": 0, "geckos": {}, "first_caught_at": caught_at,
+    })
+    user_data["total"] = int(user_data.get("total", 0)) + 1
+    user_data.setdefault("geckos", {})
+    user_data["geckos"][gecko_type] = int(user_data["geckos"].get(gecko_type, 0)) + 1
+    user_data.setdefault("first_caught_at", caught_at)
+    user_data["last_caught_at"] = caught_at
+
+    caught_types = {key for key, count in user_data["geckos"].items() if int(count) > 0}
+    achievements = []
+    if user_data["total"] >= 1:
+        achievements.append("first_catch")
+    if user_data["total"] >= 10:
+        achievements.append("collector_10")
+    if user_data["total"] >= 50:
+        achievements.append("hunter_50")
+    if user_data["total"] >= 100:
+        achievements.append("master_100")
+    if "santa" in caught_types:
+        achievements.append("santa_caught")
+    if "crazy" in caught_types:
+        achievements.append("crazy_caught")
+    if set(GECKO_COLLECTION_TYPES).issubset(caught_types):
+        achievements.append("full_set")
+    user_data["achievements"] = achievements
+    return user_data
+
 
 def save_games_state():
     write_json_atomic(
@@ -1184,6 +1226,12 @@ class GeckoHuntView(discord.ui.View):
             "winner_id": interaction.user.id,
             "caught_at": now,
         })
+        gecko_type = game.get("gecko_type", "normal")
+        if gecko_type not in GECKO_COLLECTION_TYPES:
+            gecko_type = "normal"
+        record_gecko_collection_catch(
+            GAMES_GUILD_ID, interaction.user.id, gecko_type, now
+        )
         save_activity_points()
         save_games_state()
         balance = activity_points_data["points"][str(GAMES_GUILD_ID)][str(interaction.user.id)]
@@ -1477,6 +1525,91 @@ async def activity_history(interaction: discord.Interaction):
     await interaction.response.send_message(
         "📜 **Your latest Catnip activity**\n\n" + "\n".join(lines),
         ephemeral=True,
+    )
+
+
+@bot.tree.command(
+    name="gecko_collection",
+    description="View your personal Gecko collection and achievements",
+)
+@app_commands.guild_only()
+@app_commands.describe(member="View another member's collection")
+async def gecko_collection(interaction: discord.Interaction, member: discord.Member = None):
+    target = member or interaction.user
+    guild_data = games_state.get("gecko_collection", {}).get(str(interaction.guild_id), {})
+    data = guild_data.get(str(target.id), {})
+    counts = data.get("geckos", {})
+    total = int(data.get("total", 0))
+
+    embed = discord.Embed(
+        title=f"🦎 {target.display_name}'s Gecko Collection",
+        description=f"**Total geckos caught:** {total}",
+        color=0x75B85A,
+    )
+    for gecko_type, details in GECKO_COLLECTION_TYPES.items():
+        count = int(counts.get(gecko_type, 0))
+        status = f"**{count} caught**" if count else "Not discovered yet"
+        embed.add_field(
+            name=f"{details['emoji']} {details['name']} · {details['rarity']}",
+            value=f"{status}\nCatnip reward: +{details['reward']}",
+            inline=True,
+        )
+
+    achievement_labels = {
+        "first_catch": "🥇 First Catch",
+        "collector_10": "📦 Collector — 10 catches",
+        "hunter_50": "🏹 Gecko Hunter — 50 catches",
+        "master_100": "👑 Gecko Master — 100 catches",
+        "santa_caught": "🎅 Santa Gecko discovered",
+        "crazy_caught": "🤪 Crazy Gecko discovered",
+        "full_set": "🏆 Complete Collection — all 4 types",
+    }
+    unlocked = [
+        achievement_labels[key]
+        for key in data.get("achievements", [])
+        if key in achievement_labels
+    ]
+    embed.add_field(
+        name="🏅 Achievements",
+        value="\n".join(unlocked) if unlocked else "No achievements yet. Catch your first gecko!",
+        inline=False,
+    )
+    first_caught = data.get("first_caught_at")
+    if first_caught:
+        embed.set_footer(text=f"First catch: {datetime.fromtimestamp(float(first_caught), ZoneInfo('UTC')).strftime('%Y-%m-%d %H:%M UTC')}")
+    await interaction.response.send_message(embed=embed, ephemeral=(member is None))
+
+
+@bot.tree.command(
+    name="gecko_top",
+    description="Show the top 10 Gecko collectors on this server",
+)
+@app_commands.guild_only()
+async def gecko_top(interaction: discord.Interaction):
+    guild_data = games_state.get("gecko_collection", {}).get(str(interaction.guild_id), {})
+    ranking = []
+    for user_id, data in guild_data.items():
+        try:
+            total = max(0, int(data.get("total", 0)))
+        except (TypeError, ValueError):
+            continue
+        if total:
+            ranking.append((user_id, total))
+    ranking.sort(key=lambda item: (-item[1], item[0]))
+    if not ranking:
+        await interaction.response.send_message(
+            "🦎 The Gecko Collection is empty. Catch a gecko to become the first collector!",
+            ephemeral=True,
+        )
+        return
+
+    lines = []
+    for rank, (user_id, total) in enumerate(ranking[:10], start=1):
+        medal = {1: "🥇", 2: "🥈", 3: "🥉"}.get(rank, f"**{rank}.**")
+        lines.append(f"{medal} <@{user_id}> — **{total} geckos**")
+    await interaction.response.send_message(
+        "🏆 **Gecko Collectors — Top 10**\n\n" + "\n".join(lines),
+        allowed_mentions=discord.AllowedMentions.none(),
     )
 
 
