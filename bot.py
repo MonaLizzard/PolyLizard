@@ -1613,6 +1613,18 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
     counts = data.get("geckos", {})
     total = int(data.get("total", 0))
 
+    caught_geckos = [
+        (gecko_type, details, int(counts.get(gecko_type, 0)))
+        for gecko_type, details in GECKO_COLLECTION_TYPES.items()
+        if int(counts.get(gecko_type, 0)) > 0
+    ]
+    if not caught_geckos:
+        await interaction.response.send_message(
+            f"🦎 {target.display_name} hasn't caught any geckos yet.",
+            ephemeral=(member is None),
+        )
+        return
+
     embeds = [
         discord.Embed(
             title=f"🦎 {target.display_name}'s Gecko Collection",
@@ -1620,15 +1632,13 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
             color=0x75B85A,
         )
     ]
-    for index, (gecko_type, details) in enumerate(GECKO_COLLECTION_TYPES.items()):
+    for index, (gecko_type, details, count) in enumerate(caught_geckos):
         page_index = index // 25
         while len(embeds) <= page_index:
             embeds.append(discord.Embed(color=0x75B85A))
-        count = int(counts.get(gecko_type, 0))
-        status = f"**{count} caught**" if count else "Not discovered yet"
         embeds[page_index].add_field(
             name=f"{details['emoji']} {details['name']} · {details['rarity']}",
-            value=f"{status}\nCatnip reward: +{details['reward']}",
+            value=f"**{count} caught**\nCatnip reward: +{details['reward']}",
             inline=True,
         )
 
@@ -1666,34 +1676,31 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
         "dragon_master": "🐲 Dragon Master — caught Dragon Gecko 10 times",
     }
     unlocked_keys = set(data.get("achievements", []))
-    achievement_lines = [
-        f"{'🏅' if key in unlocked_keys else '🔒'} {label}"
-        for key, label in achievement_labels.items()
+    unlocked_lines = [
+        label for key, label in achievement_labels.items()
+        if key in unlocked_keys
     ]
-    achievement_embed = discord.Embed(color=0x75B85A)
-    achievement_embed.add_field(
-        name=f"🏅 Achievements — {len(unlocked_keys.intersection(achievement_labels))}/{len(achievement_labels)} unlocked · 1/3",
-        value="\n".join(achievement_lines[:12]),
-        inline=False,
-    )
-    achievement_embed.add_field(
-        name="🏅 Achievements · 2/3",
-        value="\n".join(achievement_lines[12:24]),
-        inline=False,
-    )
-    achievement_embed.add_field(
-        name="🏅 Achievements · 3/3",
-        value="\n".join(achievement_lines[24:]),
-        inline=False,
-    )
-    first_caught = data.get("first_caught_at")
-    if first_caught:
-        achievement_embed.set_footer(
-            text=f"First catch: {datetime.fromtimestamp(float(first_caught), ZoneInfo('UTC')).strftime('%Y-%m-%d %H:%M UTC')}"
-        )
-    embeds.append(achievement_embed)
-    await interaction.response.send_message(embeds=embeds, ephemeral=(member is None))
+    if unlocked_lines:
+        first_caught = data.get("first_caught_at")
+        achievement_pages = [
+            unlocked_lines[index:index + 12]
+            for index in range(0, len(unlocked_lines), 12)
+        ]
+        for page_index, page_lines in enumerate(achievement_pages, start=1):
+            achievement_embed = discord.Embed(color=0x75B85A)
+            achievement_embed.add_field(
+                name=f"🏅 Achievements — {len(unlocked_lines)} unlocked"
+                + (f" · {page_index}/{len(achievement_pages)}" if len(achievement_pages) > 1 else ""),
+                value="\n".join(page_lines),
+                inline=False,
+            )
+            if page_index == 1 and first_caught:
+                achievement_embed.set_footer(
+                    text=f"First catch: {datetime.fromtimestamp(float(first_caught), ZoneInfo('UTC')).strftime('%Y-%m-%d %H:%M UTC')}"
+                )
+            embeds.append(achievement_embed)
 
+    await interaction.response.send_message(embeds=embeds, ephemeral=(member is None))
 
 @bot.tree.command(
     name="gecko_top",
