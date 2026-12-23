@@ -1583,7 +1583,7 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
         status = f"**{count} caught**" if count else "Not discovered yet"
         embeds[page_index].add_field(
             name=f"{details['emoji']} {details['name']} · {details['rarity']}",
-            value=f"{status}\\nCatnip reward: +{details['reward']}",
+            value=f"{status}\nCatnip reward: +{details['reward']}",
             inline=True,
         )
 
@@ -1604,7 +1604,7 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
     achievement_embed = discord.Embed(color=0x75B85A)
     achievement_embed.add_field(
         name="🏅 Achievements",
-        value="\\n".join(unlocked) if unlocked else "No achievements yet. Catch your first gecko!",
+        value="\n".join(unlocked) if unlocked else "No achievements yet. Catch your first gecko!",
         inline=False,
     )
     first_caught = data.get("first_caught_at")
@@ -2040,37 +2040,37 @@ async def start_gecko_hunt(gecko_type_override=None):
     if is_crazy_gecko:
         title = "🤪 A CRAZY GECKO HAS APPEARED!"
         description = (
-            "A crazy gecko is running wild!\\n\\n"
-            f"Be the first to catch it and earn **{reward} Catnip**!\\n"
+            "A crazy gecko is running wild!\n\n"
+            f"Be the first to catch it and earn **{reward} Catnip**!\n"
             "You have only **15 seconds**!"
         )
     elif is_santa_gecko:
         title = "🎅 SANTA GECKO HAS APPEARED!"
         description = (
-            "A festive Santa Gecko has arrived in the server!\\n\\n"
-            f"Be the first to catch Santa and earn **{reward} Catnip**!\\n"
+            "A festive Santa Gecko has arrived in the server!\n\n"
+            f"Be the first to catch Santa and earn **{reward} Catnip**!\n"
             "You have **5 minutes**!"
         )
     elif is_big_gecko:
         title = "🦎 A BIG GECKO HAS APPEARED!"
         description = (
-            "A HUGE wild gecko has appeared in the server!\\n\\n"
-            f"Be the first to catch it and earn **{reward} Catnip**!\\n"
+            "A HUGE wild gecko has appeared in the server!\n\n"
+            f"Be the first to catch it and earn **{reward} Catnip**!\n"
             "You have **5 minutes**!"
         )
     elif is_new_gecko:
         gecko_details = GECKO_COLLECTION_TYPES[gecko_type]
         title = f"{gecko_details['emoji']} {gecko_details['name'].upper()} HAS APPEARED!"
         description = (
-            f"A {gecko_details['name']} has appeared in the server!\\n\\n"
-            f"Be the first to catch it and earn **{reward} Catnip**!\\n"
+            f"A {gecko_details['name']} has appeared in the server!\n\n"
+            f"Be the first to catch it and earn **{reward} Catnip**!\n"
             "You have **5 minutes**!"
         )
     else:
         title = "🦎 A GECKO HAS APPEARED!"
         description = (
-            "A wild gecko has appeared in the server!\\n\\n"
-            f"Be the first to catch it and earn **{reward} Catnip**!\\n"
+            "A wild gecko has appeared in the server!\n\n"
+            f"Be the first to catch it and earn **{reward} Catnip**!\n"
             "You have **5 minutes**!"
         )
 
