@@ -1984,12 +1984,31 @@ async def rock_paper_scissors(interaction: discord.Interaction, opponent: discor
 
 @bot.tree.command(
     name="gecko_hunt_start",
-    description="Start a Gecko Hunt immediately (admins only)",
+    description="Start a Gecko Hunt immediately (bot owner only)",
 )
 @app_commands.guild_only()
-@app_commands.default_permissions(administrator=True)
-@app_commands.checks.has_permissions(administrator=True)
 async def gecko_hunt_start(interaction: discord.Interaction):
+    try:
+        application = await bot.application_info()
+        app_owner = application.owner
+        owner_id = getattr(app_owner, "id", None)
+        if owner_id is None:
+            owner_id = getattr(app_owner, "owner_id", None)
+    except discord.HTTPException:
+        log.exception("Could not verify bot owner for /gecko_hunt_start")
+        await interaction.response.send_message(
+            "⛔ Could not verify the bot owner. Please try again later.",
+            ephemeral=True,
+        )
+        return
+
+    if interaction.user.id != owner_id:
+        await interaction.response.send_message(
+            "⛔ This command is available only to the bot owner.",
+            ephemeral=True,
+        )
+        return
+
     current_game = games_state.get("gecko_hunt", {})
     if current_game.get("active") and time.time() < float(
         current_game.get("expires_at", 0)
