@@ -270,10 +270,11 @@ GECKO_COLLECTION_TYPES = {
     "love": {"name": "Love Gecko", "emoji": "💗", "rarity": "Unique", "reward": 5},
     "black": {"name": "Black Gecko", "emoji": "⚫", "rarity": "Unique", "reward": 5},
     "phoenix": {"name": "Phoenix Gecko", "emoji": "🔥", "rarity": "Unique", "reward": 5},
+    "detective": {"name": "Detective Gecko", "emoji": "🕵️", "rarity": "Unique", "reward": 5},
 }
 GECKO_UNIQUE_TYPE_KEYS = (
     "bat", "white", "fluffy", "pink", "polar_star", "shadow_lord",
-    "cosmic_wanderer", "punk", "love", "black", "phoenix",
+    "cosmic_wanderer", "punk", "love", "black", "phoenix", "detective",
 )
 GECKO_NEW_TYPE_KEYS = tuple(
     key for key in GECKO_COLLECTION_TYPES
@@ -322,6 +323,7 @@ GECKO_EVOLUTION_FORMS = {
     "love": ("Cupid Gecko", "Heart Guardian"),
     "black": ("Obsidian Gecko", "Midnight Guardian"),
     "phoenix": ("Flame Phoenix", "Eternal Phoenix"),
+    "detective": ("Master Detective", "Legendary Detective"),
 }
 
 
