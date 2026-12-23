@@ -1865,6 +1865,12 @@ async def gecko_give(
             ephemeral=True,
         )
         return
+    if gecko_type in GECKO_UNIQUE_TYPE_KEYS:
+        await interaction.response.send_message(
+            "⛔ Уникальных гекконов нельзя создавать через команду: на всём сервере существует только один экземпляр каждого вида.",
+            ephemeral=True,
+        )
+        return
 
     stage_key = str(stage.value)
     guild_data = games_state.setdefault("gecko_collection", {}).setdefault(
@@ -2468,8 +2474,8 @@ async def start_gecko_hunt(gecko_type_override=None):
         title = f"✨ UNIQUE {gecko_details['name'].upper()} HAS APPEARED!"
         description = (
             f"A one-of-a-kind **{gecko_details['name']}** has appeared! "
-            "Only one exists in the entire server.\\n\\n"
-            f"Be the first to catch it and earn **{reward} Catnip**!\\n"
+            "Only one exists in the entire server.\n\n"
+            f"Be the first to catch it and earn **{reward} Catnip**!\n"
             "You have **5 minutes**!"
         )
     elif is_crazy_gecko:
