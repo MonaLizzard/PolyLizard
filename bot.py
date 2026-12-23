@@ -235,7 +235,36 @@ GECKO_COLLECTION_TYPES = {
     "big": {"name": "Big Gecko", "emoji": "🦎", "rarity": "Rare", "reward": GECKO_HUNT_BIG_REWARD},
     "crazy": {"name": "Crazy Gecko", "emoji": "🤪", "rarity": "Special", "reward": GECKO_HUNT_CRAZY_REWARD},
     "santa": {"name": "Santa Gecko", "emoji": "🎅", "rarity": "Festive", "reward": GECKO_HUNT_SANTA_REWARD},
+    "crystal": {"name": "Crystal Gecko", "emoji": "💎", "rarity": "Rare", "reward": 5},
+    "golden": {"name": "Golden Gecko", "emoji": "🪙", "rarity": "Epic", "reward": 5},
+    "ghost": {"name": "Ghost Gecko", "emoji": "👻", "rarity": "Rare", "reward": 5},
+    "fire": {"name": "Fire Gecko", "emoji": "🔥", "rarity": "Uncommon", "reward": 5},
+    "forest": {"name": "Forest Gecko", "emoji": "🌿", "rarity": "Uncommon", "reward": 5},
+    "magic": {"name": "Magic Gecko", "emoji": "🔮", "rarity": "Epic", "reward": 5},
+    "ice": {"name": "Ice Gecko", "emoji": "❄️", "rarity": "Uncommon", "reward": 5},
+    "pirate": {"name": "Pirate Gecko", "emoji": "🏴‍☠️", "rarity": "Rare", "reward": 5},
+    "cosmic": {"name": "Cosmic Gecko", "emoji": "🌌", "rarity": "Legendary", "reward": 5},
+    "rainbow": {"name": "Rainbow Gecko", "emoji": "🌈", "rarity": "Legendary", "reward": 5},
+    "vampire": {"name": "Vampire Gecko", "emoji": "🧛", "rarity": "Epic", "reward": 5},
+    "wizard": {"name": "Wizard Gecko", "emoji": "🧙", "rarity": "Epic", "reward": 5},
+    "ninja": {"name": "Ninja Gecko", "emoji": "🥷", "rarity": "Rare", "reward": 5},
+    "robot": {"name": "Robot Gecko", "emoji": "🤖", "rarity": "Rare", "reward": 5},
+    "dragon": {"name": "Dragon Gecko", "emoji": "🐉", "rarity": "Legendary", "reward": 5},
+    "lucky": {"name": "Lucky Gecko", "emoji": "🍀", "rarity": "Uncommon", "reward": 5},
+    "bee": {"name": "Bee Gecko", "emoji": "🐝", "rarity": "Uncommon", "reward": 5},
+    "pumpkin": {"name": "Pumpkin Gecko", "emoji": "🎃", "rarity": "Uncommon", "reward": 5},
+    "sea": {"name": "Sea Gecko", "emoji": "🧜", "rarity": "Rare", "reward": 5},
+    "royal": {"name": "Royal Gecko", "emoji": "👑", "rarity": "Legendary", "reward": 5},
+    "prehistoric": {"name": "Prehistoric Gecko", "emoji": "🦖", "rarity": "Epic", "reward": 5},
+    "mushroom": {"name": "Mushroom Gecko", "emoji": "🍄", "rarity": "Uncommon", "reward": 5},
+    "gentleman": {"name": "Gentleman Gecko", "emoji": "🎩", "rarity": "Rare", "reward": 5},
+    "night": {"name": "Night Gecko", "emoji": "🦇", "rarity": "Rare", "reward": 5},
+    "skeleton": {"name": "Skeleton Gecko", "emoji": "💀", "rarity": "Epic", "reward": 5},
 }
+GECKO_NEW_TYPE_KEYS = tuple(
+    key for key in GECKO_COLLECTION_TYPES
+    if key not in {"normal", "big", "crazy", "santa"}
+)
 
 
 def record_gecko_collection_catch(guild_id, user_id, gecko_type, caught_at):
@@ -1236,11 +1265,9 @@ class GeckoHuntView(discord.ui.View):
         save_games_state()
         balance = activity_points_data["points"][str(GAMES_GUILD_ID)][str(interaction.user.id)]
         reward = int(game.get("reward", GECKO_HUNT_REWARD))
-        gecko_label = {
-            "santa": "Santa Gecko",
-            "big": "big gecko",
-            "crazy": "Crazy Gecko",
-        }.get(game.get("gecko_type"), "gecko")
+        gecko_label = GECKO_COLLECTION_TYPES.get(
+            gecko_type, GECKO_COLLECTION_TYPES["normal"]
+        )["name"]
         await interaction.response.send_message(
             f"🎉 **{interaction.user.display_name}** caught the {gecko_label} and earned **+{reward} Catnip**! "
             f"Balance: **{balance} Catnip** {catnip_plant_emojis(balance)}",
@@ -1541,17 +1568,22 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
     counts = data.get("geckos", {})
     total = int(data.get("total", 0))
 
-    embed = discord.Embed(
-        title=f"🦎 {target.display_name}'s Gecko Collection",
-        description=f"**Total geckos caught:** {total}",
-        color=0x75B85A,
-    )
-    for gecko_type, details in GECKO_COLLECTION_TYPES.items():
+    embeds = [
+        discord.Embed(
+            title=f"🦎 {target.display_name}'s Gecko Collection",
+            description=f"**Total geckos caught:** {total}",
+            color=0x75B85A,
+        )
+    ]
+    for index, (gecko_type, details) in enumerate(GECKO_COLLECTION_TYPES.items()):
+        page_index = index // 25
+        while len(embeds) <= page_index:
+            embeds.append(discord.Embed(color=0x75B85A))
         count = int(counts.get(gecko_type, 0))
         status = f"**{count} caught**" if count else "Not discovered yet"
-        embed.add_field(
+        embeds[page_index].add_field(
             name=f"{details['emoji']} {details['name']} · {details['rarity']}",
-            value=f"{status}\nCatnip reward: +{details['reward']}",
+            value=f"{status}\\nCatnip reward: +{details['reward']}",
             inline=True,
         )
 
@@ -1562,22 +1594,26 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
         "master_100": "👑 Gecko Master — 100 catches",
         "santa_caught": "🎅 Santa Gecko discovered",
         "crazy_caught": "🤪 Crazy Gecko discovered",
-        "full_set": "🏆 Complete Collection — all 4 types",
+        "full_set": f"🏆 Complete Collection — all {len(GECKO_COLLECTION_TYPES)} types",
     }
     unlocked = [
         achievement_labels[key]
         for key in data.get("achievements", [])
         if key in achievement_labels
     ]
-    embed.add_field(
+    achievement_embed = discord.Embed(color=0x75B85A)
+    achievement_embed.add_field(
         name="🏅 Achievements",
-        value="\n".join(unlocked) if unlocked else "No achievements yet. Catch your first gecko!",
+        value="\\n".join(unlocked) if unlocked else "No achievements yet. Catch your first gecko!",
         inline=False,
     )
     first_caught = data.get("first_caught_at")
     if first_caught:
-        embed.set_footer(text=f"First catch: {datetime.fromtimestamp(float(first_caught), ZoneInfo('UTC')).strftime('%Y-%m-%d %H:%M UTC')}")
-    await interaction.response.send_message(embed=embed, ephemeral=(member is None))
+        achievement_embed.set_footer(
+            text=f"First catch: {datetime.fromtimestamp(float(first_caught), ZoneInfo('UTC')).strftime('%Y-%m-%d %H:%M UTC')}"
+        )
+    embeds.append(achievement_embed)
+    await interaction.response.send_message(embeds=embeds, ephemeral=(member is None))
 
 
 @bot.tree.command(
@@ -1964,15 +2000,34 @@ async def start_gecko_hunt(gecko_type_override=None):
         and not is_santa_gecko
         and roll < GECKO_HUNT_SANTA_CHANCE + GECKO_HUNT_BIG_CHANCE
     )
-    gecko_type = (
-        "crazy" if is_crazy_gecko
-        else ("santa" if is_santa_gecko else ("big" if is_big_gecko else "normal"))
+    is_new_gecko = (
+        not is_crazy_gecko
+        and not is_santa_gecko
+        and not is_big_gecko
+        and roll < GECKO_HUNT_SANTA_CHANCE + GECKO_HUNT_BIG_CHANCE + 0.25
     )
-    reward = (
-        GECKO_HUNT_CRAZY_REWARD if is_crazy_gecko
-        else (GECKO_HUNT_SANTA_REWARD if is_santa_gecko
-        else (GECKO_HUNT_BIG_REWARD if is_big_gecko else GECKO_HUNT_REWARD))
-    )
+    if is_crazy_gecko:
+        gecko_type = "crazy"
+    elif is_santa_gecko:
+        gecko_type = "santa"
+    elif is_big_gecko:
+        title = "🦎 A BIG GECKO HAS APPEARED!"
+        description = (
+            "A HUGE wild gecko has appeared in the server!\\n\\n"
+            f"Be the first to catch it and earn **{reward} Catnip**!\\n"
+            "You have **5 minutes**!"
+        )
+    elif is_new_gecko:
+        gecko_details = GECKO_COLLECTION_TYPES[gecko_type]
+        title = f"{gecko_details['emoji']} {gecko_details['name'].upper()} HAS APPEARED!"
+        description = (
+            f"A {gecko_details['name']} has appeared in the server!\\n\\n"
+            f"Be the first to catch it and earn **{reward} Catnip**!\\n"
+            "You have **5 minutes**!"
+        )
+    else:
+        gecko_type = "normal"
+    reward = GECKO_COLLECTION_TYPES[gecko_type]["reward"]
     round_duration = GECKO_HUNT_CRAZY_DURATION if is_crazy_gecko else GECKO_HUNT_DURATION
     game = {
         "active": True,
@@ -2006,11 +2061,15 @@ async def start_gecko_hunt(gecko_type_override=None):
             "You have **5 minutes**!"
         )
     elif is_big_gecko:
-        title = "🦎 A BIG GECKO HAS APPEARED!"
-        description = (
-            "A HUGE wild gecko has appeared in the server!\n\n"
-            f"Be the first to catch it and earn **{reward} Catnip**!\n"
-            "You have **5 minutes**!"
+        announcement = (
+            f"🦎 **A BIG GECKO HAS APPEARED!** Catch it in {channel.mention} "
+            f"and earn **{reward} Catnip**!"
+        )
+    elif is_new_gecko:
+        gecko_details = GECKO_COLLECTION_TYPES[gecko_type]
+        announcement = (
+            f"{gecko_details['emoji']} **{gecko_details['name'].upper()} HAS APPEARED!** "
+            f"Catch it in {channel.mention} and earn **{reward} Catnip**!"
         )
     else:
         title = "🦎 A GECKO HAS APPEARED!"
