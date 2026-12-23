@@ -1787,10 +1787,6 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
     quantity="Number of geckos to create",
 )
 @app_commands.choices(
-    species=[
-        app_commands.Choice(name=details["name"], value=key)
-        for key, details in GECKO_COLLECTION_TYPES.items()
-    ],
     stage=[
         app_commands.Choice(name="I — Original", value=1),
         app_commands.Choice(name="II — Improved", value=2),
@@ -1800,7 +1796,7 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
 async def gecko_give(
     interaction: discord.Interaction,
     member: discord.Member,
-    species: app_commands.Choice[str],
+    species: str,
     stage: app_commands.Choice[int],
     quantity: app_commands.Range[int, 1, 100] = 1,
 ):
@@ -1825,7 +1821,19 @@ async def gecko_give(
         )
         return
 
-    gecko_type = species.value
+    query = species.strip().casefold()
+    gecko_type = next(
+        (key for key, details in GECKO_COLLECTION_TYPES.items()
+         if query in {key.casefold(), details["name"].casefold()}),
+        None,
+    )
+    if gecko_type is None:
+        await interaction.response.send_message(
+            "⛔ Неизвестный вид геккона. Выбери вариант из подсказок команды.",
+            ephemeral=True,
+        )
+        return
+
     stage_key = str(stage.value)
     guild_data = games_state.setdefault("gecko_collection", {}).setdefault(
         str(interaction.guild_id), {}
@@ -1843,13 +1851,27 @@ async def gecko_give(
         3: GECKO_EVOLUTION_FORMS[gecko_type][1],
     }
     await interaction.response.send_message(
-        f"🎁 Выдано участнику {member.mention}: **{quantity} × {stage_names[stage.value]}**.\n"
-        f"Теперь в его запасе этой формы: **{inventory[gecko_type][stage_key]}**.\n"
+        f"🎁 Выдано участнику {member.mention}: **{quantity} × {stage_names[stage.value]}**.\\n"
+        f"Теперь в его запасе этой формы: **{inventory[gecko_type][stage_key]}**.\\n"
         "Гекконы созданы дополнительно: запас владельца не меняется. "
         "Поимки, кошачья мята и достижения за поимку не начисляются.",
         ephemeral=True,
         allowed_mentions=discord.AllowedMentions.none(),
     )
+
+
+@gecko_give.autocomplete("species")
+async def gecko_give_species_autocomplete(
+    interaction: discord.Interaction,
+    current: str,
+):
+    query = current.casefold().strip()
+    matches = [
+        app_commands.Choice(name=details["name"], value=key)
+        for key, details in GECKO_COLLECTION_TYPES.items()
+        if query in key.casefold() or query in details["name"].casefold()
+    ]
+    return matches[:25]
 
 
 @bot.tree.command(
