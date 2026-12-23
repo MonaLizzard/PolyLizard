@@ -259,10 +259,27 @@ GECKO_COLLECTION_TYPES = {
     "gentleman": {"name": "Gentleman Gecko", "emoji": "🎩", "rarity": "Rare", "reward": 5},
     "night": {"name": "Night Gecko", "emoji": "🦇", "rarity": "Rare", "reward": 5},
     "skeleton": {"name": "Skeleton Gecko", "emoji": "💀", "rarity": "Epic", "reward": 5},
+    "bat": {"name": "Bat Gecko", "emoji": "🦇", "rarity": "Unique", "reward": 5},
+    "white": {"name": "White Gecko", "emoji": "🤍", "rarity": "Unique", "reward": 5},
+    "fluffy": {"name": "Fluffy Gecko", "emoji": "🧸", "rarity": "Unique", "reward": 5},
+    "pink": {"name": "Pink Gecko", "emoji": "🌸", "rarity": "Unique", "reward": 5},
+    "polar_star": {"name": "Polar Star Gecko", "emoji": "🌟", "rarity": "Unique", "reward": 5},
+    "shadow_lord": {"name": "Shadow Lord Gecko", "emoji": "🌑", "rarity": "Unique", "reward": 5},
+    "cosmic_wanderer": {"name": "Cosmic Wanderer Gecko", "emoji": "🌌", "rarity": "Unique", "reward": 5},
+    "punk": {"name": "Punk Gecko", "emoji": "🤘", "rarity": "Unique", "reward": 5},
+    "love": {"name": "Love Gecko", "emoji": "💗", "rarity": "Unique", "reward": 5},
+    "black": {"name": "Black Gecko", "emoji": "⚫", "rarity": "Unique", "reward": 5},
+    "phoenix": {"name": "Phoenix Gecko", "emoji": "🔥", "rarity": "Unique", "reward": 5},
 }
+GECKO_UNIQUE_TYPE_KEYS = (
+    "bat", "white", "fluffy", "pink", "polar_star", "shadow_lord",
+    "cosmic_wanderer", "punk", "love", "black", "phoenix",
+)
+GECKO_UNIQUE_SPAWN_CHANCE = 0.02
 GECKO_NEW_TYPE_KEYS = tuple(
     key for key in GECKO_COLLECTION_TYPES
     if key not in {"normal", "big", "crazy", "santa"}
+    and key not in GECKO_UNIQUE_TYPE_KEYS
 )
 
 GECKO_EVOLUTION_FORMS = {
@@ -295,6 +312,17 @@ GECKO_EVOLUTION_FORMS = {
     "gentleman": ("Aristocrat Gecko", "Grand Duke Gecko"),
     "night": ("Night Stalker", "Eclipse Gecko"),
     "skeleton": ("Bone Guardian", "Lich Gecko"),
+    "bat": ("Batwing Gecko", "Nocturnal Guardian"),
+    "white": ("Snowfall Gecko", "Winter Spirit"),
+    "fluffy": ("Fluffball Gecko", "Cloud Guardian"),
+    "pink": ("Rose Gecko", "Blossom Guardian"),
+    "polar_star": ("Aurora Gecko", "Northern Light Guardian"),
+    "shadow_lord": ("Shadow Emperor", "Eternal Night"),
+    "cosmic_wanderer": ("Nebula Wanderer", "Universe Guardian"),
+    "punk": ("Rebel Gecko", "Punk Legend"),
+    "love": ("Cupid Gecko", "Heart Guardian"),
+    "black": ("Obsidian Gecko", "Midnight Guardian"),
+    "phoenix": ("Flame Phoenix", "Eternal Phoenix"),
 }
 
 
@@ -332,6 +360,10 @@ def record_gecko_collection_catch(guild_id, user_id, gecko_type, caught_at, star
     user_data.setdefault("geckos", {})
     user_data["geckos"][gecko_type] = int(user_data["geckos"].get(gecko_type, 0)) + 1
     inventory[gecko_type]["1"] = int(inventory[gecko_type].get("1", 0)) + 1
+    if gecko_type in GECKO_UNIQUE_TYPE_KEYS:
+        unique_caught = games_state.setdefault("unique_geckos_caught", [])
+        if gecko_type not in unique_caught:
+            unique_caught.append(gecko_type)
     user_data.setdefault("first_caught_at", caught_at)
     user_data["last_caught_at"] = caught_at
 
@@ -2370,21 +2402,39 @@ async def start_gecko_hunt(gecko_type_override=None):
     round_id = str(int(time.time() * 1000))
     now = time.time()
     roll = random.random()
+    already_caught_unique = set(games_state.setdefault("unique_geckos_caught", []))
+    available_unique = [
+        key for key in GECKO_UNIQUE_TYPE_KEYS if key not in already_caught_unique
+    ]
+    unique_gecko_type = (
+        random.choice(available_unique)
+        if available_unique and gecko_type_override != "crazy"
+        and random.random() < GECKO_UNIQUE_SPAWN_CHANCE
+        else None
+    )
+    is_unique_gecko = unique_gecko_type is not None
     is_crazy_gecko = gecko_type_override == "crazy"
-    is_santa_gecko = not is_crazy_gecko and roll < GECKO_HUNT_SANTA_CHANCE
+    is_santa_gecko = (
+        not is_crazy_gecko and not is_unique_gecko
+        and roll < GECKO_HUNT_SANTA_CHANCE
+    )
     is_big_gecko = (
         not is_crazy_gecko
+        and not is_unique_gecko
         and not is_santa_gecko
         and roll < GECKO_HUNT_SANTA_CHANCE + GECKO_HUNT_BIG_CHANCE
     )
     is_new_gecko = (
         not is_crazy_gecko
+        and not is_unique_gecko
         and not is_santa_gecko
         and not is_big_gecko
         and roll < GECKO_HUNT_SANTA_CHANCE + GECKO_HUNT_BIG_CHANCE + 0.25
     )
 
-    if is_crazy_gecko:
+    if is_unique_gecko:
+        gecko_type = unique_gecko_type
+    elif is_crazy_gecko:
         gecko_type = "crazy"
     elif is_santa_gecko:
         gecko_type = "santa"
@@ -2413,7 +2463,16 @@ async def start_gecko_hunt(gecko_type_override=None):
     games_state["gecko_hunt"] = game
     save_games_state()
 
-    if is_crazy_gecko:
+    if is_unique_gecko:
+        gecko_details = GECKO_COLLECTION_TYPES[gecko_type]
+        title = f"✨ UNIQUE {gecko_details['name'].upper()} HAS APPEARED!"
+        description = (
+            f"A one-of-a-kind **{gecko_details['name']}** has appeared! "
+            "Only one exists in the entire server.\\n\\n"
+            f"Be the first to catch it and earn **{reward} Catnip**!\\n"
+            "You have **5 minutes**!"
+        )
+    elif is_crazy_gecko:
         title = "🤪 A CRAZY GECKO HAS APPEARED!"
         description = (
             "A crazy gecko is running wild!\n\n"
@@ -2459,7 +2518,13 @@ async def start_gecko_hunt(gecko_type_override=None):
     game["message_id"] = str(message.id)
     save_games_state()
 
-    if is_crazy_gecko:
+    if is_unique_gecko:
+        gecko_details = GECKO_COLLECTION_TYPES[gecko_type]
+        announcement = (
+            f"✨ **UNIQUE {gecko_details['name'].upper()} HAS APPEARED!** "
+            f"Catch it in {channel.mention} and claim the only one on the server!"
+        )
+    elif is_crazy_gecko:
         announcement = (
             f"🤪 **A CRAZY GECKO HAS APPEARED!** Catch it in {channel.mention} "
             f"within **15 seconds** to earn **{reward} Catnip**!"
