@@ -1313,7 +1313,7 @@ class GeckoHuntView(discord.ui.View):
         await interaction.response.send_message(
             f"🎉 **{interaction.user.display_name}** caught the {gecko_label} and earned **+{reward} Catnip**! "
             f"Balance: **{balance} Catnip** {catnip_plant_emojis(balance)}"
-            + (f"\\n\\n🏅 **Achievement unlocked:** {', '.join(newly_unlocked)}" if newly_unlocked else ""),
+            + (f"\\n\\n🏅 **{len(newly_unlocked)} achievement(s) unlocked!**" if newly_unlocked else ""),
             allowed_mentions=discord.AllowedMentions.none(),
         )
         try:
@@ -1645,7 +1645,7 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
         "legendary_collector": "🌟 Legendary Collector — 3 different legendary species",
         "full_set": f"🏆 Complete Collection — all {len(GECKO_COLLECTION_TYPES)} types",
         "perfect_collection": "🏅 Perfect Collection — every species caught at least once",
-        "santa_caught": "🎅 Santa's Friend — discovered Santa Gecko",
+        "santa_caught": "🎅 Christmas Miracle — caught Santa Gecko",
         "crazy_caught": "🤪 Unexpected Encounter — caught Crazy Gecko",
         "lucky_discovered": "🍀 Lucky Day — caught Lucky Gecko",
         "dragon_discovered": "🐉 Dragon Tamer — caught Dragon Gecko",
@@ -1671,13 +1671,13 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
     achievement_embed = discord.Embed(color=0x75B85A)
     achievement_embed.add_field(
         name=f"🏅 Achievements — {len(unlocked_keys.intersection(achievement_labels))}/{len(achievement_labels)} unlocked",
-        value="\\n".join(achievement_lines[:17]),
+        value="\n".join(achievement_lines[:17]),
         inline=False,
     )
     if len(achievement_lines) > 17:
         achievement_embed.add_field(
             name="🏅 More achievements",
-            value="\\n".join(achievement_lines[17:]),
+            value="\n".join(achievement_lines[17:]),
             inline=False,
         )
     first_caught = data.get("first_caught_at")
