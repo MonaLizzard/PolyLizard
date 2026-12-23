@@ -1194,7 +1194,7 @@ class GeckoHuntView(discord.ui.View):
             "crazy": "Crazy Gecko",
         }.get(game.get("gecko_type"), "gecko")
         await interaction.response.send_message(
-            f"🎉 <@{interaction.user.id}> caught the {gecko_label} and earned **+{reward} Catnip**! "
+            f"🎉 **{interaction.user.display_name}** caught the {gecko_label} and earned **+{reward} Catnip**! "
             f"Balance: **{balance} Catnip** {catnip_plant_emojis(balance)}",
             allowed_mentions=discord.AllowedMentions.none(),
         )
@@ -1203,7 +1203,7 @@ class GeckoHuntView(discord.ui.View):
         except (discord.HTTPException, discord.NotFound):
             log.warning("Could not disable the caught gecko button")
         await publish_gecko_hunt_result(
-            f"🎉 <@{interaction.user.id}> caught the {gecko_label} and earned **+{reward} Catnip**!",
+            f"🎉 **{interaction.user.display_name}** caught the {gecko_label} and earned **+{reward} Catnip**!",
         )
 
 
