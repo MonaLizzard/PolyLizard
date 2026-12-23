@@ -317,7 +317,9 @@ def record_gecko_collection_catch(guild_id, user_id, gecko_type, caught_at, star
     if len(epic_types) >= 5: achievements.add("epic_collector")
     if len(legendary_types) >= 3: achievements.add("legendary_collector")
     if set(GECKO_COLLECTION_TYPES).issubset(caught_types):
-        achievements.update({"full_set", "perfect_collection"})
+        achievements.add("full_set")
+    if all(int(counts.get(key, 0)) >= 3 for key in GECKO_COLLECTION_TYPES):
+        achievements.add("perfect_collection")
     if "santa" in caught_types: achievements.add("santa_caught")
     if "crazy" in caught_types: achievements.add("crazy_caught")
     for gecko_key in ("lucky", "dragon", "ghost", "vampire", "prehistoric", "gentleman", "rainbow"):
@@ -1644,7 +1646,7 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
         "epic_collector": "🔥 Epic Collector — 5 different epic species",
         "legendary_collector": "🌟 Legendary Collector — 3 different legendary species",
         "full_set": f"🏆 Complete Collection — all {len(GECKO_COLLECTION_TYPES)} types",
-        "perfect_collection": "🏅 Perfect Collection — every species caught at least once",
+        "perfect_collection": "🏅 Perfect Collection — every species caught 3 times",
         "santa_caught": "🎅 Christmas Miracle — caught Santa Gecko",
         "crazy_caught": "🤪 Unexpected Encounter — caught Crazy Gecko",
         "lucky_discovered": "🍀 Lucky Day — caught Lucky Gecko",
