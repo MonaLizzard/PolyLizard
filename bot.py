@@ -275,7 +275,6 @@ GECKO_UNIQUE_TYPE_KEYS = (
     "bat", "white", "fluffy", "pink", "polar_star", "shadow_lord",
     "cosmic_wanderer", "punk", "love", "black", "phoenix",
 )
-GECKO_UNIQUE_SPAWN_CHANCE = 0.02
 GECKO_NEW_TYPE_KEYS = tuple(
     key for key in GECKO_COLLECTION_TYPES
     if key not in {"normal", "big", "crazy", "santa"}
@@ -1865,13 +1864,6 @@ async def gecko_give(
             ephemeral=True,
         )
         return
-    if gecko_type in GECKO_UNIQUE_TYPE_KEYS:
-        await interaction.response.send_message(
-            "⛔ Уникальных гекконов нельзя создавать через команду: на всём сервере существует только один экземпляр каждого вида.",
-            ephemeral=True,
-        )
-        return
-
     stage_key = str(stage.value)
     guild_data = games_state.setdefault("gecko_collection", {}).setdefault(
         str(interaction.guild_id), {}
@@ -2408,39 +2400,25 @@ async def start_gecko_hunt(gecko_type_override=None):
     round_id = str(int(time.time() * 1000))
     now = time.time()
     roll = random.random()
-    already_caught_unique = set(games_state.setdefault("unique_geckos_caught", []))
-    available_unique = [
-        key for key in GECKO_UNIQUE_TYPE_KEYS if key not in already_caught_unique
-    ]
-    unique_gecko_type = (
-        random.choice(available_unique)
-        if available_unique and gecko_type_override != "crazy"
-        and random.random() < GECKO_UNIQUE_SPAWN_CHANCE
-        else None
-    )
-    is_unique_gecko = unique_gecko_type is not None
+    # Unique geckos are exclusive gifts and never appear in Gecko Hunt.
+    is_unique_gecko = False
     is_crazy_gecko = gecko_type_override == "crazy"
     is_santa_gecko = (
-        not is_crazy_gecko and not is_unique_gecko
-        and roll < GECKO_HUNT_SANTA_CHANCE
+        not is_crazy_gecko and roll < GECKO_HUNT_SANTA_CHANCE
     )
     is_big_gecko = (
         not is_crazy_gecko
-        and not is_unique_gecko
         and not is_santa_gecko
         and roll < GECKO_HUNT_SANTA_CHANCE + GECKO_HUNT_BIG_CHANCE
     )
     is_new_gecko = (
         not is_crazy_gecko
-        and not is_unique_gecko
         and not is_santa_gecko
         and not is_big_gecko
         and roll < GECKO_HUNT_SANTA_CHANCE + GECKO_HUNT_BIG_CHANCE + 0.25
     )
 
-    if is_unique_gecko:
-        gecko_type = unique_gecko_type
-    elif is_crazy_gecko:
+    if is_crazy_gecko:
         gecko_type = "crazy"
     elif is_santa_gecko:
         gecko_type = "santa"
