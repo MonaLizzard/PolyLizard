@@ -645,7 +645,7 @@ async def _translate_plain_text(text, target, source, guild_id=None):
         ).encode("utf-8")
     ).hexdigest()[:16]
     cache_scope = (
-        f"discord-markup-and-emoji-safe-v8:yandex-primary:guild-{guild_id}:"
+        f"discord-markup-and-emoji-safe-v9:google-primary:guild-{guild_id}:"
         f"glossary-{glossary_signature}"
     )
     cache_key = make_translation_cache_key(
@@ -668,32 +668,10 @@ async def _translate_plain_text(text, target, source, guild_id=None):
     log.info("CACHE MISS: %s -> %s", source, target)
     translated = None
 
-    # Primary provider: Yandex.
-    if not translated:
-        try:
-            log.info("YANDEX PRIMARY: %s -> %s", source, target)
-            candidate = await translate_with_yandex(translation_text, target)
-            if not candidate:
-                raise RuntimeError("Yandex returned an empty translation")
-            if is_suspicious_translation(text, candidate, source, target):
-                raise RuntimeError("Yandex returned a known incorrect translation")
-            translated = candidate
-            log.info("YANDEX PRIMARY OK: %s -> %s", source, target)
-        except asyncio.CancelledError:
-            raise
-        except Exception as error:
-            log.warning(
-                "Yandex primary failed (%s -> %s): %s",
-                source,
-                target,
-                error,
-            )
-
-
-    # Second provider: Googletrans, used if Yandex fails.
+    # Primary provider: Google Translate.
     if not translated and GOOGLE_TRANSLATOR is not None:
         try:
-            log.info("GOOGLETRANS FALLBACK: %s -> %s", source, target)
+            log.info("GOOGLETRANS PRIMARY: %s -> %s", source, target)
             result = await GOOGLE_TRANSLATOR.translate(
                 translation_text,
                 dest=target,
@@ -705,14 +683,35 @@ async def _translate_plain_text(text, target, source, guild_id=None):
             if not candidate:
                 raise RuntimeError("Googletrans returned an empty translation")
             translated = candidate
-            log.info("GOOGLETRANS FALLBACK OK: %s -> %s", source, target)
+            log.info("GOOGLETRANS PRIMARY OK: %s -> %s", source, target)
         except asyncio.CancelledError:
             raise
         except GoogleRateLimitError as error:
             log.warning("Googletrans rate limit reached: %s", error)
         except Exception as error:
             log.warning(
-                "Googletrans fallback failed (%s -> %s): %s",
+                "Googletrans primary failed (%s -> %s): %s",
+                source,
+                target,
+                error,
+            )
+
+    # Secondary provider: Yandex, used if Google Translate fails.
+    if not translated:
+        try:
+            log.info("YANDEX FALLBACK: %s -> %s", source, target)
+            candidate = await translate_with_yandex(translation_text, target)
+            if not candidate:
+                raise RuntimeError("Yandex returned an empty translation")
+            if is_suspicious_translation(text, candidate, source, target):
+                raise RuntimeError("Yandex returned a known incorrect translation")
+            translated = candidate
+            log.info("YANDEX FALLBACK OK: %s -> %s", source, target)
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:
+            log.warning(
+                "Yandex fallback failed (%s -> %s): %s",
                 source,
                 target,
                 error,
@@ -746,7 +745,7 @@ async def _translate_plain_text(text, target, source, guild_id=None):
             )
 
     if not translated:
-        raise RuntimeError("Yandex, Googletrans and MyMemory all failed")
+        raise RuntimeError("Google Translate, Yandex and MyMemory all failed")
 
     translated = restore_glossary(translated, glossary_replacements)
 
