@@ -266,36 +266,77 @@ GECKO_NEW_TYPE_KEYS = tuple(
 )
 
 
-def record_gecko_collection_catch(guild_id, user_id, gecko_type, caught_at):
+def record_gecko_collection_catch(guild_id, user_id, gecko_type, caught_at, started_at=None):
     guild_data = games_state["gecko_collection"].setdefault(str(guild_id), {})
     user_data = guild_data.setdefault(str(user_id), {
         "total": 0, "geckos": {}, "first_caught_at": caught_at,
     })
+    previous_achievements = set(user_data.get("achievements", []))
     user_data["total"] = int(user_data.get("total", 0)) + 1
     user_data.setdefault("geckos", {})
     user_data["geckos"][gecko_type] = int(user_data["geckos"].get(gecko_type, 0)) + 1
     user_data.setdefault("first_caught_at", caught_at)
     user_data["last_caught_at"] = caught_at
 
-    caught_types = {key for key, count in user_data["geckos"].items() if int(count) > 0}
-    achievements = []
-    if user_data["total"] >= 1:
-        achievements.append("first_catch")
-    if user_data["total"] >= 10:
-        achievements.append("collector_10")
-    if user_data["total"] >= 50:
-        achievements.append("hunter_50")
-    if user_data["total"] >= 100:
-        achievements.append("master_100")
-    if "santa" in caught_types:
-        achievements.append("santa_caught")
-    if "crazy" in caught_types:
-        achievements.append("crazy_caught")
-    if set(GECKO_COLLECTION_TYPES).issubset(caught_types):
-        achievements.append("full_set")
-    user_data["achievements"] = achievements
-    return user_data
+    local_now = datetime.fromtimestamp(float(caught_at), MOSCOW_TZ)
+    catch_date = local_now.date().isoformat()
+    catch_dates = user_data.setdefault("catch_dates", [])
+    if catch_date not in catch_dates:
+        catch_dates.append(catch_date)
+    catch_dates[:] = sorted(set(catch_dates))[-365:]
 
+    caught_types = {key for key, count in user_data["geckos"].items() if int(count) > 0}
+    rare_types = {key for key in caught_types if GECKO_COLLECTION_TYPES.get(key, {}).get("rarity") == "Rare"}
+    epic_types = {key for key in caught_types if GECKO_COLLECTION_TYPES.get(key, {}).get("rarity") == "Epic"}
+    legendary_types = {key for key in caught_types if GECKO_COLLECTION_TYPES.get(key, {}).get("rarity") == "Legendary"}
+
+    consecutive_days = 0
+    if catch_dates:
+        from datetime import date, timedelta
+        expected = date.fromisoformat(catch_dates[-1])
+        for saved_day in reversed(catch_dates):
+            current_day = date.fromisoformat(saved_day)
+            if current_day != expected:
+                break
+            consecutive_days += 1
+            expected -= timedelta(days=1)
+
+    achievements = set(previous_achievements)
+    total = int(user_data["total"])
+    counts = user_data["geckos"]
+    if total >= 1: achievements.add("first_catch")
+    if total >= 10: achievements.add("collector_10")
+    if total >= 50: achievements.add("hunter_50")
+    if total >= 100: achievements.add("master_100")
+    if total >= 250: achievements.add("count_250")
+    if total >= 500: achievements.add("count_500")
+    if total >= 1000: achievements.add("count_1000")
+    if len(caught_types) >= 5: achievements.add("collection_5")
+    if len(caught_types) >= 10: achievements.add("collection_10")
+    if len(rare_types) >= 5: achievements.add("rare_collector")
+    if len(epic_types) >= 5: achievements.add("epic_collector")
+    if len(legendary_types) >= 3: achievements.add("legendary_collector")
+    if set(GECKO_COLLECTION_TYPES).issubset(caught_types):
+        achievements.update({"full_set", "perfect_collection"})
+    if "santa" in caught_types: achievements.add("santa_caught")
+    if "crazy" in caught_types: achievements.add("crazy_caught")
+    for gecko_key in ("lucky", "dragon", "ghost", "vampire", "prehistoric", "gentleman", "rainbow"):
+        if gecko_key in caught_types:
+            achievements.add(f"{gecko_key}_discovered")
+    if int(counts.get("lucky", 0)) >= 5: achievements.add("super_lucky")
+    if int(counts.get("dragon", 0)) >= 10: achievements.add("dragon_master")
+    rare_catch_total = sum(int(counts.get(key, 0)) for key, details in GECKO_COLLECTION_TYPES.items() if details["rarity"] == "Rare")
+    if rare_catch_total >= 5: achievements.add("mystery_hunter")
+    if started_at is not None and float(caught_at) - float(started_at) <= 60:
+        achievements.add("quick_catch")
+    if local_now.hour >= 22 or local_now.hour < 6: achievements.add("night_hunter")
+    if 5 <= local_now.hour < 9: achievements.add("early_bird")
+    if consecutive_days >= 7: achievements.add("dedicated_7_days")
+    if len(catch_dates) >= 30: achievements.add("veteran_30_days")
+
+    user_data["achievements"] = sorted(achievements)
+    user_data["new_achievements"] = sorted(achievements - previous_achievements)
+    return user_data
 
 def save_games_state():
     write_json_atomic(
@@ -1257,9 +1298,11 @@ class GeckoHuntView(discord.ui.View):
         gecko_type = game.get("gecko_type", "normal")
         if gecko_type not in GECKO_COLLECTION_TYPES:
             gecko_type = "normal"
-        record_gecko_collection_catch(
-            GAMES_GUILD_ID, interaction.user.id, gecko_type, now
+        collection_data = record_gecko_collection_catch(
+            GAMES_GUILD_ID, interaction.user.id, gecko_type, now,
+            started_at=game.get("started_at"),
         )
+        newly_unlocked = collection_data.pop("new_achievements", [])
         save_activity_points()
         save_games_state()
         balance = activity_points_data["points"][str(GAMES_GUILD_ID)][str(interaction.user.id)]
@@ -1269,7 +1312,8 @@ class GeckoHuntView(discord.ui.View):
         )["name"]
         await interaction.response.send_message(
             f"🎉 **{interaction.user.display_name}** caught the {gecko_label} and earned **+{reward} Catnip**! "
-            f"Balance: **{balance} Catnip** {catnip_plant_emojis(balance)}",
+            f"Balance: **{balance} Catnip** {catnip_plant_emojis(balance)}"
+            + (f"\\n\\n🏅 **Achievement unlocked:** {', '.join(newly_unlocked)}" if newly_unlocked else ""),
             allowed_mentions=discord.AllowedMentions.none(),
         )
         try:
@@ -1587,25 +1631,55 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
         )
 
     achievement_labels = {
-        "first_catch": "🥇 First Catch",
+        "first_catch": "🥇 First Catch — first gecko",
         "collector_10": "📦 Collector — 10 catches",
         "hunter_50": "🏹 Gecko Hunter — 50 catches",
         "master_100": "👑 Gecko Master — 100 catches",
-        "santa_caught": "🎅 Santa Gecko discovered",
-        "crazy_caught": "🤪 Crazy Gecko discovered",
+        "count_250": "🦎 Gecko Addict — 250 catches",
+        "count_500": "👑 Legendary Hunter — 500 catches",
+        "count_1000": "💯 Gecko Legend — 1,000 catches",
+        "collection_5": "🧩 First Collection — 5 different species",
+        "collection_10": "🌿 Nature Lover — 10 different species",
+        "rare_collector": "💎 Rare Collector — 5 different rare species",
+        "epic_collector": "🔥 Epic Collector — 5 different epic species",
+        "legendary_collector": "🌟 Legendary Collector — 3 different legendary species",
         "full_set": f"🏆 Complete Collection — all {len(GECKO_COLLECTION_TYPES)} types",
+        "perfect_collection": "🏅 Perfect Collection — every species caught at least once",
+        "santa_caught": "🎅 Santa's Friend — discovered Santa Gecko",
+        "crazy_caught": "🤪 Unexpected Encounter — caught Crazy Gecko",
+        "lucky_discovered": "🍀 Lucky Day — caught Lucky Gecko",
+        "dragon_discovered": "🐉 Dragon Tamer — caught Dragon Gecko",
+        "ghost_discovered": "👻 Ghostbuster — caught Ghost Gecko",
+        "vampire_discovered": "🧛 Night Stalker — caught Vampire Gecko",
+        "prehistoric_discovered": "🦖 Prehistoric Hunter — caught Prehistoric Gecko",
+        "gentleman_discovered": "🎩 Distinguished Hunter — caught Gentleman Gecko",
+        "rainbow_discovered": "🌈 Rainbow Catcher — caught Rainbow Gecko",
+        "quick_catch": "⚡ Quick Catch — caught within the first minute",
+        "night_hunter": "🌙 Night Hunter — caught between 22:00 and 06:00 Moscow time",
+        "early_bird": "🌅 Early Bird — caught between 05:00 and 09:00 Moscow time",
+        "dedicated_7_days": "📅 Dedicated Hunter — caught geckos 7 days in a row",
+        "veteran_30_days": "🗓️ Veteran — caught geckos on 30 different days",
+        "mystery_hunter": "🕵️ Mystery Hunter — caught 5 rare geckos in total",
+        "super_lucky": "🍀 Super Lucky — caught Lucky Gecko 5 times",
+        "dragon_master": "🐲 Dragon Master — caught Dragon Gecko 10 times",
     }
-    unlocked = [
-        achievement_labels[key]
-        for key in data.get("achievements", [])
-        if key in achievement_labels
+    unlocked_keys = set(data.get("achievements", []))
+    achievement_lines = [
+        f"{'🏅' if key in unlocked_keys else '🔒'} {label}"
+        for key, label in achievement_labels.items()
     ]
     achievement_embed = discord.Embed(color=0x75B85A)
     achievement_embed.add_field(
-        name="🏅 Achievements",
-        value="\n".join(unlocked) if unlocked else "No achievements yet. Catch your first gecko!",
+        name=f"🏅 Achievements — {len(unlocked_keys.intersection(achievement_labels))}/{len(achievement_labels)} unlocked",
+        value="\\n".join(achievement_lines[:17]),
         inline=False,
     )
+    if len(achievement_lines) > 17:
+        achievement_embed.add_field(
+            name="🏅 More achievements",
+            value="\\n".join(achievement_lines[17:]),
+            inline=False,
+        )
     first_caught = data.get("first_caught_at")
     if first_caught:
         achievement_embed.set_footer(
