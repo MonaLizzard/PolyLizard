@@ -329,7 +329,7 @@ def record_gecko_collection_catch(guild_id, user_id, gecko_type, caught_at, star
     if rare_catch_total >= 5: achievements.add("mystery_hunter")
     if started_at is not None and float(caught_at) - float(started_at) <= 60:
         achievements.add("quick_catch")
-    if local_now.hour >= 22 or local_now.hour < 6: achievements.add("night_hunter")
+    if local_now.hour >= 22 or local_now.hour < 5: achievements.add("night_hunter")
     if 5 <= local_now.hour < 9: achievements.add("early_bird")
     if consecutive_days >= 7: achievements.add("dedicated_7_days")
     if len(catch_dates) >= 30: achievements.add("veteran_30_days")
@@ -1655,7 +1655,7 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
         "gentleman_discovered": "🎩 Distinguished Hunter — caught Gentleman Gecko",
         "rainbow_discovered": "🌈 Rainbow Catcher — caught Rainbow Gecko",
         "quick_catch": "⚡ Quick Catch — caught within the first minute",
-        "night_hunter": "🌙 Night Hunter — caught between 22:00 and 06:00 Moscow time",
+        "night_hunter": "🌙 Night Hunter — caught between 22:00 and 05:00 Moscow time",
         "early_bird": "🌅 Early Bird — caught between 05:00 and 09:00 Moscow time",
         "dedicated_7_days": "📅 Dedicated Hunter — caught geckos 7 days in a row",
         "veteran_30_days": "🗓️ Veteran — caught geckos on 30 different days",
@@ -1670,16 +1670,20 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
     ]
     achievement_embed = discord.Embed(color=0x75B85A)
     achievement_embed.add_field(
-        name=f"🏅 Achievements — {len(unlocked_keys.intersection(achievement_labels))}/{len(achievement_labels)} unlocked",
-        value="\n".join(achievement_lines[:17]),
+        name=f"🏅 Achievements — {len(unlocked_keys.intersection(achievement_labels))}/{len(achievement_labels)} unlocked · 1/3",
+        value="\n".join(achievement_lines[:12]),
         inline=False,
     )
-    if len(achievement_lines) > 17:
-        achievement_embed.add_field(
-            name="🏅 More achievements",
-            value="\n".join(achievement_lines[17:]),
-            inline=False,
-        )
+    achievement_embed.add_field(
+        name="🏅 Achievements · 2/3",
+        value="\n".join(achievement_lines[12:24]),
+        inline=False,
+    )
+    achievement_embed.add_field(
+        name="🏅 Achievements · 3/3",
+        value="\n".join(achievement_lines[24:]),
+        inline=False,
+    )
     first_caught = data.get("first_caught_at")
     if first_caught:
         achievement_embed.set_footer(
