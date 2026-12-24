@@ -2706,7 +2706,7 @@ async def gecko_hunt_scheduler():
 
     if game.get("schedule_version") != 3:
         game["scheduled_at"] = now + random_gecko_hunt_interval()
-        game["schedule_version"] = 2
+        game["schedule_version"] = 3
         save_games_state()
         return
 
