@@ -84,7 +84,11 @@ GAME_CHANNEL_NAMES = {
     "gecko_hunt": ("gecko-hunt", "Catch the gecko when it appears!"),
     "viral_video": ("viral-video", "Share viral videos and earn Catnip."),
 }
-GECKO_HUNT_INTERVAL = 60 * 60
+GECKO_HUNT_INTERVAL_MIN = 40 * 60
+GECKO_HUNT_INTERVAL_MAX = 2 * 60 * 60
+
+def random_gecko_hunt_interval():
+    return random.randint(GECKO_HUNT_INTERVAL_MIN, GECKO_HUNT_INTERVAL_MAX)
 GECKO_HUNT_DURATION = 5 * 60
 GECKO_HUNT_REWARD = 5
 GECKO_HUNT_BIG_REWARD = 10
@@ -2441,8 +2445,8 @@ async def start_gecko_hunt(gecko_type_override=None):
         "channel_id": str(channel.id),
         "started_at": now,
         "expires_at": now + round_duration,
-        "scheduled_at": now + GECKO_HUNT_INTERVAL,
-        "schedule_version": 2,
+        "scheduled_at": now + random_gecko_hunt_interval(),
+        "schedule_version": 3,
         "winner_id": None,
         "message_id": None,
     }
@@ -2700,22 +2704,22 @@ async def gecko_hunt_scheduler():
             save_games_state()
         return
 
-    if game.get("schedule_version") != 2:
-        game["scheduled_at"] = now + GECKO_HUNT_INTERVAL
+    if game.get("schedule_version") != 3:
+        game["scheduled_at"] = now + random_gecko_hunt_interval()
         game["schedule_version"] = 2
         save_games_state()
         return
 
     scheduled_at = game.get("scheduled_at")
     if not scheduled_at:
-        game["scheduled_at"] = now + GECKO_HUNT_INTERVAL
+        game["scheduled_at"] = now + random_gecko_hunt_interval()
         save_games_state()
         return
 
     if now >= float(scheduled_at):
         started = await start_gecko_hunt()
         if not started:
-            game["scheduled_at"] = now + GECKO_HUNT_INTERVAL
+            game["scheduled_at"] = now + random_gecko_hunt_interval()
             save_games_state()
 
 
