@@ -934,3 +934,9 @@ UI_TEXT.update({
     "unknown_value": {"en": "unknown", "ru": "неизвестно", "de": "unbekannt", "fr": "inconnu", "it": "sconosciuto", "nl": "onbekend", "es": "desconocido", "pt": "desconhecido"},
     "server_list_header": {"en": "🌐 **PolyLizard — server list**\nTotal servers: **{count}**", "ru": "🌐 **PolyLizard — список серверов**\nВсего серверов: **{count}**", "de": "🌐 **PolyLizard — Serverliste**\nServer insgesamt: **{count}**", "fr": "🌐 **PolyLizard — liste des serveurs**\nNombre total de serveurs : **{count}**", "it": "🌐 **PolyLizard — elenco dei server**\nServer totali: **{count}**", "nl": "🌐 **PolyLizard — serverlijst**\nTotaal aantal servers: **{count}**", "es": "🌐 **PolyLizard — lista de servidores**\nServidores en total: **{count}**", "pt": "🌐 **PolyLizard — lista de servidores**\nTotal de servidores: **{count}**"},
 })
+
+
+UI_TEXT.update({
+    "gold_coins": {"en": "Gold Coins", "ru": "Золотые монеты", "de": "Goldmünzen", "fr": "Pièces d’or", "it": "Monete d’oro", "nl": "Gouden munten", "es": "Monedas de oro", "pt": "Moedas de ouro"},
+    "gold_coin_reward": {"en": "Gold Coin", "ru": "золотая монета", "de": "Goldmünze", "fr": "pièce d’or", "it": "moneta d’oro", "nl": "gouden munt", "es": "moneda de oro", "pt": "moeda de ouro"},
+})
