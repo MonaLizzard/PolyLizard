@@ -516,3 +516,44 @@ UI_TEXT.update({
         "pt":"Escolham casas alternadamente. X começa. A partida expira após 5 minutos."
     },
 })
+
+
+UI_TEXT.update({
+    "game_winner": {
+        "en":"🏆 {member} wins!","ru":"🏆 Победитель: {member}!","de":"🏆 {member} gewinnt!",
+        "fr":"🏆 {member} gagne !","it":"🏆 Vince {member}!","nl":"🏆 {member} wint!",
+        "es":"🏆 ¡{member} gana!","pt":"🏆 {member} venceu!"
+    },
+    "game_name_rps": {
+        "en":"Rock, Paper, Scissors","ru":"Камень, ножницы, бумага","de":"Stein, Schere, Papier",
+        "fr":"Pierre, feuille, ciseaux","it":"Sasso, carta, forbici","nl":"Steen, papier, schaar",
+        "es":"Piedra, papel o tijera","pt":"Pedra, papel e tesoura"
+    },
+    "game_name_ttt": {
+        "en":"Tic-Tac-Toe","ru":"Крестики-нолики","de":"Tic-Tac-Toe","fr":"Morpion",
+        "it":"Tris","nl":"Boter-kaas-en-eieren","es":"Tres en raya","pt":"Jogo da velha"
+    },
+    "game_rps_title": {
+        "en":"🪨 Rock, Paper, Scissors!","ru":"🪨 Камень, ножницы, бумага!",
+        "de":"🪨 Stein, Schere, Papier!","fr":"🪨 Pierre, feuille, ciseaux !",
+        "it":"🪨 Sasso, carta, forbici!","nl":"🪨 Steen, papier, schaar!",
+        "es":"🪨 ¡Piedra, papel o tijera!","pt":"🪨 Pedra, papel e tesoura!"
+    },
+    "game_ttt_title": {
+        "en":"❎ Tic-Tac-Toe","ru":"❎ Крестики-нолики","de":"❎ Tic-Tac-Toe",
+        "fr":"❎ Morpion","it":"❎ Tris","nl":"❎ Boter-kaas-en-eieren",
+        "es":"❎ Tres en raya","pt":"❎ Jogo da velha"
+    },
+    "game_ttt_new": {
+        "en":"❎ Tic-Tac-Toe — New match","ru":"❎ Крестики-нолики — новая игра",
+        "de":"❎ Tic-Tac-Toe — neues Spiel","fr":"❎ Morpion — nouvelle partie",
+        "it":"❎ Tris — nuova partita","nl":"❎ Boter-kaas-en-eieren — nieuw spel",
+        "es":"❎ Tres en raya — nueva partida","pt":"❎ Jogo da velha — nova partida"
+    },
+    "game_occupied_invite": {
+        "en":"This invitation is for the selected player only.","ru":"Это приглашение предназначено только выбранному игроку.",
+        "de":"Diese Einladung ist nur für den ausgewählten Spieler.","fr":"Cette invitation est réservée au joueur choisi.",
+        "it":"Questo invito è riservato al giocatore selezionato.","nl":"Deze uitnodiging is alleen voor de geselecteerde speler.",
+        "es":"Esta invitación es solo para el jugador seleccionado.","pt":"Este convite é apenas para o jogador selecionado."
+    }
+})
