@@ -1729,7 +1729,7 @@ async def before_community_activities_loop():
 @bot.tree.command(name="catnip", description="Open the Catnip shop, gecko collection and achievements")
 @app_commands.guild_only()
 async def catnip_center(interaction: discord.Interaction):
-    view = CatnipCenterView()
+    view = CatnipCenterView(interaction)
     await interaction.response.send_message(
         embed=view.embed_for(interaction, "menu"),
         view=view,
