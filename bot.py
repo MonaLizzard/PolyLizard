@@ -1067,27 +1067,27 @@ class CatnipCenterView(discord.ui.View):
             view=localized_view,
         )
 
-    @discord.ui.button(label="Магазин", emoji="🛍️", style=discord.ButtonStyle.success, custom_id="catnip:shop", row=0)
+    @discord.ui.button(label="Shop", emoji="🛍️", style=discord.ButtonStyle.success, custom_id="catnip:shop", row=0)
     async def shop(self, interaction, button):
         await self.show(interaction,"shop")
 
-    @discord.ui.button(label="Коллекция", emoji="🦎", style=discord.ButtonStyle.primary, custom_id="catnip:collection", row=0)
+    @discord.ui.button(label="Gecko Collection", emoji="🦎", style=discord.ButtonStyle.primary, custom_id="catnip:collection", row=0)
     async def collection(self, interaction, button):
         await self.show(interaction,"collection")
 
-    @discord.ui.button(label="Достижения", emoji="🏆", style=discord.ButtonStyle.primary, custom_id="catnip:achievements", row=0)
+    @discord.ui.button(label="Achievements", emoji="🏆", style=discord.ButtonStyle.primary, custom_id="catnip:achievements", row=0)
     async def achievements(self, interaction, button):
         await self.show(interaction,"achievements")
 
     @discord.ui.select(
-        placeholder="Категория магазина",
+        placeholder="Shop category",
         custom_id="catnip:shop_category",
         options=[
-            discord.SelectOption(label="Аксессуары", value="accessories", emoji="🎀"),
-            discord.SelectOption(label="Внешний вид", value="appearance", emoji="🎨"),
-            discord.SelectOption(label="Домики и лежанки", value="home", emoji="🏠"),
-            discord.SelectOption(label="Игрушки", value="toys", emoji="🧸"),
-            discord.SelectOption(label="Особые предметы", value="special", emoji="✨"),
+            discord.SelectOption(label="Accessories", value="accessories", emoji="🎀"),
+            discord.SelectOption(label="Appearance", value="appearance", emoji="🎨"),
+            discord.SelectOption(label="Homes & beds", value="home", emoji="🏠"),
+            discord.SelectOption(label="Toys", value="toys", emoji="🧸"),
+            discord.SelectOption(label="Special items", value="special", emoji="✨"),
         ],
         row=1,
     )
@@ -1108,7 +1108,7 @@ class CatnipCenterView(discord.ui.View):
             mode,page,category = "collection",0,""
         await self.show(interaction,mode,page+1,category)
 
-    @discord.ui.button(label="Главное меню", emoji="🏠", style=discord.ButtonStyle.danger, custom_id="catnip:home", row=2)
+    @discord.ui.button(label="Home", emoji="🏠", style=discord.ButtonStyle.danger, custom_id="catnip:home", row=2)
     async def home(self, interaction, button):
         await self.show(interaction,"menu")
 
