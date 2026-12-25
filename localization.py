@@ -674,3 +674,10 @@ UI_TEXT.update({
     "paper":{"en":"Paper","ru":"Бумага","de":"Papier","fr":"Feuille","it":"Carta","nl":"Papier","es":"Papel","pt":"Papel"},
     "scissors":{"en":"Scissors","ru":"Ножницы","de":"Schere","fr":"Ciseaux","it":"Forbici","nl":"Schaar","es":"Tijeras","pt":"Tesoura"}
 })
+
+
+UI_TEXT.update({
+    "catnip_center_title":{"en":"🪴 Catnip Center","ru":"🪴 Центр Catnip","de":"🪴 Catnip-Zentrale","fr":"🪴 Centre Catnip","it":"🪴 Centro Catnip","nl":"🪴 Catnipcentrum","es":"🪴 Centro Catnip","pt":"🪴 Centro Catnip"},
+    "catnip_shop_title":{"en":"🛍️ Catnip Shop","ru":"🛍️ Магазин Catnip","de":"🛍️ Catnip-Shop","fr":"🛍️ Boutique Catnip","it":"🛍️ Negozio Catnip","nl":"🛍️ Catnip-winkel","es":"🛍️ Tienda Catnip","pt":"🛍️ Loja Catnip"},
+    "achievement_panel_title":{"en":"🏆 Achievements","ru":"🏆 Достижения","de":"🏆 Erfolge","fr":"🏆 Succès","it":"🏆 Obiettivi","nl":"🏆 Prestaties","es":"🏆 Logros","pt":"🏆 Conquistas"}
+})
