@@ -350,3 +350,23 @@ UI_TEXT.update({
         "pt":"🎁 Entregue a {member}: **{quantity} × {species}**.\nAgora na coleção: **{count}**.\nAs lagartixas são criadas adicionalmente: o inventário do proprietário não muda. Não são concedidas capturas, Catnip ou conquistas de captura."
     }
 })
+
+
+UI_TEXT.update({
+    "catnip_top_empty": {
+        "en":"🏆 The Catnip leaderboard is empty. Share photos, videos, or YouTube/Facebook links to earn Catnip!",
+        "ru":"🏆 Таблица Catnip пока пуста. Публикуй фотографии, видео или ссылки YouTube/Facebook, чтобы получать кошачью мяту!",
+        "de":"🏆 Die Catnip-Rangliste ist leer. Teile Fotos, Videos oder YouTube-/Facebook-Links, um Catnip zu verdienen!",
+        "fr":"🏆 Le classement Catnip est vide. Partage des photos, vidéos ou liens YouTube/Facebook pour gagner du Catnip !",
+        "it":"🏆 La classifica Catnip è vuota. Condividi foto, video o link YouTube/Facebook per ottenere Catnip!",
+        "nl":"🏆 De Catnip-ranglijst is leeg. Deel foto's, video's of YouTube-/Facebook-links om Catnip te verdienen!",
+        "es":"🏆 La clasificación de Catnip está vacía. ¡Comparte fotos, vídeos o enlaces de YouTube/Facebook para ganar Catnip!",
+        "pt":"🏆 A classificação de Catnip está vazia. Compartilhe fotos, vídeos ou links do YouTube/Facebook para ganhar Catnip!"
+    },
+    "catnip_top_title": {
+        "en":"🏆 Catnip Leaderboard — Top 10","ru":"🏆 Таблица лидеров Catnip — топ-10",
+        "de":"🏆 Catnip-Rangliste — Top 10","fr":"🏆 Classement Catnip — Top 10",
+        "it":"🏆 Classifica Catnip — Top 10","nl":"🏆 Catnip-ranglijst — Top 10",
+        "es":"🏆 Clasificación de Catnip — Top 10","pt":"🏆 Classificação de Catnip — Top 10"
+    }
+})
