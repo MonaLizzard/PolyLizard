@@ -2143,14 +2143,14 @@ async def bot_publish(
     except discord.HTTPException:
         log.exception("Could not verify bot application owner for /bot_publish")
         await interaction.response.send_message(
-            "⛔ Could not verify the bot owner. Please try again later.",
+            ui_text(interaction, "owner_check_failed"),
             ephemeral=True,
         )
         return
 
     if interaction.user.id != owner_id:
         await interaction.response.send_message(
-            "⛔ This command is available only to the bot owner.",
+            ui_text(interaction, "owner_only"),
             ephemeral=True,
         )
         return
@@ -2510,19 +2510,19 @@ async def tic_tac_toe(interaction: discord.Interaction, opponent: discord.Member
     channel_id = games_state.get("channels", {}).get("tic_tac_toe")
     if not channel_id or interaction.channel_id != int(channel_id):
         await interaction.response.send_message(
-            "Please play Tic-Tac-Toe in #tic-tac-toe.", ephemeral=True
+            ui_text(interaction, "game_ttt_wrong_channel"), ephemeral=True
         )
         return
     if opponent.bot or opponent.id == interaction.user.id:
         await interaction.response.send_message(
-            "Choose another human member as your opponent.", ephemeral=True
+            ui_text(interaction, "game_choose_human"), ephemeral=True
         )
         return
 
-    view = TicTacToeView(interaction.user.id, opponent.id)
+    view = TicTacToeView(interaction.user.id, opponent.id, interaction)
     embed = view.make_embed()
-    embed.title = "❎ Tic-Tac-Toe — New match"
-    embed.description += "\n\nTake turns selecting a square. X goes first. The match expires after 5 minutes."
+    embed.title = ui_text(interaction, "game_ttt_new")
+    embed.description += "\n\n" + ui_text(interaction, "game_ttt_instructions")
     await interaction.response.send_message(embed=embed, view=view)
     view.message = await interaction.original_response()
 
@@ -2532,12 +2532,12 @@ async def tic_tac_toe(interaction: discord.Interaction, opponent: discord.Member
     description=app_commands.locale_str("Challenge another member to Rock, Paper, Scissors"),
 )
 @app_commands.guild_only()
-@app_commands.describe(opponent="The member you want to challenge")
+@app_commands.describe(opponent=app_commands.locale_str("The member you want to challenge"))
 async def rock_paper_scissors(interaction: discord.Interaction, opponent: discord.Member):
     channel_id = games_state.get("channels", {}).get("rock_paper_scissors")
     if not channel_id or interaction.channel_id != int(channel_id):
         await interaction.response.send_message(
-            "Please play Rock, Paper, Scissors in #rock-paper-scissors.",
+            ui_text(interaction, "game_rps_wrong_channel"),
             ephemeral=True,
         )
         return
@@ -2547,14 +2547,11 @@ async def rock_paper_scissors(interaction: discord.Interaction, opponent: discor
         )
         return
 
-    view = RockPaperScissorsView(interaction.user.id, opponent.id)
+    view = RockPaperScissorsView(interaction.user.id, opponent.id, interaction)
     embed = discord.Embed(
-        title="🪨 Rock, Paper, Scissors!",
+        title=ui_text(interaction, "game_rps_title"),
         description=(
-            f"{interaction.user.mention} challenged {opponent.mention}!\n\n"
-            "Only the two invited players can use the buttons. "
-            "Choose privately — choices are revealed when both players have selected.\n"
-            "The match expires after 3 minutes."
+            ui_text(interaction, "game_challenge_header").format(challenger=interaction.user.mention, opponent=opponent.mention) + "\n\n" + ui_text(interaction, "game_rps_instructions")
         ),
         color=0x5865F2,
     )
@@ -2594,7 +2591,7 @@ async def gecko_hunt_start(interaction: discord.Interaction):
         current_game.get("expires_at", 0)
     ):
         await interaction.response.send_message(
-            "🦎 A Gecko Hunt is already active. Let this round finish first.",
+            ui_text(interaction, "gecko_hunt_already_active"),
             ephemeral=True,
         )
         return
@@ -2605,19 +2602,19 @@ async def gecko_hunt_start(interaction: discord.Interaction):
     except (discord.Forbidden, discord.HTTPException):
         log.exception("Administrator could not start Gecko Hunt")
         await interaction.followup.send(
-            "Could not start Gecko Hunt. Check the bot's permissions in #gecko-hunt.",
+            ui_text(interaction, "gecko_hunt_start_permission_error"),
             ephemeral=True,
         )
         return
 
     if started:
         await interaction.followup.send(
-            "✅ Gecko Hunt started! The announcement has been sent.",
+            ui_text(interaction, "gecko_hunt_start_success"),
             ephemeral=True,
         )
     else:
         await interaction.followup.send(
-            "Could not start Gecko Hunt. The game channel may not be configured.",
+            ui_text(interaction, "gecko_hunt_start_config_error"),
             ephemeral=True,
         )
 
