@@ -1847,15 +1847,15 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
     ]
     if not caught_geckos:
         await interaction.response.send_message(
-            f"🦎 {target.display_name} hasn't caught any geckos yet.",
+            ui_text(interaction, "collection_member_empty").format(member=target.display_name),
             ephemeral=(member is None),
         )
         return
 
     embeds = [
         discord.Embed(
-            title=f"🦎 {target.display_name}'s Gecko Collection",
-            description=f"**Total geckos caught:** {total}",
+            title=ui_text(interaction, "collection_title_member").format(member=target.display_name),
+            description=f"**{ui_text(interaction, 'total_geckos_caught')}:** {total}",
             color=0x75B85A,
         )
     ]
@@ -1866,8 +1866,8 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
         embeds[page_index].add_field(
             name=f"{details['emoji']} {details['name']} · {details['rarity']}",
             value=(
-                f"**{count} in collection**\n"
-                f"Catnip reward per catch: +{details['reward']}"
+                f"**{ui_text(interaction, 'geckos_in_collection').format(count=count)}**\n"
+                f"{ui_text(interaction, 'catch_reward_per_catch')}: +{details['reward']}"
             ),
             inline=True,
         )
@@ -1919,14 +1919,14 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
         for page_index, page_lines in enumerate(achievement_pages, start=1):
             achievement_embed = discord.Embed(color=0x75B85A)
             achievement_embed.add_field(
-                name=f"🏅 Achievements — {len(unlocked_lines)} unlocked"
+                name=ui_text(interaction, "achievements_title_count").format(count=len(unlocked_lines))
                 + (f" · {page_index}/{len(achievement_pages)}" if len(achievement_pages) > 1 else ""),
                 value="\n".join(page_lines),
                 inline=False,
             )
             if page_index == 1 and first_caught:
                 achievement_embed.set_footer(
-                    text=f"First catch: {datetime.fromtimestamp(float(first_caught), ZoneInfo('UTC')).strftime('%Y-%m-%d %H:%M UTC')}"
+                    text=ui_text(interaction, "first_catch_time").format(time=datetime.fromtimestamp(float(first_caught), ZoneInfo('UTC')).strftime('%Y-%m-%d %H:%M UTC'))
                 )
             embeds.append(achievement_embed)
 
@@ -2035,7 +2035,7 @@ async def gecko_top(interaction: discord.Interaction):
     ranking.sort(key=lambda item: (-item[1], item[0]))
     if not ranking:
         await interaction.response.send_message(
-            "🦎 The Gecko Collection is empty. Catch a gecko to become the first collector!",
+            ui_text(interaction, "gecko_top_empty"),
             ephemeral=True,
         )
         return
@@ -2045,7 +2045,7 @@ async def gecko_top(interaction: discord.Interaction):
         medal = {1: "🥇", 2: "🥈", 3: "🥉"}.get(rank, f"**{rank}.**")
         lines.append(f"{medal} <@{user_id}> — **{total} geckos**")
     await interaction.response.send_message(
-        "🏆 **Gecko Collectors — Top 10**\n\n" + "\n".join(lines),
+        f"{ui_text(interaction, 'gecko_top_title')}\n\n" + "\n".join(lines),
         allowed_mentions=discord.AllowedMentions.none(),
     )
 
