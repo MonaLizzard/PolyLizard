@@ -1959,8 +1959,8 @@ async def gecko_give(
     save_games_state()
 
     await interaction.response.send_message(
-        f"🎁 Выдано участнику {member.mention}: **{quantity} × {GECKO_COLLECTION_TYPES[gecko_type]['name']}**.\\n"
-        f"Теперь в его коллекции этого вида: **{recipient_data['geckos'][gecko_type]}**.\\n"
+        f"🎁 Выдано участнику {member.mention}: **{quantity} × {GECKO_COLLECTION_TYPES[gecko_type]['name']}**.\n"
+        f"Теперь в его коллекции этого вида: **{recipient_data['geckos'][gecko_type]}**.\n"
         "Гекконы созданы дополнительно: запас владельца не меняется. "
         "Поимки, кошачья мята и достижения за поимку не начисляются.",
         ephemeral=True,
