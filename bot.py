@@ -1142,9 +1142,10 @@ class RockPaperScissorsView(discord.ui.View):
 
         self.choices[interaction.user.id] = choice
         emoji, label = self.CHOICES[choice]
+        localized_choice = ui_text(interaction, choice)
         if len(self.choices) < 2:
             await interaction.response.send_message(
-                ui_text(interaction, "game_choice_locked").format(choice=f"{emoji} **{label}**"),
+                ui_text(interaction, "game_choice_locked").format(choice=f"{emoji} **{localized_choice}**"),
                 ephemeral=True,
             )
             return
@@ -1152,8 +1153,8 @@ class RockPaperScissorsView(discord.ui.View):
         first = self.choices[self.challenger_id]
         second = self.choices[self.opponent_id]
         outcome = resolve_rock_paper_scissors(first, second)
-        first_label = f"{self.CHOICES[first][0]} {self.CHOICES[first][1]}"
-        second_label = f"{self.CHOICES[second][0]} {self.CHOICES[second][1]}"
+        first_label = f"{self.CHOICES[first][0]} {ui_text(self.locale_interaction, first)}"
+        second_label = f"{self.CHOICES[second][0]} {ui_text(self.locale_interaction, second)}"
         if outcome == "tie":
             result = ui_text(self.locale_interaction, "game_tie") if self.locale_interaction else "🤝 It's a tie!"
         elif outcome == "first":
