@@ -1583,7 +1583,7 @@ async def ai_enable(interaction: discord.Interaction):
     ai_disabled_guilds.discard(str(interaction.guild_id))
     save_ai_settings()
     await interaction.response.send_message(
-        "ИИ-помощник PolyLizard включён на этом сервере.",
+        ui_text(interaction, "ai_enabled"),
         ephemeral=True,
     )
 
@@ -1596,7 +1596,7 @@ async def ai_disable(interaction: discord.Interaction):
     ai_disabled_guilds.add(str(interaction.guild_id))
     save_ai_settings()
     await interaction.response.send_message(
-        "ИИ-помощник PolyLizard отключён на этом сервере.",
+        ui_text(interaction, "ai_disabled"),
         ephemeral=True,
     )
 
@@ -1605,13 +1605,13 @@ async def ai_disable(interaction: discord.Interaction):
 async def video_command(interaction: discord.Interaction, prompt: str):
     if str(interaction.guild_id) in ai_disabled_guilds:
         await interaction.response.send_message(
-            "ИИ-функции отключены администраторами этого сервера.",
+            ui_text(interaction, "ai_features_disabled"),
             ephemeral=True,
         )
         return
     if HTTP_SESSION is None or HTTP_SESSION.closed:
         await interaction.response.send_message(
-            "Сервис ещё запускается. Попробуй немного позже.",
+            ui_text(interaction, "service_starting"),
             ephemeral=True,
         )
         return
@@ -1621,7 +1621,7 @@ async def video_command(interaction: discord.Interaction, prompt: str):
         async with interaction.channel.typing():
             video_data, filename = await generate_video(HTTP_SESSION, prompt)
         await interaction.followup.send(
-            content="🎬 Готово! Видео создано.",
+            content=ui_text(interaction, "video_created"),
             file=discord.File(io.BytesIO(video_data), filename=filename),
             allowed_mentions=discord.AllowedMentions.none(),
         )
@@ -1630,7 +1630,7 @@ async def video_command(interaction: discord.Interaction, prompt: str):
     except Exception:
         log.exception("Unexpected video generation error")
         await interaction.followup.send(
-            "Не удалось создать видео из-за внутренней ошибки. Попробуй позже.",
+            ui_text(interaction, "video_failed"),
             ephemeral=True,
         )
 
@@ -2074,7 +2074,7 @@ async def community_enable(interaction: discord.Interaction, channel: discord.Te
     }
     save_community_settings()
     await interaction.response.send_message(
-        f"🌅 Утреннее приветствие включено в {channel.mention}. Публикация ежедневно в 09:00 МСК.",
+        ui_text(interaction, "morning_enabled").format(channel=channel.mention),
         ephemeral=True,
     )
 
@@ -2093,7 +2093,7 @@ async def community_disable(interaction: discord.Interaction):
     community_settings[guild_key] = settings
     save_community_settings()
     await interaction.response.send_message(
-        "⛔ Ежедневное утреннее приветствие отключено.",
+        ui_text(interaction, "morning_disabled"),
         ephemeral=True,
     )
 
@@ -2158,7 +2158,7 @@ async def bot_publish(
 
     if channel.guild.id != interaction.guild_id:
         await interaction.response.send_message(
-            "⛔ Choose a text channel from this server.",
+            ui_text(interaction, "publish_wrong_server"),
             ephemeral=True,
         )
         return
@@ -2166,7 +2166,7 @@ async def bot_publish(
     message = message.strip()
     if not message or len(message) > 2000:
         await interaction.response.send_message(
-            "⛔ Message must contain 1–2000 characters.",
+            ui_text(interaction, "publish_invalid_message"),
             ephemeral=True,
         )
         return
@@ -2178,20 +2178,20 @@ async def bot_publish(
         )
     except discord.Forbidden:
         await interaction.response.send_message(
-            "⛔ The bot does not have permission to publish in that channel.",
+            ui_text(interaction, "publish_forbidden"),
             ephemeral=True,
         )
         return
     except discord.HTTPException:
         log.exception("Could not publish owner message in channel %s", channel.id)
         await interaction.response.send_message(
-            "⛔ Discord could not publish the message. Please try again.",
+            ui_text(interaction, "publish_failed"),
             ephemeral=True,
         )
         return
 
     await interaction.response.send_message(
-        f"✅ Message published in {channel.mention}.",
+        ui_text(interaction, "publish_success").format(channel=channel.mention),
         ephemeral=True,
     )
 
@@ -2211,14 +2211,14 @@ async def bot_servers(interaction: discord.Interaction):
     except discord.HTTPException:
         log.exception("Could not retrieve Discord application owner")
         await interaction.response.send_message(
-            "Не удалось проверить владельца приложения. Попробуй позже.",
+            ui_text(interaction, "owner_check_failed"),
             ephemeral=True,
         )
         return
 
     if interaction.user.id != owner_id:
         await interaction.response.send_message(
-            "⛔ Эта команда доступна только владельцу PolyLizard.",
+            ui_text(interaction, "owner_only"),
             ephemeral=True,
         )
         return
@@ -2226,7 +2226,7 @@ async def bot_servers(interaction: discord.Interaction):
     guilds = sorted(bot.guilds, key=lambda guild: guild.name.casefold())
     if not guilds:
         await interaction.response.send_message(
-            "PolyLizard пока не состоит ни на одном сервере.",
+            ui_text(interaction, "no_servers"),
             ephemeral=True,
         )
         return
@@ -3382,7 +3382,7 @@ async def welcome_set(
     message = message.strip()
     if not message or len(message) > 6000:
         await interaction.response.send_message(
-            "⛔ Текст должен содержать от 1 до 6000 символов.",
+            ui_text(interaction, "welcome_invalid_length"),
             ephemeral=True,
         )
         return
@@ -3392,7 +3392,7 @@ async def welcome_set(
         source, _ = detect_source_language(message, SUPPORTED_CODES, log)
     if source not in SUPPORTED_CODES:
         await interaction.response.send_message(
-            "Не удалось определить язык. Повтори /welcome_set и выбери исходный язык.",
+            ui_text(interaction, "welcome_language_error"),
             ephemeral=True,
         )
         return
@@ -3404,8 +3404,7 @@ async def welcome_set(
     }
     save_welcome_settings()
     await interaction.response.send_message(
-        f"✅ Текст приветствия сохранён. Исходный язык: **{LANGUAGE_NAMES[source]}**. "
-        "При входе участника бот подготовит версии на всех 8 языках.",
+        ui_text(interaction, "welcome_saved").format(language=LANGUAGE_NAMES[source]),
         ephemeral=True,
     )
 
@@ -3421,7 +3420,7 @@ async def welcome_reset(interaction: discord.Interaction):
     welcome_settings.pop(str(interaction.guild_id), None)
     save_welcome_settings()
     await interaction.response.send_message(
-        "✅ Стандартное приветствие восстановлено.",
+        ui_text(interaction, "welcome_reset"),
         ephemeral=True,
     )
 
@@ -3438,9 +3437,7 @@ async def welcome_status(interaction: discord.Interaction):
     message = settings.get("text", WELCOME_DEFAULT_TEXT)
     source = settings.get("source_language", "ru")
     await interaction.response.send_message(
-        f"**Текущий текст приветствия:**\n{message}\n"
-        f"**Исходный язык:** {LANGUAGE_NAMES.get(source, 'Русский')}\n"
-        "Плейсхолдеры: {user} — имя участника; {count} — количество участников.",
+        ui_text(interaction, "welcome_status").format(message=message, language=LANGUAGE_NAMES.get(source, "English")),
         ephemeral=True,
     )
 
