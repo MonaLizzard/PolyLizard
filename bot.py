@@ -1533,7 +1533,7 @@ class GeckoHuntView(discord.ui.View):
             started_at=game.get("started_at"),
         )
         newly_unlocked = collection_data.pop("new_achievements", [])
-        gold_reward = int(game.get("gold_reward", 0))
+        gold_reward = int(game.get("gold_reward", GECKO_COLLECTION_TYPES[gecko_type].get("gold_reward", 0)))
         gold_balance = award_gold_coins(GAMES_GUILD_ID, interaction.user.id, gold_reward)
         save_activity_points()
         save_games_state()
