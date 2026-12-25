@@ -1561,7 +1561,6 @@ class GeckoHuntView(discord.ui.View):
             await interaction.message.edit(view=None)
         except (discord.HTTPException, discord.NotFound):
             log.warning("Could not disable the caught gecko button")
-        await publish_gecko_hunt_result(caught_message)
 
 
 AI_SETTINGS_FILE = DATA_DIR / "ai_settings.json"
@@ -2537,7 +2536,6 @@ async def start_gecko_hunt(gecko_type_override=None):
             f"🦎 **A GECKO HAS APPEARED!** Catch it in {channel.mention} "
             f"and earn **{reward} Catnip**!"
         )
-    await publish_gecko_hunt_result(announcement)
     log.info("GECKO HUNT STARTED: round=%s channel=%s", round_id, channel.id)
     return True
 
