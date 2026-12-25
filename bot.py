@@ -17,7 +17,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 from language_detection import detect_source_language
-from localization import ui_text
+from localization import ui_text, translate_command_description
 from json_storage import read_json_dict, write_json_atomic
 from message_utils import (
     is_emoji_only,
@@ -897,9 +897,15 @@ async def _translate_plain_text(text, target, source, guild_id=None):
 
 
 
+class PolyLizardTranslator(app_commands.Translator):
+    async def translate(self, string, locale, context):
+        return translate_command_description(string.message, locale)
+
+
 class PolyLizardBot(commands.Bot):
     async def setup_hook(self):
         global HTTP_SESSION, GOOGLE_TRANSLATOR
+        await self.tree.set_translator(PolyLizardTranslator())
         self.add_view(GeckoHuntView())
         self.add_view(CatnipCenterView())
         self.add_view(GameLobbyView("rock_paper_scissors"))
@@ -1705,7 +1711,7 @@ async def before_community_activities_loop():
 
 
 
-@bot.tree.command(name="catnip", description="Open the Catnip shop, gecko collection and achievements")
+@bot.tree.command(name="catnip", description=app_commands.locale_str("Open the Catnip shop, gecko collection and achievements"))
 @app_commands.guild_only()
 async def catnip_center(interaction: discord.Interaction):
     view = CatnipCenterView(interaction)
@@ -1717,7 +1723,7 @@ async def catnip_center(interaction: discord.Interaction):
 
 @bot.tree.command(
     name="daily_tasks",
-    description="Check your daily Catnip tasks and progress",
+    description=app_commands.locale_str("Check your daily Catnip tasks and progress"),
 )
 @app_commands.guild_only()
 async def daily_tasks(interaction: discord.Interaction):
@@ -1739,7 +1745,7 @@ async def daily_tasks(interaction: discord.Interaction):
 
 @bot.tree.command(
     name="activity_points",
-    description="Check your Catnip balance",
+    description=app_commands.locale_str("Check your Catnip balance"),
 )
 @app_commands.guild_only()
 async def activity_points(interaction: discord.Interaction):
@@ -1753,7 +1759,7 @@ async def activity_points(interaction: discord.Interaction):
 
 @bot.tree.command(
     name="activity_history",
-    description="Show your latest Catnip activity",
+    description=app_commands.locale_str("Show your latest Catnip activity"),
 )
 @app_commands.guild_only()
 async def activity_history(interaction: discord.Interaction):
@@ -1802,7 +1808,7 @@ async def activity_history(interaction: discord.Interaction):
 
 @bot.tree.command(
     name="gecko_collection",
-    description="View your personal Gecko collection and achievements",
+    description=app_commands.locale_str("View your personal Gecko collection and achievements"),
 )
 @app_commands.guild_only()
 @app_commands.describe(member="View another member's collection")
@@ -1876,7 +1882,7 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
 
 @bot.tree.command(
     name="gecko_give",
-    description="Give additional geckos to a member (bot owner only)",
+    description=app_commands.locale_str("Give additional geckos to a member (bot owner only)"),
 )
 @app_commands.guild_only()
 @app_commands.describe(
@@ -1963,7 +1969,7 @@ async def gecko_give_species_autocomplete(
 
 @bot.tree.command(
     name="gecko_top",
-    description="Show the top 10 Gecko collectors on this server",
+    description=app_commands.locale_str("Show the top 10 Gecko collectors on this server"),
 )
 @app_commands.guild_only()
 async def gecko_top(interaction: discord.Interaction):
@@ -1996,7 +2002,7 @@ async def gecko_top(interaction: discord.Interaction):
 
 @bot.tree.command(
     name="activity_top",
-    description="Show the top 10 Catnip earners on this server",
+    description=app_commands.locale_str("Show the top 10 Catnip earners on this server"),
 )
 @app_commands.guild_only()
 async def activity_top(interaction: discord.Interaction):
@@ -2479,7 +2485,7 @@ async def start_gecko_hunt(gecko_type_override=None):
 
 @bot.tree.command(
     name="tic_tac_toe",
-    description="Challenge a member to Tic-Tac-Toe",
+    description=app_commands.locale_str("Challenge a member to Tic-Tac-Toe"),
 )
 @app_commands.guild_only()
 @app_commands.describe(opponent="The member you want to challenge")
@@ -2506,7 +2512,7 @@ async def tic_tac_toe(interaction: discord.Interaction, opponent: discord.Member
 
 @bot.tree.command(
     name="rps",
-    description="Challenge another member to Rock, Paper, Scissors",
+    description=app_commands.locale_str("Challenge another member to Rock, Paper, Scissors"),
 )
 @app_commands.guild_only()
 @app_commands.describe(opponent="The member you want to challenge")
@@ -2541,7 +2547,7 @@ async def rock_paper_scissors(interaction: discord.Interaction, opponent: discor
 
 @bot.tree.command(
     name="gecko_hunt_start",
-    description="Start a Gecko Hunt immediately (bot owner only)",
+    description=app_commands.locale_str("Start a Gecko Hunt immediately (bot owner only)"),
 )
 @app_commands.guild_only()
 async def gecko_hunt_start(interaction: discord.Interaction):
