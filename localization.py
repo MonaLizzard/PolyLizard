@@ -226,3 +226,26 @@ UI_TEXT.update({
     "activity_reward": {"en":"Activity reward","ru":"Награда за активность","de":"Aktivitätsbelohnung","fr":"Récompense d'activité","it":"Ricompensa attività","nl":"Activiteitsbeloning","es":"Recompensa por actividad","pt":"Recompensa por atividade"},
     "no_valid_history": {"en":"📜 No valid Catnip history entries were found.","ru":"📜 Подходящих записей в истории кошачьей мяты не найдено.","de":"📜 Keine gültigen Catnip-Verlaufseinträge gefunden.","fr":"📜 Aucune entrée valide dans l'historique Catnip.","it":"📜 Nessuna voce valida nella cronologia Catnip.","nl":"📜 Geen geldige Catnip-geschiedenis gevonden.","es":"📜 No se encontraron registros válidos de Catnip.","pt":"📜 Nenhum registro válido de Catnip encontrado."},
 })
+
+
+UI_TEXT.update({
+    "task_photo": {"en":"Post a photo","ru":"Опубликовать фотографию","de":"Ein Foto posten","fr":"Publier une photo","it":"Pubblicare una foto","nl":"Een foto plaatsen","es":"Publicar una foto","pt":"Publicar uma foto"},
+    "task_video": {"en":"Share a video","ru":"Поделиться видео","de":"Ein Video teilen","fr":"Partager une vidéo","it":"Condividere un video","nl":"Een video delen","es":"Compartir un vídeo","pt":"Compartilhar um vídeo"},
+    "task_social_link": {"en":"Share a YouTube/Facebook link","ru":"Поделиться ссылкой YouTube/Facebook","de":"Einen YouTube-/Facebook-Link teilen","fr":"Partager un lien YouTube/Facebook","it":"Condividere un link YouTube/Facebook","nl":"Een YouTube-/Facebook-link delen","es":"Compartir un enlace de YouTube/Facebook","pt":"Compartilhar um link do YouTube/Facebook"},
+    "caught_gecko_message": {
+        "en":"🎉 **{member}** caught the {gecko} and earned **+{reward} Catnip**!",
+        "ru":"🎉 **{member}** поймал геккона «{gecko}» и получил **+{reward} кошачьей мяты**!",
+        "de":"🎉 **{member}** hat den {gecko} gefangen und **+{reward} Catnip** erhalten!",
+        "fr":"🎉 **{member}** a attrapé le {gecko} et gagné **+{reward} Catnip** !",
+        "it":"🎉 **{member}** ha catturato {gecko} e ha ottenuto **+{reward} Catnip**!",
+        "nl":"🎉 **{member}** ving de {gecko} en verdiende **+{reward} Catnip**!",
+        "es":"🎉 **{member}** atrapó al {gecko} y ganó **+{reward} Catnip**.",
+        "pt":"🎉 **{member}** capturou a lagartixa {gecko} e ganhou **+{reward} Catnip**!",
+    },
+    "hunt_ended": {
+        "en":"This gecko hunt has ended. Wait for the next one!","ru":"Охота завершилась. Дождись следующей!",
+        "de":"Diese Gecko-Jagd ist vorbei. Warte auf die nächste!","fr":"Cette chasse est terminée. Attends la prochaine !",
+        "it":"Questa caccia è finita. Attendi la prossima!","nl":"Deze gekkojacht is afgelopen. Wacht op de volgende!",
+        "es":"¡Esta caza terminó. Espera la siguiente!","pt":"Esta caça terminou. Aguarde a próxima!",
+    },
+})
