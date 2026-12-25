@@ -1587,7 +1587,7 @@ async def ai_enable(interaction: discord.Interaction):
     )
 
 
-@bot.tree.command(name="ai_disable", description="Disable the PolyLizard AI assistant (admins)")
+@bot.tree.command(name="ai_disable", description=app_commands.locale_str("Disable the PolyLizard AI assistant (admins)"))
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
 @app_commands.checks.has_permissions(administrator=True)
@@ -1599,7 +1599,7 @@ async def ai_disable(interaction: discord.Interaction):
         ephemeral=True,
     )
 
-@bot.tree.command(name="video", description="Создать видео через подключённый ComfyUI")
+@bot.tree.command(name="video", description=app_commands.locale_str("Generate a video using the connected ComfyUI service"))
 @app_commands.guild_only()
 async def video_command(interaction: discord.Interaction, prompt: str):
     if str(interaction.guild_id) in ai_disabled_guilds:
@@ -1636,7 +1636,7 @@ async def video_command(interaction: discord.Interaction, prompt: str):
 
 @bot.tree.command(
     name="translation_cache_clear",
-    description="Clear saved translations only (administrators)",
+    description=app_commands.locale_str("Clear saved translations only (administrators)"),
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
@@ -2058,7 +2058,7 @@ async def activity_top(interaction: discord.Interaction):
 
 @bot.tree.command(
     name="community_enable",
-    description="Enable the daily morning greeting (admins only)",
+    description=app_commands.locale_str("Enable the daily morning greeting (admins only)"),
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
@@ -2080,7 +2080,7 @@ async def community_enable(interaction: discord.Interaction, channel: discord.Te
 
 @bot.tree.command(
     name="community_disable",
-    description="Disable the daily morning greeting (admins only)",
+    description=app_commands.locale_str("Disable the daily morning greeting (admins only)"),
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
@@ -2099,7 +2099,7 @@ async def community_disable(interaction: discord.Interaction):
 
 @bot.tree.command(
     name="community_status",
-    description="Show morning greeting settings (admins only)",
+    description=app_commands.locale_str("Show morning greeting settings (admins only)"),
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
@@ -2125,7 +2125,7 @@ async def community_status(interaction: discord.Interaction):
 
 @bot.tree.command(
     name="bot_publish",
-    description="Publish a message as the bot (application owner only)",
+    description=app_commands.locale_str("Publish a message as the bot (application owner only)"),
 )
 @app_commands.guilds(discord.Object(id=ACTIVITY_GUILD_ID))
 @app_commands.guild_only()
@@ -2197,7 +2197,7 @@ async def bot_publish(
 
 @bot.tree.command(
     name="bot_servers",
-    description="Show all servers where PolyLizard is installed (bot owner only)",
+    description=app_commands.locale_str("Show all servers where PolyLizard is installed (bot owner only)"),
 )
 @app_commands.guild_only()
 async def bot_servers(interaction: discord.Interaction):
@@ -2709,7 +2709,7 @@ async def on_ready():
 
 @bot.tree.command(
     name="glossary_add",
-    description="Add a server-specific translation term (admins only)",
+    description=app_commands.locale_str("Add a server-specific translation term (admins only)"),
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
@@ -2775,7 +2775,7 @@ async def glossary_add(
 
 @bot.tree.command(
     name="glossary_remove",
-    description="Remove a server-specific translation term (admins only)",
+    description=app_commands.locale_str("Remove a server-specific translation term (admins only)"),
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
@@ -2818,7 +2818,7 @@ async def glossary_remove(
 
 @bot.tree.command(
     name="glossary_list",
-    description="Show this server's special translation terms (admins only)",
+    description=app_commands.locale_str("Show this server's special translation terms (admins only)"),
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
@@ -2867,7 +2867,7 @@ async def glossary_list(interaction: discord.Interaction):
 
 @bot.tree.command(
     name="translation_enable",
-    description="Enable a translation language for the whole server (admins only)",
+    description=app_commands.locale_str("Enable a translation language for the whole server (admins only)"),
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
@@ -2896,7 +2896,7 @@ async def translation_enable(
 
 @bot.tree.command(
     name="translation_disable",
-    description="Disable a translation language for the whole server (admins only)",
+    description=app_commands.locale_str("Disable a translation language for the whole server (admins only)"),
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
@@ -2925,7 +2925,7 @@ async def translation_disable(
 
 @bot.tree.command(
     name="translation_languages",
-    description="Show enabled translation languages for this server (admins only)",
+    description=app_commands.locale_str("Show enabled translation languages for this server (admins only)"),
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
@@ -2946,7 +2946,7 @@ async def translation_languages(interaction: discord.Interaction):
 
 @bot.tree.command(
     name="translation_channel_enable",
-    description="Enable translations in a server channel (admins only)",
+    description=app_commands.locale_str("Enable translations in a server channel (admins only)"),
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
@@ -2970,7 +2970,7 @@ async def translation_channel_enable(
 
 @bot.tree.command(
     name="translation_channel_disable",
-    description="Disable translations in a server channel (admins only)",
+    description=app_commands.locale_str("Disable translations in a server channel (admins only)"),
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
@@ -2994,7 +2994,7 @@ async def translation_channel_disable(
 
 @bot.tree.command(
     name="translation_channels",
-    description="List channels where translations are enabled (admins only)",
+    description=app_commands.locale_str("List channels where translations are enabled (admins only)"),
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
@@ -3361,7 +3361,7 @@ async def process_message(message: discord.Message, is_edit=False):
 
 @bot.tree.command(
     name="welcome_set",
-    description="Set the multilingual welcome message (admins only)",
+    description=app_commands.locale_str("Set the multilingual welcome message (admins only)"),
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
@@ -3414,7 +3414,7 @@ async def welcome_set(
 
 @bot.tree.command(
     name="welcome_reset",
-    description="Restore the default multilingual welcome message (admins only)",
+    description=app_commands.locale_str("Restore the default multilingual welcome message (admins only)"),
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
@@ -3430,7 +3430,7 @@ async def welcome_reset(interaction: discord.Interaction):
 
 @bot.tree.command(
     name="welcome_status",
-    description="Show the current welcome message settings (admins only)",
+    description=app_commands.locale_str("Show the current welcome message settings (admins only)"),
 )
 @app_commands.guild_only()
 @app_commands.default_permissions(administrator=True)
