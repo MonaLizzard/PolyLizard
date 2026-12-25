@@ -1340,7 +1340,7 @@ class GameInviteView(discord.ui.View):
                 title=ui_text(interaction, "game_rps_title"),
                 description=(
                     f"<@{self.challenger_id}> vs <@{self.opponent_id}>\n\n"
-                    ui_text(interaction, "game_rps_instructions")
+                    + ui_text(interaction, "game_rps_instructions")
                 ),
                 color=0x5865F2,
             )
@@ -1434,7 +1434,6 @@ class GameLobbyView(discord.ui.View):
     def __init__(self, game_key: str):
         super().__init__(timeout=None)
         self.game_key = game_key
-        game_name = ui_text(None, "game_name_rps" if game_key == "rock_paper_scissors" else "game_name_ttt")
         button = discord.ui.Button(
             label="Invite a player",
             style=discord.ButtonStyle.success,
