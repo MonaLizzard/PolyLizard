@@ -1542,18 +1542,19 @@ class GeckoHuntView(discord.ui.View):
         gecko_label = GECKO_COLLECTION_TYPES.get(
             gecko_type, GECKO_COLLECTION_TYPES["normal"]
         )["name"]
-        caught_message = ui_text(interaction, "caught_gecko_message").format(
-            member=interaction.user.display_name, gecko=gecko_label, reward=reward
+        # Gecko Hunt catch announcements are intentionally English for every member.
+        caught_message = (
+            f"🎉 **{interaction.user.display_name}** caught the **{gecko_label}** "
+            f"and earned **+{reward} Catnip**! Balance: **{balance} Catnip** "
+            f"{catnip_plant_emojis(balance)}"
         )
         if gold_reward:
             caught_message += (
-                f"\n🪙 **+{gold_reward} {ui_text(interaction, 'gold_coin_reward')}** · "
-                f"{ui_text(interaction, 'gold_coins')}: **{gold_balance}**"
+                f"\n🪙 **+{gold_reward} Gold Coin** · Gold Coins: **{gold_balance}**"
             )
         await interaction.response.send_message(
-            f"{caught_message} {ui_text(interaction, 'balance_label')}: **{balance} Catnip** "
-            f"{catnip_plant_emojis(balance)}"
-            + (f"\n\n🏅 **{len(newly_unlocked)} {ui_text(interaction, 'achievement_unlocked')}**" if newly_unlocked else ""),
+            caught_message
+            + (f"\n\n🏅 **{len(newly_unlocked)} achievements unlocked**" if newly_unlocked else ""),
             allowed_mentions=discord.AllowedMentions.none(),
         )
         try:
