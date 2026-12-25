@@ -2688,12 +2688,12 @@ async def on_ready():
     global commands_synced
 
     if not commands_synced:
-        # Sync global commands, then copy them into this guild so owner tools
-        # are available there immediately instead of waiting for propagation.
-        await bot.tree.sync()
+        # Keep commands global only. Remove legacy guild-scoped copies that
+        # caused Discord to display the same slash commands twice.
         guild = discord.Object(id=ACTIVITY_GUILD_ID)
-        bot.tree.copy_global_to(guild=guild)
+        bot.tree.clear_commands(guild=guild)
         await bot.tree.sync(guild=guild)
+        await bot.tree.sync()
         commands_synced = True
 
     await ensure_game_channels()
