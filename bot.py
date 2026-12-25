@@ -1314,12 +1314,16 @@ class TicTacToeView(discord.ui.View):
 class GameInviteView(discord.ui.View):
     """Invitation controls; only the invited member can accept or decline."""
 
-    def __init__(self, game_key: str, challenger_id: int, opponent_id: int):
+    def __init__(self, game_key: str, challenger_id: int, opponent_id: int, locale_interaction=None):
         super().__init__(timeout=120)
         self.game_key = game_key
         self.challenger_id = challenger_id
         self.opponent_id = opponent_id
         self.message = None
+        if locale_interaction is not None:
+            for child in self.children:
+                if isinstance(child, discord.ui.Button):
+                    child.label = ui_text(locale_interaction, "accept" if child.emoji and str(child.emoji) == "✅" else "decline")
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.opponent_id:
@@ -1378,12 +1382,12 @@ class GameInviteView(discord.ui.View):
 class GamePlayerSelectView(discord.ui.View):
     """Ephemeral member picker opened from a game-channel lobby button."""
 
-    def __init__(self, game_key: str, challenger_id: int):
+    def __init__(self, game_key: str, challenger_id: int, locale_interaction=None):
         super().__init__(timeout=60)
         self.game_key = game_key
         self.challenger_id = challenger_id
         picker = discord.ui.UserSelect(
-            placeholder="Choose a member to invite",
+            placeholder=ui_text(locale_interaction, "choose_invitee") if locale_interaction is not None else "Choose a member to invite",
             min_values=1,
             max_values=1,
         )
@@ -1407,7 +1411,7 @@ class GamePlayerSelectView(discord.ui.View):
             else "Tic-Tac-Toe"
         )
         invitation = GameInviteView(
-            self.game_key, self.challenger_id, opponent.id
+            self.game_key, self.challenger_id, opponent.id, interaction
         )
         embed = discord.Embed(
             title=f"🎮 {game_name} invitation",
@@ -1453,8 +1457,8 @@ class GameLobbyView(discord.ui.View):
 
         async def callback(interaction: discord.Interaction):
             await interaction.response.send_message(
-                f"Choose who to invite to **{game_name}**:",
-                view=GamePlayerSelectView(self.game_key, interaction.user.id),
+1
+                view=GamePlayerSelectView(self.game_key, interaction.user.id, interaction),
                 ephemeral=True,
             )
 
