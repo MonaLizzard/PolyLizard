@@ -1494,7 +1494,7 @@ class GeckoHuntView(discord.ui.View):
         )
         if not points_added:
             await interaction.response.send_message(
-                "This gecko has already been caught!",
+                ui_text(interaction, "already_caught"),
                 ephemeral=True,
             )
             return
@@ -1521,8 +1521,8 @@ class GeckoHuntView(discord.ui.View):
         )["name"]
         await interaction.response.send_message(
             f"🎉 **{interaction.user.display_name}** caught the {gecko_label} and earned **+{reward} Catnip**! "
-            f"Balance: **{balance} Catnip** {catnip_plant_emojis(balance)}"
-            + (f"\n\n🏅 **{len(newly_unlocked)} achievement(s) unlocked!**" if newly_unlocked else ""),
+            f"{ui_text(interaction, 'balance_label')}: **{balance} Catnip** {catnip_plant_emojis(balance)}"
+            + (f"\n\n🏅 **{len(newly_unlocked)} {ui_text(interaction, 'achievement_unlocked')}**" if newly_unlocked else ""),
             allowed_mentions=discord.AllowedMentions.none(),
         )
         try:
@@ -1749,9 +1749,10 @@ async def daily_tasks(interaction: discord.Interaction):
     for key, task in DAILY_TASKS.items():
         completed = key in user_data
         mark = "✅" if completed else "⬜"
-        lines.append(f"{mark} **{task['label']}** — +{task['reward']} Catnip" + (" · completed" if completed else " · not completed"))
+        status = ui_text(interaction, "completed" if completed else "not_completed")
+        lines.append(f"{mark} **{task['label']}** — +{task['reward']} Catnip · {status}")
     await interaction.response.send_message(
-        "🎯 **Your daily Catnip tasks** (reset at 00:00 Moscow time)\n\n" + "\n".join(lines),
+        f"{ui_text(interaction, 'daily_tasks_title')} {ui_text(interaction, 'daily_reset')}\n\n" + "\n".join(lines),
         ephemeral=True,
     )
 
@@ -1765,7 +1766,7 @@ async def activity_points(interaction: discord.Interaction):
     guild_points = activity_points_data["points"].get(str(interaction.guild_id), {})
     total = int(guild_points.get(str(interaction.user.id), 0))
     await interaction.response.send_message(
-        f"🐾 Your Catnip balance: **{total}**. Earn Catnip by sharing photos, videos, and YouTube/Facebook links in the community media channels.",
+        f"{ui_text(interaction, 'your_catnip_balance')}: **{total}**. {ui_text(interaction, 'earn_catnip_hint')}",
         ephemeral=True,
     )
 
@@ -1785,14 +1786,14 @@ async def activity_history(interaction: discord.Interaction):
 
     if not entries:
         await interaction.response.send_message(
-            "📜 You don't have any recorded Catnip activity yet.",
+            ui_text(interaction, "no_activity"),
             ephemeral=True,
         )
         return
 
     reason_labels = {
-        "media_post": "Shared a photo, video, or YouTube/Facebook link",
-        "gecko_hunt": "Caught the gecko",
+        "media_post": ui_text(interaction, "media_reward"),
+        "gecko_hunt": ui_text(interaction, "gecko_caught"),
     }
     lines = []
     for item in entries[:10]:
@@ -1801,20 +1802,20 @@ async def activity_history(interaction: discord.Interaction):
             timestamp = int(float(item.get("timestamp", 0)))
         except (TypeError, ValueError, OverflowError):
             continue
-        reason = reason_labels.get(str(item.get("reason")), "Activity reward")
+        reason = reason_labels.get(str(item.get("reason")), ui_text(interaction, "activity_reward"))
         channel_id = item.get("source_channel_id")
         where = f" in <#{channel_id}>" if channel_id else ""
         lines.append(f"**+{amount} Catnip** — {reason}{where} · <t:{timestamp}:R>")
 
     if not lines:
         await interaction.response.send_message(
-            "📜 No valid Catnip history entries were found.",
+            ui_text(interaction, "no_valid_history"),
             ephemeral=True,
         )
         return
 
     await interaction.response.send_message(
-        "📜 **Your latest Catnip activity**\n\n" + "\n".join(lines),
+        f"{ui_text(interaction, 'latest_activity')}\n\n" + "\n".join(lines),
         ephemeral=True,
     )
 
