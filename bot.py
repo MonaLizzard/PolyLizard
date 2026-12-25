@@ -1957,14 +1957,14 @@ async def gecko_give(
     except discord.HTTPException:
         log.exception("Could not verify bot owner for /gecko_give")
         await interaction.response.send_message(
-            "⛔ Не удалось проверить владельца бота. Попробуй позже.",
+            ui_text(interaction, "owner_check_failed"),
             ephemeral=True,
         )
         return
 
     if interaction.user.id != owner_id:
         await interaction.response.send_message(
-            "⛔ Эта команда доступна только владельцу PolyLizard.",
+            ui_text(interaction, "owner_only"),
             ephemeral=True,
         )
         return
@@ -1977,7 +1977,7 @@ async def gecko_give(
     )
     if gecko_type is None:
         await interaction.response.send_message(
-            "⛔ Неизвестный вид геккона. Выбери вариант из подсказок команды.",
+            ui_text(interaction, "unknown_gecko_species"),
             ephemeral=True,
         )
         return
@@ -1992,10 +1992,12 @@ async def gecko_give(
     save_games_state()
 
     await interaction.response.send_message(
-        f"🎁 Выдано участнику {member.mention}: **{quantity} × {GECKO_COLLECTION_TYPES[gecko_type]['name']}**.\n"
-        f"Теперь в его коллекции этого вида: **{recipient_data['geckos'][gecko_type]}**.\n"
-        "Гекконы созданы дополнительно: запас владельца не меняется. "
-        "Поимки, кошачья мята и достижения за поимку не начисляются.",
+        ui_text(interaction, "gecko_gift_success").format(
+            member=member.mention,
+            quantity=quantity,
+            species=GECKO_COLLECTION_TYPES[gecko_type]["name"],
+            count=recipient_data["geckos"][gecko_type],
+        ),
         ephemeral=True,
         allowed_mentions=discord.AllowedMentions.none(),
     )
