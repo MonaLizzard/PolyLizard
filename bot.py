@@ -1828,7 +1828,7 @@ async def activity_history(interaction: discord.Interaction):
     description=app_commands.locale_str("View your personal Gecko collection and achievements"),
 )
 @app_commands.guild_only()
-@app_commands.describe(member="View another member's collection")
+@app_commands.describe(member=app_commands.locale_str("View another member's collection"))
 async def gecko_collection(interaction: discord.Interaction, member: discord.Member = None):
     target = member or interaction.user
     guild_data = games_state.get("gecko_collection", {}).get(str(interaction.guild_id), {})
@@ -1903,9 +1903,9 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
 )
 @app_commands.guild_only()
 @app_commands.describe(
-    member="Member who will receive the geckos",
-    species="Gecko species",
-    quantity="Number of geckos to create",
+    member=app_commands.locale_str("Member who will receive the geckos"),
+    species=app_commands.locale_str("Gecko species"),
+    quantity=app_commands.locale_str("Number of geckos to create"),
 )
 async def gecko_give(
     interaction: discord.Interaction,
@@ -2505,7 +2505,7 @@ async def start_gecko_hunt(gecko_type_override=None):
     description=app_commands.locale_str("Challenge a member to Tic-Tac-Toe"),
 )
 @app_commands.guild_only()
-@app_commands.describe(opponent="The member you want to challenge")
+@app_commands.describe(opponent=app_commands.locale_str("The member you want to challenge"))
 async def tic_tac_toe(interaction: discord.Interaction, opponent: discord.Member):
     channel_id = games_state.get("channels", {}).get("tic_tac_toe")
     if not channel_id or interaction.channel_id != int(channel_id):
@@ -3373,8 +3373,8 @@ async def process_message(message: discord.Message, is_edit=False):
     ]
 )
 @app_commands.describe(
-    message="Welcome text (up to 6000 characters); placeholders: {user}, {count}",
-    source_language="Language of the original text; leave empty for auto-detection",
+    message=app_commands.locale_str("Welcome text (up to 6000 characters); placeholders: {user}, {count}"),
+    source_language=app_commands.locale_str("Language of the original text; leave empty for auto-detection"),
 )
 async def welcome_set(
     interaction: discord.Interaction,
