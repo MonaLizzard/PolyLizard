@@ -370,3 +370,149 @@ UI_TEXT.update({
         "es":"🏆 Clasificación de Catnip — Top 10","pt":"🏆 Classificação de Catnip — Top 10"
     }
 })
+
+
+UI_TEXT.update({
+    "game_not_player": {
+        "en":"This match is only for the two invited players.","ru":"Эта игра доступна только двум приглашённым игрокам.",
+        "de":"Dieses Spiel ist nur für die beiden eingeladenen Spieler.","fr":"Cette partie est réservée aux deux joueurs invités.",
+        "it":"Questa partita è riservata ai due giocatori invitati.","nl":"Deze wedstrijd is alleen voor de twee uitgenodigde spelers.",
+        "es":"Esta partida es solo para los dos jugadores invitados.","pt":"Esta partida é apenas para os dois jogadores convidados."
+    },
+    "game_already_chosen": {
+        "en":"You have already made your choice.","ru":"Ты уже сделал свой выбор.",
+        "de":"Du hast deine Wahl bereits getroffen.","fr":"Tu as déjà fait ton choix.",
+        "it":"Hai già fatto la tua scelta.","nl":"Je hebt je keuze al gemaakt.",
+        "es":"Ya has hecho tu elección.","pt":"Você já fez sua escolha."
+    },
+    "game_choice_locked": {
+        "en":"Your choice is locked in: {choice}. Waiting for the other player.",
+        "ru":"Твой выбор принят: {choice}. Ожидаем второго игрока.",
+        "de":"Deine Wahl steht fest: {choice}. Wir warten auf den anderen Spieler.",
+        "fr":"Ton choix est enregistré : {choice}. En attente de l'autre joueur.",
+        "it":"La tua scelta è confermata: {choice}. In attesa dell'altro giocatore.",
+        "nl":"Je keuze staat vast: {choice}. Wachten op de andere speler.",
+        "es":"Tu elección está registrada: {choice}. Esperando al otro jugador.",
+        "pt":"Sua escolha foi registrada: {choice}. Aguardando o outro jogador."
+    },
+    "game_tie": {
+        "en":"🤝 It's a tie!","ru":"🤝 Ничья!","de":"🤝 Unentschieden!","fr":"🤝 Égalité !",
+        "it":"🤝 Pareggio!","nl":"🤝 Gelijkspel!","es":"🤝 ¡Empate!","pt":"🤝 Empate!"
+    },
+    "game_result_title": {
+        "en":"🪨 Rock, Paper, Scissors — Result","ru":"🪨 Камень, ножницы, бумага — результат",
+        "de":"🪨 Stein, Schere, Papier — Ergebnis","fr":"🪨 Pierre, feuille, ciseaux — résultat",
+        "it":"🪨 Sasso, carta, forbici — risultato","nl":"🪨 Steen, papier, schaar — resultaat",
+        "es":"🪨 Piedra, papel o tijera — resultado","pt":"🪨 Pedra, papel e tesoura — resultado"
+    },
+    "game_choices_complete": {
+        "en":"Both choices are in — the result is posted in the game channel!",
+        "ru":"Оба игрока сделали выбор — результат опубликован в игровом канале!",
+        "de":"Beide haben gewählt — das Ergebnis steht im Spielkanal!",
+        "fr":"Les deux joueurs ont choisi — le résultat est publié dans le salon de jeu !",
+        "it":"Entrambi hanno scelto: il risultato è nel canale di gioco!",
+        "nl":"Beide spelers hebben gekozen — de uitslag staat in het gamekanaal!",
+        "es":"Ambos han elegido: ¡el resultado está en el canal del juego!",
+        "pt":"Ambos escolheram — o resultado foi publicado no canal do jogo!"
+    },
+    "game_expired": {
+        "en":"⏰ This match expired.","ru":"⏰ Время игры истекло.","de":"⏰ Dieses Spiel ist abgelaufen.",
+        "fr":"⏰ Cette partie a expiré.","it":"⏰ La partita è scaduta.","nl":"⏰ Deze wedstrijd is verlopen.",
+        "es":"⏰ Esta partida ha caducado.","pt":"⏰ Esta partida expirou."
+    },
+    "game_ended": {
+        "en":"This match has ended.","ru":"Эта игра уже завершена.","de":"Dieses Spiel ist beendet.",
+        "fr":"Cette partie est terminée.","it":"Questa partita è terminata.","nl":"Deze wedstrijd is afgelopen.",
+        "es":"Esta partida ha terminado.","pt":"Esta partida terminou."
+    },
+    "game_not_turn": {
+        "en":"It's not your turn.","ru":"Сейчас не твой ход.","de":"Du bist noch nicht an der Reihe.",
+        "fr":"Ce n'est pas ton tour.","it":"Non è il tuo turno.","nl":"Je bent nog niet aan de beurt.",
+        "es":"No es tu turno.","pt":"Não é a sua vez."
+    },
+    "game_square_taken": {
+        "en":"That square is already occupied.","ru":"Эта клетка уже занята.","de":"Dieses Feld ist bereits belegt.",
+        "fr":"Cette case est déjà occupée.","it":"Questa casella è già occupata.","nl":"Dit vakje is al bezet.",
+        "es":"Esa casilla ya está ocupada.","pt":"Essa casa já está ocupada."
+    },
+    "game_draw": {
+        "en":"🤝 It's a draw!","ru":"🤝 Ничья!","de":"🤝 Unentschieden!","fr":"🤝 Match nul !",
+        "it":"🤝 Pareggio!","nl":"🤝 Gelijkspel!","es":"🤝 ¡Empate!","pt":"🤝 Empate!"
+    },
+    "game_current_turn": {
+        "en":"Current turn:","ru":"Сейчас ходит:","de":"Am Zug:","fr":"Au tour de :",
+        "it":"Turno di:","nl":"Aan de beurt:","es":"Turno de:","pt":"Vez de:"
+    },
+    "game_expired_rps": {
+        "en":"⏰ This Rock, Paper, Scissors match expired.","ru":"⏰ Время игры «Камень, ножницы, бумага» истекло.",
+        "de":"⏰ Dieses Stein-Schere-Papier-Spiel ist abgelaufen.","fr":"⏰ Cette partie de pierre-feuille-ciseaux a expiré.",
+        "it":"⏰ La partita a sasso-carta-forbici è scaduta.","nl":"⏰ Deze steen-papier-schaarwedstrijd is verlopen.",
+        "es":"⏰ Esta partida de piedra, papel o tijera ha caducado.","pt":"⏰ Esta partida de pedra, papel e tesoura expirou."
+    },
+    "game_invite_accepted": {
+        "en":"🎮 Invitation accepted — the game starts now!","ru":"🎮 Приглашение принято — игра начинается!",
+        "de":"🎮 Einladung angenommen — das Spiel beginnt jetzt!","fr":"🎮 Invitation acceptée — la partie commence !",
+        "it":"🎮 Invito accettato — la partita inizia!","nl":"🎮 Uitnodiging geaccepteerd — het spel begint nu!",
+        "es":"🎮 Invitación aceptada — ¡empieza el juego!","pt":"🎮 Convite aceito — o jogo começa agora!"
+    },
+    "game_invite_declined": {
+        "en":"The game invitation was declined.","ru":"Приглашение в игру отклонено.",
+        "de":"Die Spieleinladung wurde abgelehnt.","fr":"L'invitation au jeu a été refusée.",
+        "it":"L'invito al gioco è stato rifiutato.","nl":"De speluitnodiging is geweigerd.",
+        "es":"Se rechazó la invitación al juego.","pt":"O convite para o jogo foi recusado."
+    },
+    "game_invite_expired": {
+        "en":"⌛ This game invitation expired.","ru":"⌛ Срок действия приглашения истёк.",
+        "de":"⌛ Diese Spieleinladung ist abgelaufen.","fr":"⌛ Cette invitation a expiré.",
+        "it":"⌛ L'invito è scaduto.","nl":"⌛ Deze speluitnodiging is verlopen.",
+        "es":"⌛ Esta invitación ha caducado.","pt":"⌛ Este convite expirou."
+    },
+    "game_choose_human": {
+        "en":"Choose another human member.","ru":"Выбери другого участника, не бота и не себя.",
+        "de":"Wähle ein anderes menschliches Mitglied.","fr":"Choisis un autre membre humain.",
+        "it":"Scegli un altro membro umano.","nl":"Kies een ander menselijk lid.",
+        "es":"Elige a otro miembro humano.","pt":"Escolha outro membro humano."
+    },
+    "game_invitation_title": {
+        "en":"🎮 {game} invitation","ru":"🎮 Приглашение в игру «{game}»",
+        "de":"🎮 Einladung zu {game}","fr":"🎮 Invitation à {game}",
+        "it":"🎮 Invito a {game}","nl":"🎮 Uitnodiging voor {game}",
+        "es":"🎮 Invitación a {game}","pt":"🎮 Convite para {game}"
+    },
+    "game_invitation_body": {
+        "en":"<@{member}> invited you to play **{game}**.\n\nAccept or decline the invitation below.",
+        "ru":"Участник <@{member}> приглашает тебя сыграть в **{game}**.\n\nПрими или отклони приглашение кнопками ниже.",
+        "de":"<@{member}> hat dich zu **{game}** eingeladen.\n\nNimm die Einladung unten an oder lehne sie ab.",
+        "fr":"<@{member}> t'invite à jouer à **{game}**.\n\nAccepte ou refuse l'invitation ci-dessous.",
+        "it":"<@{member}> ti ha invitato a giocare a **{game}**.\n\nAccetta o rifiuta l'invito qui sotto.",
+        "nl":"<@{member}> heeft je uitgenodigd voor **{game}**.\n\nAccepteer of weiger de uitnodiging hieronder.",
+        "es":"<@{member}> te ha invitado a jugar a **{game}**.\n\nAcepta o rechaza la invitación abajo.",
+        "pt":"<@{member}> convidou você para jogar **{game}**.\n\nAceite ou recuse o convite abaixo."
+    },
+    "game_invitation_sent": {
+        "en":"Invitation sent to {member}.","ru":"Приглашение отправлено участнику {member}.",
+        "de":"Einladung gesendet an {member}.","fr":"Invitation envoyée à {member}.",
+        "it":"Invito inviato a {member}.","nl":"Uitnodiging verzonden naar {member}.",
+        "es":"Invitación enviada a {member}.","pt":"Convite enviado para {member}."
+    },
+    "game_rps_instructions": {
+        "en":"Both players: choose privately. Choices are revealed when both have selected. The match expires after 3 minutes.",
+        "ru":"Оба игрока выбирают тайно. Выборы откроются, когда оба сделают ход. Игра завершится через 3 минуты.",
+        "de":"Beide Spieler wählen geheim. Die Auswahl wird angezeigt, sobald beide gewählt haben. Das Spiel endet nach 3 Minuten.",
+        "fr":"Les deux joueurs choisissent en privé. Les choix sont révélés lorsque les deux ont choisi. La partie expire après 3 minutes.",
+        "it":"Entrambi scelgono in privato. Le scelte vengono mostrate quando entrambi hanno scelto. La partita scade dopo 3 minuti.",
+        "nl":"Beide spelers kiezen privé. De keuzes worden getoond zodra beiden hebben gekozen. De wedstrijd verloopt na 3 minuten.",
+        "es":"Ambos jugadores eligen en privado. Las elecciones se revelan cuando ambos hayan elegido. La partida caduca tras 3 minutos.",
+        "pt":"Ambos escolhem em privado. As escolhas são reveladas quando os dois tiverem escolhido. A partida expira após 3 minutos."
+    },
+    "game_ttt_instructions": {
+        "en":"Take turns selecting a square. X goes first. The match expires after 5 minutes.",
+        "ru":"По очереди выбирайте клетки. Первым ходит X. Игра завершится через 5 минут.",
+        "de":"Wählt abwechselnd ein Feld. X beginnt. Das Spiel endet nach 5 Minuten.",
+        "fr":"Choisissez une case à tour de rôle. X commence. La partie expire après 5 minutes.",
+        "it":"Scegliete una casella a turno. Inizia X. La partita scade dopo 5 minuti.",
+        "nl":"Kies om de beurt een vakje. X begint. De wedstrijd verloopt na 5 minuten.",
+        "es":"Seleccionen casillas por turnos. X empieza. La partida caduca tras 5 minutos.",
+        "pt":"Escolham casas alternadamente. X começa. A partida expira após 5 minutos."
+    },
+})
