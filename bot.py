@@ -1323,6 +1323,13 @@ class GameInviteView(discord.ui.View):
                 ui_text(interaction, "game_occupied_invite"), ephemeral=True
             )
             return False
+        self.locale_interaction = interaction
+        for child in self.children:
+            if isinstance(child, discord.ui.Button):
+                child.label = ui_text(
+                    interaction,
+                    "accept" if child.emoji and str(child.emoji) == "✅" else "decline",
+                )
         return True
 
     @discord.ui.button(label="Accept", style=discord.ButtonStyle.success, emoji="✅")
@@ -1436,8 +1443,12 @@ class GameLobbyView(discord.ui.View):
         )
 
         async def callback(interaction: discord.Interaction):
+            localized_game_name = ui_text(
+                interaction,
+                "game_name_rps" if self.game_key == "rock_paper_scissors" else "game_name_ttt",
+            )
             await interaction.response.send_message(
-                content=f"{ui_text(interaction, 'choose_player')} **{game_name}**:",
+                content=f"{ui_text(interaction, 'choose_player')} **{localized_game_name}**:",
                 view=GamePlayerSelectView(self.game_key, interaction.user.id, interaction),
                 ephemeral=True,
             )
