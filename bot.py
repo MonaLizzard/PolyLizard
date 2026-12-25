@@ -1123,8 +1123,9 @@ class RockPaperScissorsView(discord.ui.View):
         "scissors": ("✂️", "Scissors"),
     }
 
-    def __init__(self, challenger_id: int, opponent_id: int):
+    def __init__(self, challenger_id: int, opponent_id: int, locale_interaction=None):
         super().__init__(timeout=180)
+        self.locale_interaction = locale_interaction
         self.player_ids = {challenger_id, opponent_id}
         self.choices = {}
         self.message = None
@@ -1134,12 +1135,12 @@ class RockPaperScissorsView(discord.ui.View):
     async def submit_choice(self, interaction: discord.Interaction, choice: str):
         if interaction.user.id not in self.player_ids:
             await interaction.response.send_message(
-                "This match is only for the two invited players.", ephemeral=True
+                ui_text(interaction, "game_not_player"), ephemeral=True
             )
             return
         if interaction.user.id in self.choices:
             await interaction.response.send_message(
-                "You have already made your choice.", ephemeral=True
+                ui_text(interaction, "game_already_chosen"), ephemeral=True
             )
             return
 
@@ -1147,7 +1148,7 @@ class RockPaperScissorsView(discord.ui.View):
         emoji, label = self.CHOICES[choice]
         if len(self.choices) < 2:
             await interaction.response.send_message(
-                f"Your choice is locked in: {emoji} **{label}**. Waiting for the other player.",
+                ui_text(interaction, "game_choice_locked").format(choice=f"{emoji} **{label}**"),
                 ephemeral=True,
             )
             return
@@ -1158,14 +1159,14 @@ class RockPaperScissorsView(discord.ui.View):
         first_label = f"{self.CHOICES[first][0]} {self.CHOICES[first][1]}"
         second_label = f"{self.CHOICES[second][0]} {self.CHOICES[second][1]}"
         if outcome == "tie":
-            result = "🤝 It's a tie!"
+            result = ui_text(self.locale_interaction, "game_tie") if self.locale_interaction else "🤝 It's a tie!"
         elif outcome == "first":
             result = f"🏆 <@{self.challenger_id}> wins!"
         else:
             result = f"🏆 <@{self.opponent_id}> wins!"
 
         embed = discord.Embed(
-            title="🪨 Rock, Paper, Scissors — Result",
+            title=ui_text(self.locale_interaction, "game_result_title") if self.locale_interaction else "🪨 Rock, Paper, Scissors — Result",
             description=(
                 f"<@{self.challenger_id}>: **{first_label}**\n"
                 f"<@{self.opponent_id}>: **{second_label}**\n\n"
@@ -1176,7 +1177,7 @@ class RockPaperScissorsView(discord.ui.View):
         for child in self.children:
             child.disabled = True
         await interaction.response.send_message(
-            "Both choices are in — the result is posted in the game channel!",
+            ui_text(interaction, "game_choices_complete"),
             ephemeral=True,
         )
         if self.message is not None:
@@ -1201,7 +1202,7 @@ class RockPaperScissorsView(discord.ui.View):
         if self.message is not None:
             try:
                 await self.message.edit(
-                    content="⏰ This Rock, Paper, Scissors match expired.", view=None
+                    content=ui_text(self.locale_interaction, "game_expired_rps") if self.locale_interaction else "⏰ This Rock, Paper, Scissors match expired.", view=None
                 )
             except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                 log.warning("Could not close expired Rock, Paper, Scissors match")
@@ -1210,8 +1211,9 @@ class RockPaperScissorsView(discord.ui.View):
 class TicTacToeView(discord.ui.View):
     """Interactive 3x3 Tic-Tac-Toe match for two invited members."""
 
-    def __init__(self, challenger_id: int, opponent_id: int):
+    def __init__(self, challenger_id: int, opponent_id: int, locale_interaction=None):
         super().__init__(timeout=300)
+        self.locale_interaction = locale_interaction
         self.players = {"X": challenger_id, "O": opponent_id}
         self.board = [None] * 9
         self.turn = "X"
@@ -1236,12 +1238,12 @@ class TicTacToeView(discord.ui.View):
         if status == "win":
             description = f"🏆 <@{self.players['X' if self.turn == 'X' else 'O']}> wins!"
         elif status == "draw":
-            description = "🤝 It's a draw!"
+            description = ui_text(self.locale_interaction, "game_draw") if self.locale_interaction else "🤝 It's a draw!"
         elif status == "expired":
-            description = "⏰ This match expired."
+            description = ui_text(self.locale_interaction, "game_expired") if self.locale_interaction else "⏰ This match expired."
         else:
             description = (
-                f"Current turn: <@{self.players[self.turn]}> "
+                f"{ui_text(self.locale_interaction, 'game_current_turn') if self.locale_interaction else 'Current turn:'} <@{self.players[self.turn]}> "
                 f"(**{self.turn}**)"
             )
         return discord.Embed(
@@ -1255,18 +1257,18 @@ class TicTacToeView(discord.ui.View):
 
     async def play(self, interaction: discord.Interaction, index: int):
         if self.finished:
-            await interaction.response.send_message("This match has ended.", ephemeral=True)
+            await interaction.response.send_message(ui_text(interaction, "game_ended"), ephemeral=True)
             return
         expected_player = self.players[self.turn]
         if interaction.user.id != expected_player:
             if interaction.user.id not in self.players.values():
-                message = "This match is only for the two invited players."
+                message = ui_text(interaction, "game_not_player")
             else:
-                message = "It's not your turn."
+                message = ui_text(interaction, "game_not_turn")
             await interaction.response.send_message(message, ephemeral=True)
             return
         if self.board[index] is not None:
-            await interaction.response.send_message("That square is already occupied.", ephemeral=True)
+            await interaction.response.send_message(ui_text(interaction, "game_square_taken"), ephemeral=True)
             return
 
         symbol = self.turn
@@ -1336,26 +1338,24 @@ class GameInviteView(discord.ui.View):
     @discord.ui.button(label="Accept", style=discord.ButtonStyle.success, emoji="✅")
     async def accept(self, interaction: discord.Interaction, button: discord.ui.Button):
         if self.game_key == "rock_paper_scissors":
-            view = RockPaperScissorsView(self.challenger_id, self.opponent_id)
+            view = RockPaperScissorsView(self.challenger_id, self.opponent_id, interaction)
             embed = discord.Embed(
                 title="🪨 Rock, Paper, Scissors!",
                 description=(
                     f"<@{self.challenger_id}> vs <@{self.opponent_id}>\n\n"
-                    "Both players: choose privately. Choices are revealed when both have selected. "
-                    "The match expires after 3 minutes."
+                    ui_text(interaction, "game_rps_instructions")
                 ),
                 color=0x5865F2,
             )
         else:
-            view = TicTacToeView(self.challenger_id, self.opponent_id)
+            view = TicTacToeView(self.challenger_id, self.opponent_id, interaction)
             embed = view.make_embed()
             embed.title = "❎ Tic-Tac-Toe — New match"
             embed.description += (
-                "\n\nTake turns selecting a square. X goes first. "
-                "The match expires after 5 minutes."
+                "\n\n" + ui_text(interaction, "game_ttt_instructions")
             )
         await interaction.response.edit_message(
-            content="🎮 Invitation accepted — the game starts now!",
+            content=ui_text(interaction, "game_invite_accepted"),
             embed=embed,
             view=view,
         )
@@ -1365,7 +1365,7 @@ class GameInviteView(discord.ui.View):
     @discord.ui.button(label="Decline", style=discord.ButtonStyle.secondary, emoji="✖️")
     async def decline(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.edit_message(
-            content="The game invitation was declined.", embed=None, view=None
+            content=ui_text(interaction, "game_invite_declined"), embed=None, view=None
         )
         self.stop()
 
@@ -1373,7 +1373,7 @@ class GameInviteView(discord.ui.View):
         if self.message is not None:
             try:
                 await self.message.edit(
-                    content="⌛ This game invitation expired.", embed=None, view=None
+                    content=ui_text(self.locale_interaction, "game_invite_expired") if self.locale_interaction else "⌛ This game invitation expired.", embed=None, view=None
                 )
             except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                 log.warning("Could not close expired game invitation")
@@ -1401,7 +1401,7 @@ class GamePlayerSelectView(discord.ui.View):
         opponent = picker.values[0]
         if opponent.bot or opponent.id == self.challenger_id:
             await interaction.response.send_message(
-                "Choose another human member.", ephemeral=True
+                ui_text(interaction, "game_choose_human"), ephemeral=True
             )
             return
 
@@ -1414,16 +1414,14 @@ class GamePlayerSelectView(discord.ui.View):
             self.game_key, self.challenger_id, opponent.id, interaction
         )
         embed = discord.Embed(
-            title=f"🎮 {game_name} invitation",
+            title=ui_text(interaction, "game_invitation_title").format(game=game_name),
             description=(
-                f"<@{self.challenger_id}> invited you to play "
-                f"**{game_name}**.\n\n"
-                "Accept or decline the invitation below."
+                ui_text(interaction, "game_invitation_body").format(member=self.challenger_id, game=game_name)
             ),
             color=0x5865F2,
         )
         await interaction.response.send_message(
-            f"Invitation sent to {opponent.mention}.", ephemeral=True
+            ui_text(interaction, "game_invitation_sent").format(member=opponent.mention), ephemeral=True
         )
         if isinstance(interaction.channel, discord.TextChannel):
             invitation.message = await interaction.channel.send(
