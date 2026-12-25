@@ -970,39 +970,22 @@ class CatnipCenterView(discord.ui.View):
         return mode, page, category
 
     @staticmethod
-    def labels():
+    def labels(interaction):
+        keys = (
+            "first_catch", "collector_10", "hunter_50", "master_100",
+            "count_250", "count_500", "count_1000", "collection_5",
+            "collection_10", "rare_collector", "epic_collector",
+            "legendary_collector", "full_set", "perfect_collection",
+            "santa_caught", "crazy_caught", "lucky_discovered",
+            "dragon_discovered", "ghost_discovered", "vampire_discovered",
+            "prehistoric_discovered", "gentleman_discovered",
+            "rainbow_discovered", "quick_catch", "night_hunter",
+            "early_bird", "dedicated_7_days", "veteran_30_days",
+            "mystery_hunter", "super_lucky", "dragon_master",
+        )
         return {
-            "first_catch":"🥇 First Catch — first gecko",
-            "collector_10":"📦 Collector — 10 catches",
-            "hunter_50":"🏹 Gecko Hunter — 50 catches",
-            "master_100":"👑 Gecko Master — 100 catches",
-            "count_250":"🦎 Gecko Addict — 250 catches",
-            "count_500":"👑 Legendary Hunter — 500 catches",
-            "count_1000":"💯 Gecko Legend — 1,000 catches",
-            "collection_5":"🧩 First Collection — 5 species",
-            "collection_10":"🌿 Nature Lover — 10 species",
-            "rare_collector":"💎 Rare Collector — 5 rare species",
-            "epic_collector":"🔥 Epic Collector — 5 epic species",
-            "legendary_collector":"🌟 Legendary Collector — 3 legendary species",
-            "full_set":f"🏆 Complete Collection — all {len(GECKO_COLLECTION_TYPES)} species",
-            "perfect_collection":"🏅 Perfect Collection — every species caught 3 times",
-            "santa_caught":"🎅 Christmas Miracle — caught Santa Gecko",
-            "crazy_caught":"🤪 Unexpected Encounter — caught Crazy Gecko",
-            "lucky_discovered":"🍀 Lucky Day — caught Lucky Gecko",
-            "dragon_discovered":"🐉 Dragon Tamer — caught Dragon Gecko",
-            "ghost_discovered":"👻 Ghostbuster — caught Ghost Gecko",
-            "vampire_discovered":"🧛 Night Stalker — caught Vampire Gecko",
-            "prehistoric_discovered":"🦖 Prehistoric Hunter — caught Prehistoric Gecko",
-            "gentleman_discovered":"🎩 Distinguished Hunter — caught Gentleman Gecko",
-            "rainbow_discovered":"🌈 Rainbow Catcher — caught Rainbow Gecko",
-            "quick_catch":"⚡ Quick Catch — caught within the first minute",
-            "night_hunter":"🌙 Night Hunter — caught between 22:00 and 05:00 Moscow time",
-            "early_bird":"🌅 Early Bird — caught between 05:00 and 09:00 Moscow time",
-            "dedicated_7_days":"📅 Dedicated Hunter — 7 days in a row",
-            "veteran_30_days":"🗓️ Veteran — 30 different days",
-            "mystery_hunter":"🕵️ Mystery Hunter — 5 rare geckos",
-            "super_lucky":"🍀 Super Lucky — 5 Lucky Geckos",
-            "dragon_master":"🐲 Dragon Master — 10 Dragon Geckos",
+            key: ui_text(interaction, f"achievement_{key}")
+            for key in keys
         }
 
     @classmethod
@@ -1049,7 +1032,7 @@ class CatnipCenterView(discord.ui.View):
                 embed.description += "\n\n" + tr("collection_empty")
         elif mode == "achievements":
             data = games_state.get("gecko_collection", {}).get(guild_id, {}).get(user_id, {})
-            labels = cls.labels()
+            labels = cls.labels(interaction)
             unlocked = [label for key,label in labels.items() if key in set(data.get("achievements", []))]
             pages = [unlocked[i:i+10] for i in range(0,len(unlocked),10)] or [[]]
             page = min(page,len(pages)-1)
@@ -1863,39 +1846,7 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
             inline=True,
         )
 
-    achievement_labels = {
-        "first_catch": "🥇 First Catch — first gecko",
-        "collector_10": "📦 Collector — 10 catches",
-        "hunter_50": "🏹 Gecko Hunter — 50 catches",
-        "master_100": "👑 Gecko Master — 100 catches",
-        "count_250": "🦎 Gecko Addict — 250 catches",
-        "count_500": "👑 Legendary Hunter — 500 catches",
-        "count_1000": "💯 Gecko Legend — 1,000 catches",
-        "collection_5": "🧩 First Collection — 5 different species",
-        "collection_10": "🌿 Nature Lover — 10 different species",
-        "rare_collector": "💎 Rare Collector — 5 different rare species",
-        "epic_collector": "🔥 Epic Collector — 5 different epic species",
-        "legendary_collector": "🌟 Legendary Collector — 3 different legendary species",
-        "full_set": f"🏆 Complete Collection — all {len(GECKO_COLLECTION_TYPES)} types",
-        "perfect_collection": "🏅 Perfect Collection — every species caught 3 times",
-        "santa_caught": "🎅 Christmas Miracle — caught Santa Gecko",
-        "crazy_caught": "🤪 Unexpected Encounter — caught Crazy Gecko",
-        "lucky_discovered": "🍀 Lucky Day — caught Lucky Gecko",
-        "dragon_discovered": "🐉 Dragon Tamer — caught Dragon Gecko",
-        "ghost_discovered": "👻 Ghostbuster — caught Ghost Gecko",
-        "vampire_discovered": "🧛 Night Stalker — caught Vampire Gecko",
-        "prehistoric_discovered": "🦖 Prehistoric Hunter — caught Prehistoric Gecko",
-        "gentleman_discovered": "🎩 Distinguished Hunter — caught Gentleman Gecko",
-        "rainbow_discovered": "🌈 Rainbow Catcher — caught Rainbow Gecko",
-        "quick_catch": "⚡ Quick Catch — caught within the first minute",
-        "night_hunter": "🌙 Night Hunter — caught between 22:00 and 05:00 Moscow time",
-        "early_bird": "🌅 Early Bird — caught between 05:00 and 09:00 Moscow time",
-        "dedicated_7_days": "📅 Dedicated Hunter — caught geckos 7 days in a row",
-        "veteran_30_days": "🗓️ Veteran — caught geckos on 30 different days",
-        "mystery_hunter": "🕵️ Mystery Hunter — caught 5 rare geckos in total",
-        "super_lucky": "🍀 Super Lucky — caught Lucky Gecko 5 times",
-        "dragon_master": "🐲 Dragon Master — caught Dragon Gecko 10 times",
-    }
+    achievement_labels = CatnipCenterView.labels(interaction)
     unlocked_keys = set(data.get("achievements", []))
     unlocked_lines = [
         label for key, label in achievement_labels.items()
