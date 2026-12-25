@@ -805,3 +805,53 @@ COMMAND_DESCRIPTIONS.update({
         "pt":"Mostrar as configurações atuais da mensagem de boas-vindas (somente administradores)"
     }
 })
+
+
+COMMAND_DESCRIPTIONS.update({
+    "View another member's collection": {
+        "ru":"Посмотреть коллекцию другого участника","de":"Die Sammlung eines anderen Mitglieds ansehen",
+        "fr":"Voir la collection d'un autre membre","it":"Visualizza la collezione di un altro membro",
+        "nl":"De verzameling van een ander lid bekijken","es":"Ver la colección de otro miembro",
+        "pt":"Ver a coleção de outro membro"
+    },
+    "Member who will receive the geckos": {
+        "ru":"Участник, который получит гекконов","de":"Mitglied, das die Geckos erhält",
+        "fr":"Membre qui recevra les geckos","it":"Membro che riceverà i gechi",
+        "nl":"Lid dat de gekko's ontvangt","es":"Miembro que recibirá los geckos",
+        "pt":"Membro que receberá as lagartixas"
+    },
+    "Gecko species": {
+        "ru":"Вид геккона","de":"Gecko-Art","fr":"Espèce de gecko","it":"Specie di geco",
+        "nl":"Geckosoort","es":"Especie de gecko","pt":"Espécie de lagartixa"
+    },
+    "Number of geckos to create": {
+        "ru":"Количество гекконов для выдачи","de":"Anzahl der zu erstellenden Geckos",
+        "fr":"Nombre de geckos à créer","it":"Numero di gechi da creare",
+        "nl":"Aantal gekko's om aan te maken","es":"Número de geckos que se crearán",
+        "pt":"Número de lagartixas a criar"
+    },
+    "The member you want to challenge": {
+        "ru":"Участник, которого ты хочешь вызвать","de":"Das Mitglied, das du herausfordern möchtest",
+        "fr":"Le membre que tu souhaites défier","it":"Il membro che vuoi sfidare",
+        "nl":"Het lid dat je wilt uitdagen","es":"El miembro al que quieres desafiar",
+        "pt":"O membro que você deseja desafiar"
+    },
+    "Welcome text (up to 6000 characters); placeholders: {user}, {count}": {
+        "ru":"Текст приветствия (до 6000 символов); переменные: {user}, {count}",
+        "de":"Willkommenstext (bis zu 6000 Zeichen); Platzhalter: {user}, {count}",
+        "fr":"Texte de bienvenue (jusqu'à 6000 caractères) ; variables : {user}, {count}",
+        "it":"Testo di benvenuto (fino a 6000 caratteri); segnaposto: {user}, {count}",
+        "nl":"Welkomsttekst (maximaal 6000 tekens); placeholders: {user}, {count}",
+        "es":"Texto de bienvenida (hasta 6000 caracteres); marcadores: {user}, {count}",
+        "pt":"Texto de boas-vindas (até 6000 caracteres); marcadores: {user}, {count}"
+    },
+    "Language of the original text; leave empty for auto-detection": {
+        "ru":"Язык исходного текста; оставь пустым для автоопределения",
+        "de":"Sprache des Originaltexts; leer lassen für automatische Erkennung",
+        "fr":"Langue du texte original ; laisser vide pour la détection automatique",
+        "it":"Lingua del testo originale; lascia vuoto per il rilevamento automatico",
+        "nl":"Taal van de oorspronkelijke tekst; leeg laten voor automatische detectie",
+        "es":"Idioma del texto original; dejar vacío para detección automática",
+        "pt":"Idioma do texto original; deixe vazio para detecção automática"
+    }
+})
