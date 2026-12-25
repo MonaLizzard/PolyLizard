@@ -286,85 +286,15 @@ GECKO_NEW_TYPE_KEYS = tuple(
     and key not in GECKO_UNIQUE_TYPE_KEYS
 )
 
-GECKO_EVOLUTION_FORMS = {
-    "normal": ("Emerald Gecko", "Nature Guardian"),
-    "big": ("Colossal Gecko", "Titan Gecko"),
-    "crazy": ("Mad Gecko", "Chaos Gecko"),
-    "santa": ("Winter Santa", "Christmas Guardian"),
-    "crystal": ("Diamond Gecko", "Crystal Emperor"),
-    "golden": ("Golden King", "Midas Gecko"),
-    "ghost": ("Phantom Gecko", "Spirit Guardian"),
-    "fire": ("Flame Gecko", "Inferno Dragon"),
-    "forest": ("Ancient Forest Gecko", "Forest Guardian"),
-    "magic": ("Enchanted Gecko", "Arcane Master"),
-    "ice": ("Frost Gecko", "Eternal Frost"),
-    "pirate": ("Captain Gecko", "Pirate Legend"),
-    "cosmic": ("Nebula Gecko", "Cosmic Overlord"),
-    "rainbow": ("Prism Gecko", "Rainbow Phoenix"),
-    "vampire": ("Vampire Lord", "Lord of Darkness"),
-    "wizard": ("Archwizard Gecko", "Supreme Sorcerer"),
-    "ninja": ("Shadow Ninja", "Shadow Master"),
-    "robot": ("Cyber Gecko", "Cyber Overlord"),
-    "dragon": ("Elder Dragon", "Dragon Emperor"),
-    "lucky": ("Fortune Gecko", "Luck Deity"),
-    "bee": ("Honey Guardian", "Queen Bee Gecko"),
-    "pumpkin": ("Pumpkin Knight", "Pumpkin King"),
-    "sea": ("Ocean Guardian", "Poseidon Gecko"),
-    "royal": ("Royal Monarch", "Imperial Gecko"),
-    "prehistoric": ("Ancient Gecko", "Jurassic Titan"),
-    "mushroom": ("Mushroom Guardian", "Mycelium Lord"),
-    "gentleman": ("Aristocrat Gecko", "Grand Duke Gecko"),
-    "night": ("Night Stalker", "Eclipse Gecko"),
-    "skeleton": ("Bone Guardian", "Lich Gecko"),
-    "bat": ("Batwing Gecko", "Nocturnal Guardian"),
-    "white": ("Snowfall Gecko", "Winter Spirit"),
-    "fluffy": ("Fluffball Gecko", "Cloud Guardian"),
-    "pink": ("Rose Gecko", "Blossom Guardian"),
-    "polar_star": ("Aurora Gecko", "Northern Light Guardian"),
-    "shadow_lord": ("Shadow Emperor", "Eternal Night"),
-    "cosmic_wanderer": ("Nebula Wanderer", "Universe Guardian"),
-    "punk": ("Rebel Gecko", "Punk Legend"),
-    "love": ("Cupid Gecko", "Heart Guardian"),
-    "black": ("Obsidian Gecko", "Midnight Guardian"),
-    "phoenix": ("Flame Phoenix", "Eternal Phoenix"),
-    "detective": ("Master Detective", "Legendary Detective"),
-}
-
-
-def ensure_gecko_evolution_inventory(user_data):
-    """Create persistent stage inventory without losing legacy collection counts."""
-    inventory = user_data.get("evolution_inventory")
-    if not isinstance(inventory, dict):
-        inventory = {}
-        user_data["evolution_inventory"] = inventory
-    if not user_data.get("evolution_inventory_initialized"):
-        for gecko_type, count in user_data.get("geckos", {}).items():
-            if gecko_type in GECKO_COLLECTION_TYPES:
-                inventory[gecko_type] = {"1": max(0, int(count)), "2": 0, "3": 0}
-        user_data["evolution_inventory_initialized"] = True
-    for gecko_type in GECKO_COLLECTION_TYPES:
-        stages = inventory.setdefault(gecko_type, {})
-        for stage in ("1", "2", "3"):
-            try:
-                stages[stage] = max(0, int(stages.get(stage, 0)))
-            except (TypeError, ValueError):
-                stages[stage] = 0
-    return inventory
-
-
-
-
 def record_gecko_collection_catch(guild_id, user_id, gecko_type, caught_at, started_at=None):
     guild_data = games_state["gecko_collection"].setdefault(str(guild_id), {})
     user_data = guild_data.setdefault(str(user_id), {
         "total": 0, "geckos": {}, "first_caught_at": caught_at,
     })
     previous_achievements = set(user_data.get("achievements", []))
-    inventory = ensure_gecko_evolution_inventory(user_data)
     user_data["total"] = int(user_data.get("total", 0)) + 1
     user_data.setdefault("geckos", {})
     user_data["geckos"][gecko_type] = int(user_data["geckos"].get(gecko_type, 0)) + 1
-    inventory[gecko_type]["1"] = int(inventory[gecko_type].get("1", 0)) + 1
     if gecko_type in GECKO_UNIQUE_TYPE_KEYS:
         unique_caught = games_state.setdefault("unique_geckos_caught", [])
         if gecko_type not in unique_caught:
@@ -1052,11 +982,6 @@ class CatnipCenterView(discord.ui.View):
             "mystery_hunter":"🕵️ Mystery Hunter — 5 rare geckos",
             "super_lucky":"🍀 Super Lucky — 5 Lucky Geckos",
             "dragon_master":"🐲 Dragon Master — 10 Dragon Geckos",
-            "first_evolution":"🧬 First Evolution — first evolution",
-            "evolution_fan":"✨ Evolution Fan — 10 evolutions",
-            "evolution_master":"👑 Evolution Master — first Stage III",
-            "perfect_evolution":"🏆 Perfect Evolution — Stage III of 5 species",
-            "evolution_legend":"🌟 Evolution Legend — Stage III of 10 species",
         }
 
     @classmethod
@@ -1087,9 +1012,8 @@ class CatnipCenterView(discord.ui.View):
         elif mode == "collection":
             data = games_state.get("gecko_collection", {}).get(guild_id, {}).get(user_id, {})
             counts = data.get("geckos", {})
-            inventory = ensure_gecko_evolution_inventory(data)
             caught = [(k,v,int(counts.get(k,0))) for k,v in GECKO_COLLECTION_TYPES.items()
-                      if int(counts.get(k,0)) > 0 or any(int(inventory[k][st]) > 0 for st in ("1","2","3"))]
+                      if int(counts.get(k,0)) > 0]
             pages = [caught[i:i+6] for i in range(0,len(caught),6)] or [[]]
             page = min(page, len(pages)-1)
             embed.title = "🦎 Gecko Collection"
@@ -1097,9 +1021,7 @@ class CatnipCenterView(discord.ui.View):
             if pages[page]:
                 for key, details, count in pages[page]:
                     embed.add_field(name=f"{details['emoji']} {details['name']} · {details['rarity']}",
-                        value=(f"Поймано: **{count}**\nI · {details['name']}: **{inventory[key]['1']}**\n"
-                               f"II · {GECKO_EVOLUTION_FORMS[key][0]}: **{inventory[key]['2']}**\n"
-                               f"III · {GECKO_EVOLUTION_FORMS[key][1]}: **{inventory[key]['3']}**\n"
+                        value=(f"В коллекции: **{count}**\n"
                                f"Награда за поимку: +{details['reward']} Catnip"), inline=True)
             else:
                 embed.description += "\n\nКоллекция пока пуста. Отправляйся на охоту!"
@@ -1882,17 +1804,13 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
     guild_data = games_state.get("gecko_collection", {}).get(str(interaction.guild_id), {})
     data = guild_data.get(str(target.id), {})
     counts = data.get("geckos", {})
-    inventory = ensure_gecko_evolution_inventory(data)
     save_games_state()
     total = int(data.get("total", 0))
 
     caught_geckos = [
         (gecko_type, details, int(counts.get(gecko_type, 0)))
         for gecko_type, details in GECKO_COLLECTION_TYPES.items()
-        if (
-            int(counts.get(gecko_type, 0)) > 0
-            or any(int(inventory[gecko_type][stage]) > 0 for stage in ("1", "2", "3"))
-        )
+        if int(counts.get(gecko_type, 0)) > 0
     ]
     if not caught_geckos:
         await interaction.response.send_message(
@@ -1915,10 +1833,7 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
         embeds[page_index].add_field(
             name=f"{details['emoji']} {details['name']} · {details['rarity']}",
             value=(
-                f"**{count} caught in total**\n"
-                f"I · {details['name']}: **{inventory[gecko_type]['1']}**\n"
-                f"II · {GECKO_EVOLUTION_FORMS[gecko_type][0]}: **{inventory[gecko_type]['2']}**\n"
-                f"III · {GECKO_EVOLUTION_FORMS[gecko_type][1]}: **{inventory[gecko_type]['3']}**\n"
+                f"**{count} in collection**\n"
                 f"Catnip reward per catch: +{details['reward']}"
             ),
             inline=True,
@@ -1956,11 +1871,6 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
         "mystery_hunter": "🕵️ Mystery Hunter — caught 5 rare geckos in total",
         "super_lucky": "🍀 Super Lucky — caught Lucky Gecko 5 times",
         "dragon_master": "🐲 Dragon Master — caught Dragon Gecko 10 times",
-        "first_evolution": "🧬 First Evolution — evolved your first gecko",
-        "evolution_fan": "✨ Evolution Fan — performed 10 evolutions",
-        "evolution_master": "👑 Evolution Master — obtained your first Stage III gecko",
-        "perfect_evolution": "🏆 Perfect Evolution — obtained Stage III forms of 5 species",
-        "evolution_legend": "🌟 Evolution Legend — obtained Stage III forms of 10 species",
     }
     unlocked_keys = set(data.get("achievements", []))
     unlocked_lines = [
@@ -1997,21 +1907,12 @@ async def gecko_collection(interaction: discord.Interaction, member: discord.Mem
 @app_commands.describe(
     member="Member who will receive the geckos",
     species="Gecko species",
-    stage="Gecko evolution stage",
     quantity="Number of geckos to create",
-)
-@app_commands.choices(
-    stage=[
-        app_commands.Choice(name="I — Original", value=1),
-        app_commands.Choice(name="II — Improved", value=2),
-        app_commands.Choice(name="III — Perfect", value=3),
-    ],
 )
 async def gecko_give(
     interaction: discord.Interaction,
     member: discord.Member,
     species: str,
-    stage: app_commands.Choice[int],
     quantity: app_commands.Range[int, 1, 100] = 1,
 ):
     try:
@@ -2047,25 +1948,19 @@ async def gecko_give(
             ephemeral=True,
         )
         return
-    stage_key = str(stage.value)
     guild_data = games_state.setdefault("gecko_collection", {}).setdefault(
         str(interaction.guild_id), {}
     )
     recipient_data = guild_data.setdefault(
         str(member.id), {"total": 0, "geckos": {}, "achievements": []}
     )
-    inventory = ensure_gecko_evolution_inventory(recipient_data)
-    inventory[gecko_type][stage_key] += int(quantity)
+    recipient_data.setdefault("geckos", {})
+    recipient_data["geckos"][gecko_type] = int(recipient_data["geckos"].get(gecko_type, 0)) + int(quantity)
     save_games_state()
 
-    stage_names = {
-        1: GECKO_COLLECTION_TYPES[gecko_type]["name"],
-        2: GECKO_EVOLUTION_FORMS[gecko_type][0],
-        3: GECKO_EVOLUTION_FORMS[gecko_type][1],
-    }
     await interaction.response.send_message(
-        f"🎁 Выдано участнику {member.mention}: **{quantity} × {stage_names[stage.value]}**.\\n"
-        f"Теперь в его запасе этой формы: **{inventory[gecko_type][stage_key]}**.\\n"
+        f"🎁 Выдано участнику {member.mention}: **{quantity} × {GECKO_COLLECTION_TYPES[gecko_type]['name']}**.\\n"
+        f"Теперь в его коллекции этого вида: **{recipient_data['geckos'][gecko_type]}**.\\n"
         "Гекконы созданы дополнительно: запас владельца не меняется. "
         "Поимки, кошачья мята и достижения за поимку не начисляются.",
         ephemeral=True,
@@ -2087,123 +1982,6 @@ async def gecko_give_species_autocomplete(
     return matches[:25]
 
 
-@bot.tree.command(
-    name="gecko_evolve",
-    description="Evolve three identical geckos into the next stage",
-)
-@app_commands.guild_only()
-@app_commands.describe(
-    species="Gecko species (for example: crystal or Crystal Gecko)",
-    target_stage="The stage you want to create",
-)
-@app_commands.choices(
-    target_stage=[
-        app_commands.Choice(name="II — Improved", value=2),
-        app_commands.Choice(name="III — Perfect", value=3),
-    ]
-)
-async def gecko_evolve(
-    interaction: discord.Interaction,
-    species: app_commands.Range[str, 1, 40],
-    target_stage: app_commands.Choice[int],
-):
-    query = species.strip().casefold()
-    gecko_type = next(
-        (key for key, details in GECKO_COLLECTION_TYPES.items()
-         if query in {key.casefold(), details["name"].casefold()}),
-        None,
-    )
-    if gecko_type is None:
-        await interaction.response.send_message(
-            "⛔ Unknown species. Use the English species key or full name, "
-            "for example `crystal` or `Crystal Gecko`. See /gecko_evolution.",
-            ephemeral=True,
-        )
-        return
-
-    stage = int(target_stage.value)
-    source_stage = str(stage - 1)
-    target_key = str(stage)
-    user_data = (
-        games_state.setdefault("gecko_collection", {})
-        .setdefault(str(interaction.guild_id), {})
-        .setdefault(str(interaction.user.id), {"total": 0, "geckos": {}, "achievements": []})
-    )
-    inventory = ensure_gecko_evolution_inventory(user_data)
-    available = int(inventory[gecko_type][source_stage])
-    if available < 3:
-        source_label = "обычных" if stage == 2 else "улучшенных"
-        await interaction.response.send_message(
-            f"⛔ Для эволюции нужны 3 {source_label} экземпляра "
-            f"**{GECKO_COLLECTION_TYPES[gecko_type]['name']}**. Доступно: **{available}/3**.",
-            ephemeral=True,
-        )
-        return
-
-    old_achievements = set(user_data.get("achievements", []))
-    inventory[gecko_type][source_stage] = available - 3
-    inventory[gecko_type][target_key] = int(inventory[gecko_type][target_key]) + 1
-    user_data["evolution_count"] = int(user_data.get("evolution_count", 0)) + 1
-    evolved_types = set(user_data.get("evolved_types", []))
-    evolved_types.add(gecko_type)
-    user_data["evolved_types"] = sorted(evolved_types)
-    perfect_types = set(user_data.get("perfect_evolution_types", []))
-    if stage == 3:
-        perfect_types.add(gecko_type)
-    user_data["perfect_evolution_types"] = sorted(perfect_types)
-
-    achievements = set(old_achievements)
-    achievements.add("first_evolution")
-    if user_data["evolution_count"] >= 10:
-        achievements.add("evolution_fan")
-    if any(int(inventory[key]["3"]) > 0 for key in GECKO_COLLECTION_TYPES):
-        achievements.add("evolution_master")
-    if len(perfect_types) >= 5:
-        achievements.add("perfect_evolution")
-    if len(perfect_types) >= 10:
-        achievements.add("evolution_legend")
-    user_data["achievements"] = sorted(achievements)
-    newly_unlocked = sorted(achievements - old_achievements)
-    save_games_state()
-
-    form_name = GECKO_EVOLUTION_FORMS[gecko_type][stage - 2]
-    base_name = GECKO_COLLECTION_TYPES[gecko_type]["name"]
-    response = (
-        f"🧬 **Evolution successful!**\n"
-        f"3 × {base_name} (Stage {stage - 1}) were consumed.\n"
-        f"✨ You obtained **{form_name}** (Stage {stage})!\n"
-        f"Remaining: Stage {stage - 1} — **{inventory[gecko_type][source_stage]}**, "
-        f"Stage {stage} — **{inventory[gecko_type][target_key]}**."
-    )
-    if newly_unlocked:
-        response += "\n\n🏅 New achievements: " + ", ".join(newly_unlocked)
-    await interaction.response.send_message(response, ephemeral=True)
-
-
-@bot.tree.command(
-    name="gecko_evolution",
-    description="View all gecko evolution paths",
-)
-@app_commands.guild_only()
-async def gecko_evolution(interaction: discord.Interaction):
-    pages = []
-    items = list(GECKO_COLLECTION_TYPES.items())
-    for offset in range(0, len(items), 15):
-        embed = discord.Embed(
-            title="🧬 Gecko Evolution Guide",
-            description="3 identical geckos of one stage become 1 of the next stage. "
-                        "Stage III is the maximum.",
-            color=0x75B85A,
-        )
-        for gecko_type, details in items[offset:offset + 15]:
-            stage_2, stage_3 = GECKO_EVOLUTION_FORMS[gecko_type]
-            embed.add_field(
-                name=f"{details['emoji']} {details['name']}",
-                value=f"I → II: **{stage_2}**\nII → III: **{stage_3}**",
-                inline=True,
-            )
-        pages.append(embed)
-    await interaction.response.send_message(embeds=pages, ephemeral=True)
 
 
 @bot.tree.command(
