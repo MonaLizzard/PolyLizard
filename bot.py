@@ -1161,9 +1161,9 @@ class RockPaperScissorsView(discord.ui.View):
         if outcome == "tie":
             result = ui_text(self.locale_interaction, "game_tie") if self.locale_interaction else "🤝 It's a tie!"
         elif outcome == "first":
-            result = f"🏆 <@{self.challenger_id}> wins!"
+            result = ui_text(self.locale_interaction, "game_winner").format(member=f"<@{self.challenger_id}>") if self.locale_interaction else f"🏆 <@{self.challenger_id}> wins!"
         else:
-            result = f"🏆 <@{self.opponent_id}> wins!"
+            result = ui_text(self.locale_interaction, "game_winner").format(member=f"<@{self.opponent_id}>") if self.locale_interaction else f"🏆 <@{self.opponent_id}> wins!"
 
         embed = discord.Embed(
             title=ui_text(self.locale_interaction, "game_result_title") if self.locale_interaction else "🪨 Rock, Paper, Scissors — Result",
@@ -1236,7 +1236,7 @@ class TicTacToeView(discord.ui.View):
 
     def make_embed(self, status="playing"):
         if status == "win":
-            description = f"🏆 <@{self.players['X' if self.turn == 'X' else 'O']}> wins!"
+            description = ui_text(self.locale_interaction, "game_winner").format(member=f"<@{self.players['X' if self.turn == 'X' else 'O']}>") if self.locale_interaction else f"🏆 <@{self.players['X' if self.turn == 'X' else 'O']}> wins!"
         elif status == "draw":
             description = ui_text(self.locale_interaction, "game_draw") if self.locale_interaction else "🤝 It's a draw!"
         elif status == "expired":
@@ -1247,7 +1247,7 @@ class TicTacToeView(discord.ui.View):
                 f"(**{self.turn}**)"
             )
         return discord.Embed(
-            title="❎ Tic-Tac-Toe",
+            title=ui_text(self.locale_interaction, "game_ttt_title") if self.locale_interaction else "❎ Tic-Tac-Toe",
             description=(
                 f"<@{self.players['X']}> is ❌ (X) · "
                 f"<@{self.players['O']}> is ⭕ (O)\n\n{description}"
@@ -1322,6 +1322,7 @@ class GameInviteView(discord.ui.View):
         self.challenger_id = challenger_id
         self.opponent_id = opponent_id
         self.message = None
+        self.locale_interaction = locale_interaction
         if locale_interaction is not None:
             for child in self.children:
                 if isinstance(child, discord.ui.Button):
@@ -1330,7 +1331,7 @@ class GameInviteView(discord.ui.View):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.opponent_id:
             await interaction.response.send_message(
-                "This invitation is for the selected player only.", ephemeral=True
+                ui_text(interaction, "game_occupied_invite"), ephemeral=True
             )
             return False
         return True
@@ -1340,7 +1341,7 @@ class GameInviteView(discord.ui.View):
         if self.game_key == "rock_paper_scissors":
             view = RockPaperScissorsView(self.challenger_id, self.opponent_id, interaction)
             embed = discord.Embed(
-                title="🪨 Rock, Paper, Scissors!",
+                title=ui_text(interaction, "game_rps_title"),
                 description=(
                     f"<@{self.challenger_id}> vs <@{self.opponent_id}>\n\n"
                     ui_text(interaction, "game_rps_instructions")
@@ -1350,7 +1351,7 @@ class GameInviteView(discord.ui.View):
         else:
             view = TicTacToeView(self.challenger_id, self.opponent_id, interaction)
             embed = view.make_embed()
-            embed.title = "❎ Tic-Tac-Toe — New match"
+            embed.title = ui_text(interaction, "game_ttt_new")
             embed.description += (
                 "\n\n" + ui_text(interaction, "game_ttt_instructions")
             )
@@ -1405,11 +1406,7 @@ class GamePlayerSelectView(discord.ui.View):
             )
             return
 
-        game_name = (
-            "Rock, Paper, Scissors"
-            if self.game_key == "rock_paper_scissors"
-            else "Tic-Tac-Toe"
-        )
+        game_name = ui_text(interaction, "game_name_rps" if self.game_key == "rock_paper_scissors" else "game_name_ttt")
         invitation = GameInviteView(
             self.game_key, self.challenger_id, opponent.id, interaction
         )
@@ -1441,11 +1438,7 @@ class GameLobbyView(discord.ui.View):
     def __init__(self, game_key: str):
         super().__init__(timeout=None)
         self.game_key = game_key
-        game_name = (
-            "Rock, Paper, Scissors"
-            if game_key == "rock_paper_scissors"
-            else "Tic-Tac-Toe"
-        )
+        game_name = ui_text(None, "game_name_rps" if game_key == "rock_paper_scissors" else "game_name_ttt")
         button = discord.ui.Button(
             label="Invite a player",
             style=discord.ButtonStyle.success,
