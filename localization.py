@@ -592,3 +592,78 @@ UI_TEXT.update({
     "achievement_super_lucky":{"en":"🍀 Super Lucky — 5 Lucky Geckos","ru":"🍀 Суперудача — 5 Счастливых гекконов","de":"🍀 Superglück — 5 Lucky Geckos","fr":"🍀 Super chance — 5 geckos chanceux","it":"🍀 Super fortuna — 5 gechi fortunati","nl":"🍀 Supergeluk — 5 Lucky Gecko's","es":"🍀 Súper suerte — 5 geckos afortunados","pt":"🍀 Super sorte — 5 lagartixas sortudas"},
     "achievement_dragon_master":{"en":"🐲 Dragon Master — 10 Dragon Geckos","ru":"🐲 Повелитель драконов — 10 Драконьих гекконов","de":"🐲 Drachenmeister — 10 Drachengeckos","fr":"🐲 Maître des dragons — 10 geckos dragons","it":"🐲 Maestro dei draghi — 10 gechi drago","nl":"🐲 Drakenmeester — 10 Draakgekko's","es":"🐲 Maestro de dragones — 10 geckos dragón","pt":"🐲 Mestre dos dragões — 10 lagartixas dragão"}
 })
+
+
+COMMAND_DESCRIPTIONS = {
+    "Open the Catnip shop, gecko collection and achievements": {
+        "ru":"Открыть магазин Catnip, коллекцию гекконов и достижения","de":"Catnip-Shop, Gecko-Sammlung und Erfolge öffnen",
+        "fr":"Ouvrir la boutique Catnip, la collection de geckos et les succès","it":"Apri il negozio Catnip, la collezione di gechi e gli obiettivi",
+        "nl":"De Catnip-winkel, geckoverzameling en prestaties openen","es":"Abrir la tienda Catnip, la colección de geckos y los logros",
+        "pt":"Abrir a loja Catnip, a coleção de lagartixas e as conquistas"
+    },
+    "Check your daily Catnip tasks and progress": {
+        "ru":"Проверить ежедневные задания Catnip и прогресс","de":"Tägliche Catnip-Aufgaben und Fortschritt ansehen",
+        "fr":"Voir les tâches Catnip quotidiennes et la progression","it":"Controlla le attività Catnip giornaliere e i progressi",
+        "nl":"Je dagelijkse Catnip-taken en voortgang bekijken","es":"Consultar las tareas diarias de Catnip y el progreso",
+        "pt":"Verificar as tarefas diárias de Catnip e o progresso"
+    },
+    "Check your Catnip balance": {
+        "ru":"Проверить баланс кошачьей мяты","de":"Dein Catnip-Guthaben ansehen","fr":"Consulter ton solde Catnip",
+        "it":"Controlla il tuo saldo Catnip","nl":"Je Catnip-saldo bekijken","es":"Consultar tu saldo de Catnip",
+        "pt":"Verificar seu saldo de Catnip"
+    },
+    "Show your latest Catnip activity": {
+        "ru":"Показать последние операции с кошачьей мятой","de":"Deine letzten Catnip-Aktivitäten anzeigen",
+        "fr":"Afficher tes dernières activités Catnip","it":"Mostra le tue ultime attività Catnip",
+        "nl":"Je recente Catnip-activiteiten tonen","es":"Mostrar tu actividad reciente de Catnip",
+        "pt":"Mostrar suas atividades recentes de Catnip"
+    },
+    "View your personal Gecko collection and achievements": {
+        "ru":"Посмотреть личную коллекцию гекконов и достижения","de":"Deine Gecko-Sammlung und Erfolge ansehen",
+        "fr":"Voir ta collection personnelle de geckos et tes succès","it":"Visualizza la tua collezione personale di gechi e gli obiettivi",
+        "nl":"Je persoonlijke geckoverzameling en prestaties bekijken","es":"Ver tu colección personal de geckos y tus logros",
+        "pt":"Ver sua coleção pessoal de lagartixas e conquistas"
+    },
+    "Give additional geckos to a member (bot owner only)": {
+        "ru":"Выдать участнику дополнительных гекконов (только владелец бота)","de":"Einem Mitglied zusätzliche Geckos geben (nur Bot-Eigentümer)",
+        "fr":"Donner des geckos supplémentaires à un membre (propriétaire du bot uniquement)",
+        "it":"Assegna gechi aggiuntivi a un membro (solo proprietario del bot)",
+        "nl":"Extra gekko's aan een lid geven (alleen boteigenaar)","es":"Dar geckos adicionales a un miembro (solo propietario del bot)",
+        "pt":"Dar lagartixas adicionais a um membro (apenas proprietário do bot)"
+    },
+    "Show the top 10 Gecko collectors on this server": {
+        "ru":"Показать топ-10 коллекционеров гекконов на сервере","de":"Die Top 10 der Gecko-Sammler auf diesem Server anzeigen",
+        "fr":"Afficher les 10 meilleurs collectionneurs de geckos du serveur","it":"Mostra i 10 migliori collezionisti di gechi del server",
+        "nl":"De top 10 geckoverzamelaars op deze server tonen","es":"Mostrar los 10 mejores coleccionistas de geckos del servidor",
+        "pt":"Mostrar os 10 maiores colecionadores de lagartixas do servidor"
+    },
+    "Show the top 10 Catnip earners on this server": {
+        "ru":"Показать топ-10 участников по заработанной кошачьей мяте","de":"Die Top 10 der Catnip-Verdiener auf diesem Server anzeigen",
+        "fr":"Afficher les 10 meilleurs gagneurs de Catnip du serveur","it":"Mostra i 10 utenti che hanno ottenuto più Catnip nel server",
+        "nl":"De top 10 Catnip-verdieners op deze server tonen","es":"Mostrar los 10 usuarios que más Catnip han ganado en el servidor",
+        "pt":"Mostrar os 10 usuários que mais ganharam Catnip no servidor"
+    },
+    "Challenge a member to Tic-Tac-Toe": {
+        "ru":"Вызвать участника на игру в крестики-нолики","de":"Ein Mitglied zu Tic-Tac-Toe herausfordern",
+        "fr":"Défier un membre au morpion","it":"Sfida un membro a tris","nl":"Een lid uitdagen voor boter-kaas-en-eieren",
+        "es":"Desafiar a un miembro al tres en raya","pt":"Desafiar um membro para jogar da velha"
+    },
+    "Challenge another member to Rock, Paper, Scissors": {
+        "ru":"Вызвать участника на игру «Камень, ножницы, бумага»","de":"Ein anderes Mitglied zu Stein, Schere, Papier herausfordern",
+        "fr":"Défier un membre à pierre, feuille, ciseaux","it":"Sfida un membro a sasso, carta, forbici",
+        "nl":"Een ander lid uitdagen voor steen, papier, schaar","es":"Desafiar a otro miembro a piedra, papel o tijera",
+        "pt":"Desafiar outro membro para pedra, papel e tesoura"
+    },
+    "Start a Gecko Hunt immediately (bot owner only)": {
+        "ru":"Немедленно начать охоту на геккона (только владелец бота)","de":"Eine Gecko-Jagd sofort starten (nur Bot-Eigentümer)",
+        "fr":"Démarrer immédiatement une chasse au gecko (propriétaire du bot uniquement)",
+        "it":"Avvia subito una caccia al geco (solo proprietario del bot)",
+        "nl":"Meteen een gekkojacht starten (alleen boteigenaar)","es":"Iniciar una caza de geckos inmediatamente (solo propietario del bot)",
+        "pt":"Iniciar uma caça às lagartixas imediatamente (apenas proprietário do bot)"
+    }
+}
+
+
+def translate_command_description(message: str, locale) -> str | None:
+    language = get_user_language(type("LocaleContext", (), {"locale": locale})())
+    return COMMAND_DESCRIPTIONS.get(message, {}).get(language)
