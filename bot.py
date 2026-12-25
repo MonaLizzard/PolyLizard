@@ -17,6 +17,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 from language_detection import detect_source_language
+from localization import ui_text
 from json_storage import read_json_dict, write_json_atomic
 from message_utils import (
     is_emoji_only,
@@ -933,8 +934,28 @@ commands_synced = False
 
 class CatnipCenterView(discord.ui.View):
     """Persistent private navigation for the Catnip center."""
-    def __init__(self):
+    def __init__(self, locale_interaction=None):
         super().__init__(timeout=None)
+        if locale_interaction is not None:
+            self.localize_controls(locale_interaction)
+
+    def localize_controls(self, interaction):
+        labels = {
+            "shop": ui_text(interaction, "shop"),
+            "collection": ui_text(interaction, "collection"),
+            "achievements": ui_text(interaction, "achievements"),
+            "home": ui_text(interaction, "home"),
+        }
+        for child in self.children:
+            if isinstance(child, discord.ui.Button) and child.custom_id:
+                key = child.custom_id.rsplit(":", 1)[-1]
+                if key in labels:
+                    child.label = labels[key]
+            elif isinstance(child, discord.ui.Select):
+                child.placeholder = ui_text(interaction, "shop")
+                option_keys = ("accessories", "appearance", "home_items", "toys", "special")
+                for option, key in zip(child.options, option_keys):
+                    option.label = ui_text(interaction, key)
 
     @staticmethod
     def state(interaction):
@@ -988,27 +1009,28 @@ class CatnipCenterView(discord.ui.View):
     def embed_for(cls, interaction, mode="menu", page=0, category=""):
         guild_id, user_id = str(interaction.guild_id), str(interaction.user.id)
         balance = int(activity_points_data.get("points", {}).get(guild_id, {}).get(user_id, 0))
+        tr = lambda key: ui_text(interaction, key)
         embed = discord.Embed(color=0x75B85A)
         if mode == "menu":
             embed.title = "🪴 Catnip Center"
-            embed.description = f"**Баланс:** {balance} Catnip {catnip_plant_emojis(balance)}\n\nВыбери раздел кнопками ниже."
+            embed.description = f"**{tr('balance')}:** {balance} Catnip {catnip_plant_emojis(balance)}\n\n{tr('choose_section')}"
         elif mode == "shop":
             embed.title = "🛍️ Catnip Shop"
             embed.description = (
-                f"**Баланс:** {balance} Catnip {catnip_plant_emojis(balance)}\n\n"
-                "Выбери категорию в меню ниже:\n🎀 Аксессуары · 🎨 Внешний вид · "
-                "🏠 Домики · 🧸 Игрушки · ✨ Особые предметы"
+                f"**{tr('balance')}:** {balance} Catnip {catnip_plant_emojis(balance)}\n\n"
+                f"{tr('shop_intro')}\n🎀 {tr('accessories')} · 🎨 {tr('appearance')} · "
+                f"🏠 {tr('home_items')} · 🧸 {tr('toys')} · ✨ {tr('special')}"
             )
         elif mode == "shop_category":
             catalog = {
-                "accessories":("🎀 Аксессуары","Украшения и аксессуары для виртуальной кошки."),
-                "appearance":("🎨 Внешний вид","Цвет шерсти и её длина."),
-                "home":("🏠 Домики и лежанки","Домики, лежанки и уютные места."),
-                "toys":("🧸 Игрушки","Игрушки и предметы для взаимодействия с питомцем."),
-                "special":("✨ Особые предметы","Редкие и тематические предметы."),
+                "accessories":(f"🎀 {tr('accessories')}",tr("accessories_desc")),
+                "appearance":(f"🎨 {tr('appearance')}",tr("appearance_desc")),
+                "home":(f"🏠 {tr('home_items')}",tr("home_desc")),
+                "toys":(f"🧸 {tr('toys')}",tr("toys_desc")),
+                "special":(f"✨ {tr('special')}",tr("special_desc")),
             }
-            embed.title, desc = catalog.get(category, ("🛍️ Магазин",""))
-            embed.description = desc + "\n\nКаталог и цены ещё не утверждены. Покупки пока не списывают Catnip."
+            embed.title, desc = catalog.get(category, (f"🛍️ {tr('shop')}",""))
+            embed.description = desc + "\n\n" + tr("catalog_pending")
         elif mode == "collection":
             data = games_state.get("gecko_collection", {}).get(guild_id, {}).get(user_id, {})
             counts = data.get("geckos", {})
@@ -1016,15 +1038,15 @@ class CatnipCenterView(discord.ui.View):
                       if int(counts.get(k,0)) > 0]
             pages = [caught[i:i+6] for i in range(0,len(caught),6)] or [[]]
             page = min(page, len(pages)-1)
-            embed.title = "🦎 Gecko Collection"
-            embed.description = f"**Всего поймано:** {int(data.get('total',0))} · **Видов:** {len(caught)}/{len(GECKO_COLLECTION_TYPES)}"
+            embed.title = f"🦎 {tr('collection')}"
+            embed.description = f"**{tr('total_caught')}:** {int(data.get('total',0))} · **{tr('species')}:** {len(caught)}/{len(GECKO_COLLECTION_TYPES)}"
             if pages[page]:
                 for key, details, count in pages[page]:
                     embed.add_field(name=f"{details['emoji']} {details['name']} · {details['rarity']}",
-                        value=(f"В коллекции: **{count}**\n"
-                               f"Награда за поимку: +{details['reward']} Catnip"), inline=True)
+                        value=(f"{tr('in_collection')}: **{count}**\n"
+                               f"{tr('catch_reward')}: +{details['reward']} Catnip"), inline=True)
             else:
-                embed.description += "\n\nКоллекция пока пуста. Отправляйся на охоту!"
+                embed.description += "\n\n" + tr("collection_empty")
         elif mode == "achievements":
             data = games_state.get("gecko_collection", {}).get(guild_id, {}).get(user_id, {})
             labels = cls.labels()
@@ -1032,14 +1054,18 @@ class CatnipCenterView(discord.ui.View):
             pages = [unlocked[i:i+10] for i in range(0,len(unlocked),10)] or [[]]
             page = min(page,len(pages)-1)
             embed.title = "🏆 Achievements"
-            embed.description = f"**Получено достижений:** {len(unlocked)}"
-            embed.add_field(name="Твои награды" if pages[page] else "Пока нет достижений",
-                value="\n".join(pages[page]) if pages[page] else "Лови гекконов и развивай коллекцию, чтобы получать награды.", inline=False)
+            embed.description = f"**{tr('unlocked_count')}:** {len(unlocked)}"
+            embed.add_field(name=tr("your_rewards") if pages[page] else tr("no_achievements"),
+                value="\n".join(pages[page]) if pages[page] else tr("achievement_hint"), inline=False)
         embed.set_footer(text=f"catnip:{mode}|{page}|{category}")
         return embed
 
     async def show(self, interaction, mode, page=0, category=""):
-        await interaction.response.edit_message(embed=self.embed_for(interaction, mode, page, category), view=self)
+        localized_view = CatnipCenterView(interaction)
+        await interaction.response.edit_message(
+            embed=self.embed_for(interaction, mode, page, category),
+            view=localized_view,
+        )
 
     @discord.ui.button(label="Магазин", emoji="🛍️", style=discord.ButtonStyle.success, custom_id="catnip:shop", row=0)
     async def shop(self, interaction, button):
