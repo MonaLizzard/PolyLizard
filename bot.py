@@ -232,6 +232,8 @@ if not isinstance(games_state.get("lobby_messages"), dict):
     games_state["lobby_messages"] = {}
 if not isinstance(games_state.get("gecko_collection"), dict):
     games_state["gecko_collection"] = {}
+if not isinstance(games_state.get("gold_coins"), dict):
+    games_state["gold_coins"] = {}
 
 
 GECKO_COLLECTION_TYPES = {
@@ -246,7 +248,7 @@ GECKO_COLLECTION_TYPES = {
     "forest": {"name": "Forest Gecko", "emoji": "🌿", "rarity": "Uncommon", "reward": 5},
     "magic": {"name": "Magic Gecko", "emoji": "🔮", "rarity": "Epic", "reward": 5},
     "ice": {"name": "Ice Gecko", "emoji": "❄️", "rarity": "Uncommon", "reward": 5},
-    "pirate": {"name": "Pirate Gecko", "emoji": "🏴‍☠️", "rarity": "Rare", "reward": 5},
+    "pirate": {"name": "Pirate Gecko", "emoji": "🏴‍☠️", "rarity": "Rare", "reward": 5, "gold_reward": 1},
     "cosmic": {"name": "Cosmic Gecko", "emoji": "🌌", "rarity": "Legendary", "reward": 5},
     "rainbow": {"name": "Rainbow Gecko", "emoji": "🌈", "rarity": "Legendary", "reward": 5},
     "vampire": {"name": "Vampire Gecko", "emoji": "🧛", "rarity": "Epic", "reward": 5},
@@ -369,6 +371,20 @@ def save_games_state():
     write_json_atomic(
         GAMES_STATE_FILE, games_state, log, "Could not save games state", indent=2
     )
+
+
+def get_gold_coin_balance(guild_id, user_id):
+    guild_balances = games_state.setdefault("gold_coins", {}).setdefault(str(guild_id), {})
+    return max(0, int(guild_balances.get(str(user_id), 0)))
+
+
+def award_gold_coins(guild_id, user_id, amount=1):
+    if amount <= 0:
+        return get_gold_coin_balance(guild_id, user_id)
+    guild_balances = games_state.setdefault("gold_coins", {}).setdefault(str(guild_id), {})
+    user_key = str(user_id)
+    guild_balances[user_key] = max(0, int(guild_balances.get(user_key, 0))) + int(amount)
+    return guild_balances[user_key]
 
 
 activity_points_data = read_json_dict(
@@ -1002,11 +1018,14 @@ class CatnipCenterView(discord.ui.View):
         embed = discord.Embed(color=0x75B85A)
         if mode == "menu":
             embed.title = tr("catnip_center_title")
-            embed.description = f"**{tr('balance')}:** {balance} Catnip {catnip_plant_emojis(balance)}\n\n{tr('choose_section')}"
+            gold_balance = get_gold_coin_balance(guild_id, user_id)
+            embed.description = (f"**{tr('balance')}:** {balance} Catnip {catnip_plant_emojis(balance)}\n"
+                                 f"**{tr('gold_coins')}:** {gold_balance} 🪙\n\n{tr('choose_section')}")
         elif mode == "shop":
             embed.title = tr("catnip_shop_title")
             embed.description = (
-                f"**{tr('balance')}:** {balance} Catnip {catnip_plant_emojis(balance)}\n\n"
+                f"**{tr('balance')}:** {balance} Catnip {catnip_plant_emojis(balance)}\n"
+                f"**{tr('gold_coins')}:** {get_gold_coin_balance(guild_id, user_id)} 🪙\n\n"
                 f"{tr('shop_intro')}\n🎀 {tr('accessories')} · 🎨 {tr('appearance')} · "
                 f"🏠 {tr('home_items')} · 🧸 {tr('toys')} · ✨ {tr('special')}"
             )
@@ -1514,6 +1533,8 @@ class GeckoHuntView(discord.ui.View):
             started_at=game.get("started_at"),
         )
         newly_unlocked = collection_data.pop("new_achievements", [])
+        gold_reward = int(game.get("gold_reward", 0))
+        gold_balance = award_gold_coins(GAMES_GUILD_ID, interaction.user.id, gold_reward)
         save_activity_points()
         save_games_state()
         balance = activity_points_data["points"][str(GAMES_GUILD_ID)][str(interaction.user.id)]
@@ -1527,6 +1548,7 @@ class GeckoHuntView(discord.ui.View):
         await interaction.response.send_message(
             f"{caught_message} {ui_text(interaction, 'balance_label')}: **{balance} Catnip** "
             f"{catnip_plant_emojis(balance)}"
+            + (f"\n🪙 **+{gold_reward} {ui_text(interaction, 'gold_coin_reward')}** · {ui_text(interaction, 'gold_coins')}: **{gold_balance}**" if gold_reward else "")
             + (f"\n\n🏅 **{len(newly_unlocked)} {ui_text(interaction, 'achievement_unlocked')}**" if newly_unlocked else ""),
             allowed_mentions=discord.AllowedMentions.none(),
         )
@@ -1771,6 +1793,19 @@ async def activity_points(interaction: discord.Interaction):
     total = int(guild_points.get(str(interaction.user.id), 0))
     await interaction.response.send_message(
         f"{ui_text(interaction, 'your_catnip_balance')}: **{total}**. {ui_text(interaction, 'earn_catnip_hint')}",
+        ephemeral=True,
+    )
+
+
+@bot.tree.command(
+    name="gold_balance",
+    description=app_commands.locale_str("Check your Gold Coin balance"),
+)
+@app_commands.guild_only()
+async def gold_balance(interaction: discord.Interaction):
+    total = get_gold_coin_balance(interaction.guild_id, interaction.user.id)
+    await interaction.response.send_message(
+        f"{ui_text(interaction, 'gold_coins')}: **{total}** 🪙",
         ephemeral=True,
     )
 
@@ -2395,6 +2430,7 @@ async def start_gecko_hunt(gecko_type_override=None):
         "active": True,
         "gecko_type": gecko_type,
         "reward": reward,
+        "gold_reward": int(GECKO_COLLECTION_TYPES[gecko_type].get("gold_reward", 0)),
         "round_id": round_id,
         "channel_id": str(channel.id),
         "started_at": now,
@@ -2414,7 +2450,8 @@ async def start_gecko_hunt(gecko_type_override=None):
             f"A one-of-a-kind **{gecko_details['name']}** has appeared! "
             "Only one exists in the entire server.\n\n"
             f"Be the first to catch it and earn **{reward} Catnip**!\n"
-            "You have **5 minutes**!"
+            + (f"🏴‍☠️ Bonus: **+{game['gold_reward']} Gold Coin** 🪙!\n" if game.get("gold_reward") else "")
+            + "You have **5 minutes**!"
         )
     elif is_crazy_gecko:
         title = "🤪 A CRAZY GECKO HAS APPEARED!"
@@ -2488,6 +2525,7 @@ async def start_gecko_hunt(gecko_type_override=None):
         announcement = (
             f"{gecko_details['emoji']} **{gecko_details['name'].upper()} HAS APPEARED!** "
             f"Catch it in {channel.mention} and earn **{reward} Catnip**!"
+            + (f" Plus **+{game['gold_reward']} Gold Coin** 🪙!" if game.get("gold_reward") else "")
         )
     else:
         announcement = (
