@@ -249,3 +249,62 @@ UI_TEXT.update({
         "es":"¡Esta caza terminó. Espera la siguiente!","pt":"Esta caça terminou. Aguarde a próxima!",
     },
 })
+
+
+UI_TEXT.update({
+    "collection_member_empty": {
+        "en":"🦎 {member} hasn't caught any geckos yet.","ru":"🦎 У участника {member} пока нет пойманных гекконов.",
+        "de":"🦎 {member} hat noch keine Geckos gefangen.","fr":"🦎 {member} n'a encore attrapé aucun gecko.",
+        "it":"🦎 {member} non ha ancora catturato gechi.","nl":"🦎 {member} heeft nog geen gekko's gevangen.",
+        "es":"🦎 {member} aún no ha atrapado ningún gecko.","pt":"🦎 {member} ainda não capturou nenhuma lagartixa."
+    },
+    "collection_title_member": {
+        "en":"🦎 {member}'s Gecko Collection","ru":"🦎 Коллекция гекконов участника {member}",
+        "de":"🦎 Geckosammlung von {member}","fr":"🦎 Collection de geckos de {member}",
+        "it":"🦎 Collezione di gechi di {member}","nl":"🦎 Geckoverzameling van {member}",
+        "es":"🦎 Colección de geckos de {member}","pt":"🦎 Coleção de lagartixas de {member}"
+    },
+    "total_geckos_caught": {
+        "en":"Total geckos caught","ru":"Всего поймано гекконов","de":"Insgesamt gefangene Geckos",
+        "fr":"Total de geckos attrapés","it":"Totale gechi catturati","nl":"Totaal gevangen gekko's",
+        "es":"Total de geckos atrapados","pt":"Total de lagartixas capturadas"
+    },
+    "geckos_in_collection": {
+        "en":"{count} in collection","ru":"В коллекции: {count}","de":"{count} in der Sammlung",
+        "fr":"{count} dans la collection","it":"{count} nella collezione","nl":"{count} in de verzameling",
+        "es":"{count} en la colección","pt":"{count} na coleção"
+    },
+    "catch_reward_per_catch": {
+        "en":"Catnip reward per catch","ru":"Награда кошачьей мятой за поимку",
+        "de":"Catnip-Belohnung pro Fang","fr":"Récompense Catnip par capture",
+        "it":"Ricompensa Catnip per cattura","nl":"Catnip-beloning per vangst",
+        "es":"Recompensa de Catnip por captura","pt":"Recompensa de Catnip por captura"
+    },
+    "achievements_title_count": {
+        "en":"🏅 Achievements — {count} unlocked","ru":"🏅 Достижения — получено: {count}",
+        "de":"🏅 Erfolge — {count} freigeschaltet","fr":"🏅 Succès — {count} débloqués",
+        "it":"🏅 Obiettivi — {count} sbloccati","nl":"🏅 Prestaties — {count} ontgrendeld",
+        "es":"🏅 Logros — {count} desbloqueados","pt":"🏅 Conquistas — {count} desbloqueadas"
+    },
+    "first_catch_time": {
+        "en":"First catch: {time}","ru":"Первая поимка: {time}","de":"Erster Fang: {time}",
+        "fr":"Première capture : {time}","it":"Prima cattura: {time}","nl":"Eerste vangst: {time}",
+        "es":"Primera captura: {time}","pt":"Primeira captura: {time}"
+    },
+    "gecko_top_empty": {
+        "en":"🦎 The Gecko Collection is empty. Catch a gecko to become the first collector!",
+        "ru":"🦎 Коллекция гекконов пуста. Поймай геккона и стань первым коллекционером!",
+        "de":"🦎 Die Geckosammlung ist leer. Fange einen Gecko und werde der erste Sammler!",
+        "fr":"🦎 La collection est vide. Attrape un gecko pour devenir le premier collectionneur !",
+        "it":"🦎 La collezione è vuota. Cattura un geco e diventa il primo collezionista!",
+        "nl":"🦎 De geckoverzameling is leeg. Vang een gekko en word de eerste verzamelaar!",
+        "es":"🦎 La colección está vacía. ¡Atrapa un gecko y sé el primer coleccionista!",
+        "pt":"🦎 A coleção está vazia. Capture uma lagartixa e seja o primeiro colecionador!"
+    },
+    "gecko_top_title": {
+        "en":"🏆 Gecko Collectors — Top 10","ru":"🏆 Коллекционеры гекконов — топ-10",
+        "de":"🏆 Gecko-Sammler — Top 10","fr":"🏆 Collectionneurs de geckos — Top 10",
+        "it":"🏆 Collezionisti di gechi — Top 10","nl":"🏆 Gecko-verzamelaars — Top 10",
+        "es":"🏆 Coleccionistas de geckos — Top 10","pt":"🏆 Colecionadores de lagartixas — Top 10"
+    },
+})
