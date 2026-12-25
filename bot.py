@@ -1001,10 +1001,10 @@ class CatnipCenterView(discord.ui.View):
         tr = lambda key: ui_text(interaction, key)
         embed = discord.Embed(color=0x75B85A)
         if mode == "menu":
-            embed.title = "🪴 Catnip Center"
+            embed.title = tr("catnip_center_title")
             embed.description = f"**{tr('balance')}:** {balance} Catnip {catnip_plant_emojis(balance)}\n\n{tr('choose_section')}"
         elif mode == "shop":
-            embed.title = "🛍️ Catnip Shop"
+            embed.title = tr("catnip_shop_title")
             embed.description = (
                 f"**{tr('balance')}:** {balance} Catnip {catnip_plant_emojis(balance)}\n\n"
                 f"{tr('shop_intro')}\n🎀 {tr('accessories')} · 🎨 {tr('appearance')} · "
@@ -1042,7 +1042,7 @@ class CatnipCenterView(discord.ui.View):
             unlocked = [label for key,label in labels.items() if key in set(data.get("achievements", []))]
             pages = [unlocked[i:i+10] for i in range(0,len(unlocked),10)] or [[]]
             page = min(page,len(pages)-1)
-            embed.title = "🏆 Achievements"
+            embed.title = tr("achievement_panel_title")
             embed.description = f"**{tr('unlocked_count')}:** {len(unlocked)}"
             embed.add_field(name=tr("your_rewards") if pages[page] else tr("no_achievements"),
                 value="\n".join(pages[page]) if pages[page] else tr("achievement_hint"), inline=False)
