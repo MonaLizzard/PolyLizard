@@ -256,7 +256,7 @@ GECKO_COLLECTION_TYPES = {
     "ninja": {"name": "Ninja Gecko", "emoji": "🥷", "rarity": "Rare", "reward": 5},
     "robot": {"name": "Robot Gecko", "emoji": "🤖", "rarity": "Rare", "reward": 5},
     "dragon": {"name": "Dragon Gecko", "emoji": "🐉", "rarity": "Legendary", "reward": 5},
-    "lucky": {"name": "Lucky Gecko", "emoji": "🍀", "rarity": "Uncommon", "reward": 5},
+    "lucky": {"name": "Lucky Gecko", "emoji": "🍀", "rarity": "Uncommon", "reward": 5, "gold_reward": 3},
     "bee": {"name": "Bee Gecko", "emoji": "🐝", "rarity": "Uncommon", "reward": 5},
     "pumpkin": {"name": "Pumpkin Gecko", "emoji": "🎃", "rarity": "Uncommon", "reward": 5},
     "sea": {"name": "Sea Gecko", "emoji": "🧜", "rarity": "Rare", "reward": 5},
