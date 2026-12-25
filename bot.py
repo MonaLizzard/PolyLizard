@@ -1477,7 +1477,7 @@ class GeckoHuntView(discord.ui.View):
         now = time.time()
         if not game.get("active") or now >= float(game.get("expires_at", 0)):
             await interaction.response.send_message(
-                "This gecko hunt has ended. Wait for the next one!",
+                ui_text(interaction, "hunt_ended"),
                 ephemeral=True,
             )
             return
@@ -1519,9 +1519,12 @@ class GeckoHuntView(discord.ui.View):
         gecko_label = GECKO_COLLECTION_TYPES.get(
             gecko_type, GECKO_COLLECTION_TYPES["normal"]
         )["name"]
+        caught_message = ui_text(interaction, "caught_gecko_message").format(
+            member=interaction.user.display_name, gecko=gecko_label, reward=reward
+        )
         await interaction.response.send_message(
-            f"🎉 **{interaction.user.display_name}** caught the {gecko_label} and earned **+{reward} Catnip**! "
-            f"{ui_text(interaction, 'balance_label')}: **{balance} Catnip** {catnip_plant_emojis(balance)}"
+            f"{caught_message} {ui_text(interaction, 'balance_label')}: **{balance} Catnip** "
+            f"{catnip_plant_emojis(balance)}"
             + (f"\n\n🏅 **{len(newly_unlocked)} {ui_text(interaction, 'achievement_unlocked')}**" if newly_unlocked else ""),
             allowed_mentions=discord.AllowedMentions.none(),
         )
@@ -1529,9 +1532,7 @@ class GeckoHuntView(discord.ui.View):
             await interaction.message.edit(view=None)
         except (discord.HTTPException, discord.NotFound):
             log.warning("Could not disable the caught gecko button")
-        await publish_gecko_hunt_result(
-            f"🎉 **{interaction.user.display_name}** caught the {gecko_label} and earned **+{reward} Catnip**!",
-        )
+        await publish_gecko_hunt_result(caught_message)
 
 
 AI_SETTINGS_FILE = DATA_DIR / "ai_settings.json"
@@ -1750,7 +1751,8 @@ async def daily_tasks(interaction: discord.Interaction):
         completed = key in user_data
         mark = "✅" if completed else "⬜"
         status = ui_text(interaction, "completed" if completed else "not_completed")
-        lines.append(f"{mark} **{task['label']}** — +{task['reward']} Catnip · {status}")
+        task_label = ui_text(interaction, f"task_{key}")
+        lines.append(f"{mark} **{task_label}** — +{task['reward']} Catnip · {status}")
     await interaction.response.send_message(
         f"{ui_text(interaction, 'daily_tasks_title')} {ui_text(interaction, 'daily_reset')}\n\n" + "\n".join(lines),
         ephemeral=True,
