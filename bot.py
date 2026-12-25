@@ -1545,10 +1545,14 @@ class GeckoHuntView(discord.ui.View):
         caught_message = ui_text(interaction, "caught_gecko_message").format(
             member=interaction.user.display_name, gecko=gecko_label, reward=reward
         )
+        if gold_reward:
+            caught_message += (
+                f"\n🪙 **+{gold_reward} {ui_text(interaction, 'gold_coin_reward')}** · "
+                f"{ui_text(interaction, 'gold_coins')}: **{gold_balance}**"
+            )
         await interaction.response.send_message(
             f"{caught_message} {ui_text(interaction, 'balance_label')}: **{balance} Catnip** "
             f"{catnip_plant_emojis(balance)}"
-            + (f"\n🪙 **+{gold_reward} {ui_text(interaction, 'gold_coin_reward')}** · {ui_text(interaction, 'gold_coins')}: **{gold_balance}**" if gold_reward else "")
             + (f"\n\n🏅 **{len(newly_unlocked)} {ui_text(interaction, 'achievement_unlocked')}**" if newly_unlocked else ""),
             allowed_mentions=discord.AllowedMentions.none(),
         )
@@ -2450,8 +2454,7 @@ async def start_gecko_hunt(gecko_type_override=None):
             f"A one-of-a-kind **{gecko_details['name']}** has appeared! "
             "Only one exists in the entire server.\n\n"
             f"Be the first to catch it and earn **{reward} Catnip**!\n"
-            + (f"🏴‍☠️ Bonus: **+{game['gold_reward']} Gold Coin** 🪙!\n" if game.get("gold_reward") else "")
-            + "You have **5 minutes**!"
+            "You have **5 minutes**!"
         )
     elif is_crazy_gecko:
         title = "🤪 A CRAZY GECKO HAS APPEARED!"
@@ -2480,7 +2483,8 @@ async def start_gecko_hunt(gecko_type_override=None):
         description = (
             f"A {gecko_details['name']} has appeared in the server!\n\n"
             f"Be the first to catch it and earn **{reward} Catnip**!\n"
-            "You have **5 minutes**!"
+            + (f"🏴‍☠️ Bonus: **+{game['gold_reward']} Gold Coin** 🪙!\n" if game.get("gold_reward") else "")
+            + "You have **5 minutes**!"
         )
     else:
         title = "🦎 A GECKO HAS APPEARED!"
