@@ -855,3 +855,12 @@ COMMAND_DESCRIPTIONS.update({
         "pt":"Idioma do texto original; deixe vazio para detecção automática"
     }
 })
+
+
+UI_TEXT.update({
+    "game_ttt_wrong_channel":{"en":"Please play Tic-Tac-Toe in #tic-tac-toe.","ru":"Играй в крестики-нолики в канале #tic-tac-toe.","de":"Bitte spiele Tic-Tac-Toe in #tic-tac-toe.","fr":"Joue au morpion dans #tic-tac-toe.","it":"Gioca a tris in #tic-tac-toe.","nl":"Speel boter-kaas-en-eieren in #tic-tac-toe.","es":"Juega al tres en raya en #tic-tac-toe.","pt":"Jogue da velha em #tic-tac-toe."},
+    "game_rps_wrong_channel":{"en":"Please play Rock, Paper, Scissors in #rock-paper-scissors.","ru":"Играй в «Камень, ножницы, бумага» в канале #rock-paper-scissors.","de":"Bitte spiele Stein, Schere, Papier in #rock-paper-scissors.","fr":"Joue à pierre, feuille, ciseaux dans #rock-paper-scissors.","it":"Gioca a sasso, carta, forbici in #rock-paper-scissors.","nl":"Speel steen, papier, schaar in #rock-paper-scissors.","es":"Juega a piedra, papel o tijera en #rock-paper-scissors.","pt":"Jogue pedra, papel e tesoura em #rock-paper-scissors."},
+    "game_challenge_header":{"en":"{challenger} challenged {opponent}!","ru":"{challenger} вызывает {opponent} на игру!","de":"{challenger} hat {opponent} herausgefordert!","fr":"{challenger} a défié {opponent} !","it":"{challenger} ha sfidato {opponent}!","nl":"{challenger} daagt {opponent} uit!","es":"¡{challenger} ha desafiado a {opponent}!","pt":"{challenger} desafiou {opponent}!"},
+    "gecko_hunt_already_active":{"en":"🦎 A Gecko Hunt is already active. Let this round finish first.","ru":"🦎 Охота на геккона уже идёт. Сначала дождись завершения раунда.","de":"🦎 Eine Gecko-Jagd läuft bereits. Warte erst das Ende dieser Runde ab.","fr":"🦎 Une chasse au gecko est déjà en cours. Attends la fin de cette manche.","it":"🦎 Una caccia al geco è già attiva. Attendi prima la fine del round.","nl":"🦎 Er is al een gekkojacht bezig. Wacht eerst tot deze ronde is afgelopen.","es":"🦎 Ya hay una caza de geckos activa. Espera a que termine esta ronda.","pt":"🦎 Já existe uma caça às lagartixas ativa. Aguarde o fim desta rodada."},
+    "gecko_hunt_started":{"en":"🦎 Gecko Hunt started!","ru":"🦎 Охота на геккона началась!","de":"🦎 Gecko-Jagd gestartet!","fr":"🦎 La chasse au gecko a commencé !","it":"🦎 Caccia al geco avviata!","nl":"🦎 De gekkojacht is gestart!","es":"🦎 ¡La caza de geckos ha comenzado!","pt":"🦎 A caça às lagartixas começou!"}
+})
