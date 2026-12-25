@@ -1457,7 +1457,7 @@ class GameLobbyView(discord.ui.View):
 
         async def callback(interaction: discord.Interaction):
             await interaction.response.send_message(
-1
+                content=f"{ui_text(interaction, 'choose_player')} **{game_name}**:",
                 view=GamePlayerSelectView(self.game_key, interaction.user.id, interaction),
                 ephemeral=True,
             )
