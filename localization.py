@@ -308,3 +308,45 @@ UI_TEXT.update({
         "es":"🏆 Coleccionistas de geckos — Top 10","pt":"🏆 Colecionadores de lagartixas — Top 10"
     },
 })
+
+
+UI_TEXT.update({
+    "owner_check_failed": {
+        "en":"⛔ Could not verify the bot owner. Please try again later.","ru":"⛔ Не удалось проверить владельца бота. Попробуй позже.",
+        "de":"⛔ Der Bot-Eigentümer konnte nicht überprüft werden. Bitte versuche es später erneut.",
+        "fr":"⛔ Impossible de vérifier le propriétaire du bot. Réessaie plus tard.",
+        "it":"⛔ Impossibile verificare il proprietario del bot. Riprova più tardi.",
+        "nl":"⛔ De eigenaar van de bot kon niet worden gecontroleerd. Probeer het later opnieuw.",
+        "es":"⛔ No se pudo verificar al propietario del bot. Inténtalo más tarde.",
+        "pt":"⛔ Não foi possível verificar o proprietário do bot. Tente novamente mais tarde."
+    },
+    "owner_only": {
+        "en":"⛔ This command is available to the PolyLizard owner only.","ru":"⛔ Эта команда доступна только владельцу PolyLizard.",
+        "de":"⛔ Dieser Befehl ist nur für den Eigentümer von PolyLizard verfügbar.",
+        "fr":"⛔ Cette commande est réservée au propriétaire de PolyLizard.",
+        "it":"⛔ Questo comando è disponibile solo per il proprietario di PolyLizard.",
+        "nl":"⛔ Dit commando is alleen beschikbaar voor de eigenaar van PolyLizard.",
+        "es":"⛔ Este comando solo está disponible para el propietario de PolyLizard.",
+        "pt":"⛔ Este comando está disponível apenas para o proprietário do PolyLizard."
+    },
+    "unknown_gecko_species": {
+        "en":"⛔ Unknown gecko species. Choose an option from the command suggestions.",
+        "ru":"⛔ Неизвестный вид геккона. Выбери вариант из подсказок команды.",
+        "de":"⛔ Unbekannte Gecko-Art. Wähle eine Option aus den Befehlsvorschlägen.",
+        "fr":"⛔ Espèce de gecko inconnue. Choisis une option parmi les suggestions.",
+        "it":"⛔ Specie di geco sconosciuta. Scegli un'opzione dai suggerimenti.",
+        "nl":"⛔ Onbekende gekkosoort. Kies een optie uit de opdrachtsuggesties.",
+        "es":"⛔ Especie de gecko desconocida. Elige una opción de las sugerencias.",
+        "pt":"⛔ Espécie de lagartixa desconhecida. Escolha uma opção nas sugestões."
+    },
+    "gecko_gift_success": {
+        "en":"🎁 Given to {member}: **{quantity} × {species}**.\nThis species in their collection now: **{count}**.\nThe geckos were created additionally: the owner's inventory is unchanged. No catches, Catnip, or catch achievements are awarded.",
+        "ru":"🎁 Выдано участнику {member}: **{quantity} × {species}**.\nТеперь в его коллекции этого вида: **{count}**.\nГекконы созданы дополнительно: запас владельца не меняется. Поимки, кошачья мята и достижения за поимку не начисляются.",
+        "de":"🎁 An {member} vergeben: **{quantity} × {species}**.\nIn der Sammlung jetzt: **{count}**.\nDie Geckos werden zusätzlich erstellt; der Bestand des Eigentümers bleibt unverändert. Es gibt keine Fang-, Catnip- oder Fang-Erfolgsbelohnungen.",
+        "fr":"🎁 Attribué à {member} : **{quantity} × {species}**.\nDans sa collection : **{count}**.\nLes geckos sont créés en supplément : l'inventaire du propriétaire ne change pas. Aucun bonus de capture, Catnip ou succès de capture n'est accordé.",
+        "it":"🎁 Assegnato a {member}: **{quantity} × {species}**.\nNella sua collezione: **{count}**.\nI gechi vengono creati in aggiunta: l'inventario del proprietario non cambia. Non vengono assegnati catture, Catnip o obiettivi di cattura.",
+        "nl":"🎁 Gegeven aan {member}: **{quantity} × {species}**.\nNu in de verzameling: **{count}**.\nDe gekko's worden extra aangemaakt; de voorraad van de eigenaar blijft gelijk. Er worden geen vangsten, Catnip of vangstprestaties toegekend.",
+        "es":"🎁 Entregado a {member}: **{quantity} × {species}**.\nAhora en su colección: **{count}**.\nLos geckos se crean adicionalmente: el inventario del propietario no cambia. No se conceden capturas, Catnip ni logros de captura.",
+        "pt":"🎁 Entregue a {member}: **{quantity} × {species}**.\nAgora na coleção: **{count}**.\nAs lagartixas são criadas adicionalmente: o inventário do proprietário não muda. Não são concedidas capturas, Catnip ou conquistas de captura."
+    }
+})
