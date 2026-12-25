@@ -681,3 +681,127 @@ UI_TEXT.update({
     "catnip_shop_title":{"en":"🛍️ Catnip Shop","ru":"🛍️ Магазин Catnip","de":"🛍️ Catnip-Shop","fr":"🛍️ Boutique Catnip","it":"🛍️ Negozio Catnip","nl":"🛍️ Catnip-winkel","es":"🛍️ Tienda Catnip","pt":"🛍️ Loja Catnip"},
     "achievement_panel_title":{"en":"🏆 Achievements","ru":"🏆 Достижения","de":"🏆 Erfolge","fr":"🏆 Succès","it":"🏆 Obiettivi","nl":"🏆 Prestaties","es":"🏆 Logros","pt":"🏆 Conquistas"}
 })
+
+
+COMMAND_DESCRIPTIONS.update({
+    "Disable the PolyLizard AI assistant (admins)": {
+        "ru":"Отключить ИИ-помощника PolyLizard (для администраторов)","de":"PolyLizard-KI-Assistent deaktivieren (Admins)",
+        "fr":"Désactiver l'assistant IA PolyLizard (administrateurs)","it":"Disattiva l'assistente IA PolyLizard (amministratori)",
+        "nl":"De PolyLizard AI-assistent uitschakelen (beheerders)","es":"Desactivar el asistente de IA PolyLizard (administradores)",
+        "pt":"Desativar o assistente de IA PolyLizard (administradores)"
+    },
+    "Generate a video using the connected ComfyUI service": {
+        "ru":"Создать видео через подключённый сервис ComfyUI","de":"Ein Video mit dem verbundenen ComfyUI-Dienst erstellen",
+        "fr":"Générer une vidéo avec le service ComfyUI connecté","it":"Genera un video usando il servizio ComfyUI collegato",
+        "nl":"Een video maken met de verbonden ComfyUI-service","es":"Crear un vídeo con el servicio ComfyUI conectado",
+        "pt":"Gerar um vídeo usando o serviço ComfyUI conectado"
+    },
+    "Clear saved translations only (administrators)": {
+        "ru":"Очистить только сохранённые переводы (для администраторов)","de":"Nur gespeicherte Übersetzungen löschen (Administratoren)",
+        "fr":"Effacer uniquement les traductions enregistrées (administrateurs)","it":"Cancella solo le traduzioni salvate (amministratori)",
+        "nl":"Alleen opgeslagen vertalingen wissen (beheerders)","es":"Borrar solo las traducciones guardadas (administradores)",
+        "pt":"Limpar apenas as traduções salvas (administradores)"
+    },
+    "Enable the daily morning greeting (admins only)": {
+        "ru":"Включить ежедневное утреннее приветствие (только администраторы)","de":"Täglichen Morgengruß aktivieren (nur Admins)",
+        "fr":"Activer le message de bienvenue matinal quotidien (admins uniquement)","it":"Attiva il saluto mattutino quotidiano (solo amministratori)",
+        "nl":"De dagelijkse ochtendgroet inschakelen (alleen beheerders)","es":"Activar el saludo matutino diario (solo administradores)",
+        "pt":"Ativar a saudação matinal diária (somente administradores)"
+    },
+    "Disable the daily morning greeting (admins only)": {
+        "ru":"Отключить ежедневное утреннее приветствие (только администраторы)","de":"Täglichen Morgengruß deaktivieren (nur Admins)",
+        "fr":"Désactiver le message de bienvenue matinal quotidien (admins uniquement)","it":"Disattiva il saluto mattutino quotidiano (solo amministratori)",
+        "nl":"De dagelijkse ochtendgroet uitschakelen (alleen beheerders)","es":"Desactivar el saludo matutino diario (solo administradores)",
+        "pt":"Desativar a saudação matinal diária (somente administradores)"
+    },
+    "Show morning greeting settings (admins only)": {
+        "ru":"Показать настройки утреннего приветствия (только администраторы)","de":"Einstellungen des Morgengrußes anzeigen (nur Admins)",
+        "fr":"Afficher les paramètres du message matinal (admins uniquement)","it":"Mostra le impostazioni del saluto mattutino (solo amministratori)",
+        "nl":"Instellingen voor de ochtendgroet tonen (alleen beheerders)","es":"Mostrar la configuración del saludo matutino (solo administradores)",
+        "pt":"Mostrar as configurações da saudação matinal (somente administradores)"
+    },
+    "Publish a message as the bot (application owner only)": {
+        "ru":"Опубликовать сообщение от имени бота (только владелец приложения)","de":"Eine Nachricht als Bot veröffentlichen (nur App-Eigentümer)",
+        "fr":"Publier un message en tant que bot (propriétaire de l'application uniquement)","it":"Pubblica un messaggio come bot (solo proprietario dell'applicazione)",
+        "nl":"Een bericht als bot plaatsen (alleen eigenaar van de applicatie)","es":"Publicar un mensaje como bot (solo propietario de la aplicación)",
+        "pt":"Publicar uma mensagem como bot (apenas proprietário do aplicativo)"
+    },
+    "Show all servers where PolyLizard is installed (bot owner only)": {
+        "ru":"Показать все серверы, на которых установлен PolyLizard (только владелец бота)","de":"Alle Server anzeigen, auf denen PolyLizard installiert ist (nur Bot-Eigentümer)",
+        "fr":"Afficher tous les serveurs où PolyLizard est installé (propriétaire du bot uniquement)","it":"Mostra tutti i server in cui PolyLizard è installato (solo proprietario del bot)",
+        "nl":"Alle servers tonen waarop PolyLizard is geïnstalleerd (alleen boteigenaar)","es":"Mostrar todos los servidores donde está instalado PolyLizard (solo propietario del bot)",
+        "pt":"Mostrar todos os servidores onde o PolyLizard está instalado (apenas proprietário do bot)"
+    },
+    "Add a server-specific translation term (admins only)": {
+        "ru":"Добавить особый термин перевода для сервера (только администраторы)","de":"Einen serverspezifischen Übersetzungsbegriff hinzufügen (nur Admins)",
+        "fr":"Ajouter un terme de traduction propre au serveur (admins uniquement)","it":"Aggiungi un termine di traduzione specifico del server (solo amministratori)",
+        "nl":"Een serverspecifieke vertaalterm toevoegen (alleen beheerders)","es":"Añadir un término de traducción específico del servidor (solo administradores)",
+        "pt":"Adicionar um termo de tradução específico do servidor (somente administradores)"
+    },
+    "Remove a server-specific translation term (admins only)": {
+        "ru":"Удалить особый термин перевода для сервера (только администраторы)","de":"Einen serverspezifischen Übersetzungsbegriff entfernen (nur Admins)",
+        "fr":"Supprimer un terme de traduction propre au serveur (admins uniquement)","it":"Rimuovi un termine di traduzione specifico del server (solo amministratori)",
+        "nl":"Een serverspecifieke vertaalterm verwijderen (alleen beheerders)","es":"Eliminar un término de traducción específico del servidor (solo administradores)",
+        "pt":"Remover um termo de tradução específico do servidor (somente administradores)"
+    },
+    "Show this server's special translation terms (admins only)": {
+        "ru":"Показать особые термины перевода этого сервера (только администраторы)","de":"Spezielle Übersetzungsbegriffe dieses Servers anzeigen (nur Admins)",
+        "fr":"Afficher les termes de traduction spéciaux du serveur (admins uniquement)","it":"Mostra i termini di traduzione speciali del server (solo amministratori)",
+        "nl":"Speciale vertaaltermen van deze server tonen (alleen beheerders)","es":"Mostrar los términos de traducción especiales del servidor (solo administradores)",
+        "pt":"Mostrar os termos de tradução especiais do servidor (somente administradores)"
+    },
+    "Enable a translation language for the whole server (admins only)": {
+        "ru":"Включить язык перевода для всего сервера (только администраторы)","de":"Eine Übersetzungssprache für den gesamten Server aktivieren (nur Admins)",
+        "fr":"Activer une langue de traduction pour tout le serveur (admins uniquement)","it":"Attiva una lingua di traduzione per l'intero server (solo amministratori)",
+        "nl":"Een vertaaltaal inschakelen voor de hele server (alleen beheerders)","es":"Activar un idioma de traducción para todo el servidor (solo administradores)",
+        "pt":"Ativar um idioma de tradução para todo o servidor (somente administradores)"
+    },
+    "Disable a translation language for the whole server (admins only)": {
+        "ru":"Отключить язык перевода для всего сервера (только администраторы)","de":"Eine Übersetzungssprache für den gesamten Server deaktivieren (nur Admins)",
+        "fr":"Désactiver une langue de traduction pour tout le serveur (admins uniquement)","it":"Disattiva una lingua di traduzione per l'intero server (solo amministratori)",
+        "nl":"Een vertaaltaal uitschakelen voor de hele server (alleen beheerders)","es":"Desactivar un idioma de traducción para todo el servidor (solo administradores)",
+        "pt":"Desativar um idioma de tradução para todo o servidor (somente administradores)"
+    },
+    "Show enabled translation languages for this server (admins only)": {
+        "ru":"Показать включённые языки перевода на сервере (только администраторы)","de":"Aktivierte Übersetzungssprachen für diesen Server anzeigen (nur Admins)",
+        "fr":"Afficher les langues de traduction activées sur ce serveur (admins uniquement)","it":"Mostra le lingue di traduzione abilitate per questo server (solo amministratori)",
+        "nl":"Ingeschakelde vert talen voor deze server tonen (alleen beheerders)","es":"Mostrar los idiomas de traducción activados en este servidor (solo administradores)",
+        "pt":"Mostrar os idiomas de tradução ativados neste servidor (somente administradores)"
+    },
+    "Enable translations in a server channel (admins only)": {
+        "ru":"Включить переводы в канале сервера (только администраторы)","de":"Übersetzungen in einem Serverkanal aktivieren (nur Admins)",
+        "fr":"Activer les traductions dans un salon du serveur (admins uniquement)","it":"Attiva le traduzioni in un canale del server (solo amministratori)",
+        "nl":"Vertalingen inschakelen in een serverkanaal (alleen beheerders)","es":"Activar traducciones en un canal del servidor (solo administradores)",
+        "pt":"Ativar traduções em um canal do servidor (somente administradores)"
+    },
+    "Disable translations in a server channel (admins only)": {
+        "ru":"Отключить переводы в канале сервера (только администраторы)","de":"Übersetzungen in einem Serverkanal deaktivieren (nur Admins)",
+        "fr":"Désactiver les traductions dans un salon du serveur (admins uniquement)","it":"Disattiva le traduzioni in un canale del server (solo amministratori)",
+        "nl":"Vertalingen uitschakelen in een serverkanaal (alleen beheerders)","es":"Desactivar traducciones en un canal del servidor (solo administradores)",
+        "pt":"Desativar traduções em um canal do servidor (somente administradores)"
+    },
+    "List channels where translations are enabled (admins only)": {
+        "ru":"Показать каналы, в которых включены переводы (только администраторы)","de":"Kanäle mit aktivierten Übersetzungen auflisten (nur Admins)",
+        "fr":"Lister les salons où les traductions sont activées (admins uniquement)","it":"Elenca i canali in cui le traduzioni sono abilitate (solo amministratori)",
+        "nl":"Kanalen met ingeschakelde vertalingen weergeven (alleen beheerders)","es":"Listar los canales donde están activadas las traducciones (solo administradores)",
+        "pt":"Listar os canais onde as traduções estão ativadas (somente administradores)"
+    },
+    "Set the multilingual welcome message (admins only)": {
+        "ru":"Настроить многоязычное приветственное сообщение (только администраторы)","de":"Mehrsprachige Willkommensnachricht festlegen (nur Admins)",
+        "fr":"Définir le message de bienvenue multilingue (admins uniquement)","it":"Imposta il messaggio di benvenuto multilingue (solo amministratori)",
+        "nl":"Het meertalige welkomstbericht instellen (alleen beheerders)","es":"Configurar el mensaje de bienvenida multilingüe (solo administradores)",
+        "pt":"Definir a mensagem de boas-vindas multilíngue (somente administradores)"
+    },
+    "Restore the default multilingual welcome message (admins only)": {
+        "ru":"Восстановить стандартное многоязычное приветствие (только администраторы)","de":"Mehrsprachige Standard-Willkommensnachricht wiederherstellen (nur Admins)",
+        "fr":"Restaurer le message de bienvenue multilingue par défaut (admins uniquement)","it":"Ripristina il messaggio di benvenuto multilingue predefinito (solo amministratori)",
+        "nl":"Het standaard meertalige welkomstbericht herstellen (alleen beheerders)","es":"Restaurar el mensaje de bienvenida multilingüe predeterminado (solo administradores)",
+        "pt":"Restaurar a mensagem de boas-vindas multilíngue padrão (somente administradores)"
+    },
+    "Show the current welcome message settings (admins only)": {
+        "ru":"Показать текущие настройки приветственного сообщения (только администраторы)","de":"Aktuelle Einstellungen der Willkommensnachricht anzeigen (nur Admins)",
+        "fr":"Afficher les paramètres actuels du message de bienvenue (admins uniquement)","it":"Mostra le impostazioni attuali del messaggio di benvenuto (solo amministratori)",
+        "nl":"De huidige instellingen van het welkomstbericht tonen (alleen beheerders)","es":"Mostrar la configuración actual del mensaje de bienvenida (solo administradores)",
+        "pt":"Mostrar as configurações atuais da mensagem de boas-vindas (somente administradores)"
+    }
+})
