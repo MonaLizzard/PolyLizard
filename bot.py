@@ -970,6 +970,7 @@ class PolyLizardBot(commands.Bot):
     async def setup_hook(self):
         global HTTP_SESSION, GOOGLE_TRANSLATOR
         self.add_view(GeckoHuntView())
+        self.add_view(CatnipCenterView())
         self.add_view(GameLobbyView("rock_paper_scissors"))
         self.add_view(GameLobbyView("tic_tac_toe"))
         timeout = aiohttp.ClientTimeout(total=25)
@@ -999,6 +1000,170 @@ intents.members = True
 
 bot = PolyLizardBot(command_prefix="!", intents=intents)
 commands_synced = False
+
+class CatnipCenterView(discord.ui.View):
+    """Persistent private navigation for the Catnip center."""
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @staticmethod
+    def state(interaction):
+        footer = interaction.message.embeds[0].footer.text if interaction.message and interaction.message.embeds else ""
+        parts = footer.split("|")
+        mode = parts[0].replace("catnip:", "") if parts and parts[0].startswith("catnip:") else "menu"
+        try:
+            page = int(parts[1]) if len(parts) > 1 else 0
+        except ValueError:
+            page = 0
+        category = parts[2] if len(parts) > 2 else ""
+        return mode, page, category
+
+    @staticmethod
+    def labels():
+        return {
+            "first_catch":"🥇 First Catch — first gecko",
+            "collector_10":"📦 Collector — 10 catches",
+            "hunter_50":"🏹 Gecko Hunter — 50 catches",
+            "master_100":"👑 Gecko Master — 100 catches",
+            "count_250":"🦎 Gecko Addict — 250 catches",
+            "count_500":"👑 Legendary Hunter — 500 catches",
+            "count_1000":"💯 Gecko Legend — 1,000 catches",
+            "collection_5":"🧩 First Collection — 5 species",
+            "collection_10":"🌿 Nature Lover — 10 species",
+            "rare_collector":"💎 Rare Collector — 5 rare species",
+            "epic_collector":"🔥 Epic Collector — 5 epic species",
+            "legendary_collector":"🌟 Legendary Collector — 3 legendary species",
+            "full_set":f"🏆 Complete Collection — all {len(GECKO_COLLECTION_TYPES)} species",
+            "perfect_collection":"🏅 Perfect Collection — every species caught 3 times",
+            "santa_caught":"🎅 Christmas Miracle — caught Santa Gecko",
+            "crazy_caught":"🤪 Unexpected Encounter — caught Crazy Gecko",
+            "lucky_discovered":"🍀 Lucky Day — caught Lucky Gecko",
+            "dragon_discovered":"🐉 Dragon Tamer — caught Dragon Gecko",
+            "ghost_discovered":"👻 Ghostbuster — caught Ghost Gecko",
+            "vampire_discovered":"🧛 Night Stalker — caught Vampire Gecko",
+            "prehistoric_discovered":"🦖 Prehistoric Hunter — caught Prehistoric Gecko",
+            "gentleman_discovered":"🎩 Distinguished Hunter — caught Gentleman Gecko",
+            "rainbow_discovered":"🌈 Rainbow Catcher — caught Rainbow Gecko",
+            "quick_catch":"⚡ Quick Catch — caught within the first minute",
+            "night_hunter":"🌙 Night Hunter — caught between 22:00 and 05:00 Moscow time",
+            "early_bird":"🌅 Early Bird — caught between 05:00 and 09:00 Moscow time",
+            "dedicated_7_days":"📅 Dedicated Hunter — 7 days in a row",
+            "veteran_30_days":"🗓️ Veteran — 30 different days",
+            "mystery_hunter":"🕵️ Mystery Hunter — 5 rare geckos",
+            "super_lucky":"🍀 Super Lucky — 5 Lucky Geckos",
+            "dragon_master":"🐲 Dragon Master — 10 Dragon Geckos",
+            "first_evolution":"🧬 First Evolution — first evolution",
+            "evolution_fan":"✨ Evolution Fan — 10 evolutions",
+            "evolution_master":"👑 Evolution Master — first Stage III",
+            "perfect_evolution":"🏆 Perfect Evolution — Stage III of 5 species",
+            "evolution_legend":"🌟 Evolution Legend — Stage III of 10 species",
+        }
+
+    @classmethod
+    def embed_for(cls, interaction, mode="menu", page=0, category=""):
+        guild_id, user_id = str(interaction.guild_id), str(interaction.user.id)
+        balance = int(activity_points_data.get("points", {}).get(guild_id, {}).get(user_id, 0))
+        embed = discord.Embed(color=0x75B85A)
+        if mode == "menu":
+            embed.title = "🪴 Catnip Center"
+            embed.description = f"**Баланс:** {balance} Catnip {catnip_plant_emojis(balance)}\n\nВыбери раздел кнопками ниже."
+        elif mode == "shop":
+            embed.title = "🛍️ Catnip Shop"
+            embed.description = (
+                f"**Баланс:** {balance} Catnip {catnip_plant_emojis(balance)}\n\n"
+                "Выбери категорию в меню ниже:\n🎀 Аксессуары · 🎨 Внешний вид · "
+                "🏠 Домики · 🧸 Игрушки · ✨ Особые предметы"
+            )
+        elif mode == "shop_category":
+            catalog = {
+                "accessories":("🎀 Аксессуары","Украшения и аксессуары для виртуальной кошки."),
+                "appearance":("🎨 Внешний вид","Цвет шерсти и её длина."),
+                "home":("🏠 Домики и лежанки","Домики, лежанки и уютные места."),
+                "toys":("🧸 Игрушки","Игрушки и предметы для взаимодействия с питомцем."),
+                "special":("✨ Особые предметы","Редкие и тематические предметы."),
+            }
+            embed.title, desc = catalog.get(category, ("🛍️ Магазин",""))
+            embed.description = desc + "\n\nКаталог и цены ещё не утверждены. Покупки пока не списывают Catnip."
+        elif mode == "collection":
+            data = games_state.get("gecko_collection", {}).get(guild_id, {}).get(user_id, {})
+            counts = data.get("geckos", {})
+            inventory = ensure_gecko_evolution_inventory(data)
+            caught = [(k,v,int(counts.get(k,0))) for k,v in GECKO_COLLECTION_TYPES.items()
+                      if int(counts.get(k,0)) > 0 or any(int(inventory[k][st]) > 0 for st in ("1","2","3"))]
+            pages = [caught[i:i+6] for i in range(0,len(caught),6)] or [[]]
+            page = min(page, len(pages)-1)
+            embed.title = "🦎 Gecko Collection"
+            embed.description = f"**Всего поймано:** {int(data.get('total',0))} · **Видов:** {len(caught)}/{len(GECKO_COLLECTION_TYPES)}"
+            if pages[page]:
+                for key, details, count in pages[page]:
+                    embed.add_field(name=f"{details['emoji']} {details['name']} · {details['rarity']}",
+                        value=(f"Поймано: **{count}**\nI · {details['name']}: **{inventory[key]['1']}**\n"
+                               f"II · {GECKO_EVOLUTION_FORMS[key][0]}: **{inventory[key]['2']}**\n"
+                               f"III · {GECKO_EVOLUTION_FORMS[key][1]}: **{inventory[key]['3']}**\n"
+                               f"Награда за поимку: +{details['reward']} Catnip"), inline=True)
+            else:
+                embed.description += "\n\nКоллекция пока пуста. Отправляйся на охоту!"
+        elif mode == "achievements":
+            data = games_state.get("gecko_collection", {}).get(guild_id, {}).get(user_id, {})
+            labels = cls.labels()
+            unlocked = [label for key,label in labels.items() if key in set(data.get("achievements", []))]
+            pages = [unlocked[i:i+10] for i in range(0,len(unlocked),10)] or [[]]
+            page = min(page,len(pages)-1)
+            embed.title = "🏆 Achievements"
+            embed.description = f"**Получено достижений:** {len(unlocked)}"
+            embed.add_field(name="Твои награды" if pages[page] else "Пока нет достижений",
+                value="\n".join(pages[page]) if pages[page] else "Лови гекконов и развивай коллекцию, чтобы получать награды.", inline=False)
+        embed.set_footer(text=f"catnip:{mode}|{page}|{category}")
+        return embed
+
+    async def show(self, interaction, mode, page=0, category=""):
+        await interaction.response.edit_message(embed=self.embed_for(interaction, mode, page, category), view=self)
+
+    @discord.ui.button(label="Магазин", emoji="🛍️", style=discord.ButtonStyle.success, custom_id="catnip:shop", row=0)
+    async def shop(self, interaction, button):
+        await self.show(interaction,"shop")
+
+    @discord.ui.button(label="Коллекция", emoji="🦎", style=discord.ButtonStyle.primary, custom_id="catnip:collection", row=0)
+    async def collection(self, interaction, button):
+        await self.show(interaction,"collection")
+
+    @discord.ui.button(label="Достижения", emoji="🏆", style=discord.ButtonStyle.primary, custom_id="catnip:achievements", row=0)
+    async def achievements(self, interaction, button):
+        await self.show(interaction,"achievements")
+
+    @discord.ui.select(
+        placeholder="Категория магазина",
+        custom_id="catnip:shop_category",
+        options=[
+            discord.SelectOption(label="Аксессуары", value="accessories", emoji="🎀"),
+            discord.SelectOption(label="Внешний вид", value="appearance", emoji="🎨"),
+            discord.SelectOption(label="Домики и лежанки", value="home", emoji="🏠"),
+            discord.SelectOption(label="Игрушки", value="toys", emoji="🧸"),
+            discord.SelectOption(label="Особые предметы", value="special", emoji="✨"),
+        ],
+        row=1,
+    )
+    async def category(self, interaction, select):
+        await self.show(interaction,"shop_category",category=select.values[0])
+
+    @discord.ui.button(label="◀", style=discord.ButtonStyle.secondary, custom_id="catnip:previous", row=2)
+    async def previous(self, interaction, button):
+        mode,page,category = self.state(interaction)
+        if mode not in ("collection","achievements"):
+            mode,page,category = "collection",0,""
+        await self.show(interaction,mode,max(0,page-1),category)
+
+    @discord.ui.button(label="▶", style=discord.ButtonStyle.secondary, custom_id="catnip:next", row=2)
+    async def next(self, interaction, button):
+        mode,page,category = self.state(interaction)
+        if mode not in ("collection","achievements"):
+            mode,page,category = "collection",0,""
+        await self.show(interaction,mode,page+1,category)
+
+    @discord.ui.button(label="Главное меню", emoji="🏠", style=discord.ButtonStyle.danger, custom_id="catnip:home", row=2)
+    async def home(self, interaction, button):
+        await self.show(interaction,"menu")
+
 
 
 class RockPaperScissorsView(discord.ui.View):
@@ -1610,6 +1775,18 @@ async def community_activities_loop():
 async def before_community_activities_loop():
     await bot.wait_until_ready()
 
+
+
+
+@bot.tree.command(name="catnip", description="Open the Catnip shop, gecko collection and achievements")
+@app_commands.guild_only()
+async def catnip_center(interaction: discord.Interaction):
+    view = CatnipCenterView()
+    await interaction.response.send_message(
+        embed=view.embed_for(interaction, "menu"),
+        view=view,
+        ephemeral=True,
+    )
 
 @bot.tree.command(
     name="daily_tasks",
