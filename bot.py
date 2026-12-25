@@ -2733,13 +2733,13 @@ async def glossary_add(
     translation = translation.strip()
     if not term or not translation or len(term) > 80 or len(translation) > 150:
         await interaction.response.send_message(
-            "⛔ Term must be 1–80 characters and its translation 1–150 characters.",
+            ui_text(interaction, "glossary_invalid_length"),
             ephemeral=True,
         )
         return
     if source_language.value == target_language.value:
         await interaction.response.send_message(
-            "⛔ Source and target languages must be different.",
+            ui_text(interaction, "glossary_same_language"),
             ephemeral=True,
         )
         return
@@ -2763,10 +2763,10 @@ async def glossary_add(
     }
     if existing:
         existing.update(new_entry)
-        answer = f"✏️ Updated glossary: **{term}** → **{translation}**."
+        answer = ui_text(interaction, "glossary_updated").format(term=term, translation=translation)
     else:
         entries.append(new_entry)
-        answer = f"✅ Added to glossary: **{term}** → **{translation}**."
+        answer = ui_text(interaction, "glossary_added").format(term=term, translation=translation)
     save_glossary()
     await interaction.response.send_message(answer, ephemeral=True)
 
@@ -2808,9 +2808,9 @@ async def glossary_remove(
     removed = before - len(glossary[guild_key])
     if removed:
         save_glossary()
-        answer = f"🗑️ Removed **{term.strip()}** from the glossary."
+        answer = ui_text(interaction, "glossary_removed").format(term=term.strip())
     else:
-        answer = f"Term **{term.strip()}** was not found for that language pair."
+        answer = ui_text(interaction, "glossary_not_found").format(term=term.strip())
     await interaction.response.send_message(answer, ephemeral=True)
 
 
@@ -2825,7 +2825,7 @@ async def glossary_list(interaction: discord.Interaction):
     entries = glossary.get(str(interaction.guild_id), [])
     if not entries:
         await interaction.response.send_message(
-            "The glossary is empty. Use /glossary_add to add a term.",
+            ui_text(interaction, "glossary_empty"),
             ephemeral=True,
         )
         return
@@ -2848,10 +2848,10 @@ async def glossary_list(interaction: discord.Interaction):
         )
 
     chunks = []
-    current = "📚 **PolyLizard — server glossary**\n"
+    current = ui_text(interaction, "glossary_title") + "\n"
     for line in lines:
         candidate = current + line + "\n"
-        if len(candidate) > 1800 and current != "📚 **PolyLizard — server glossary**\n":
+        if len(candidate) > 1800 and current != ui_text(interaction, "glossary_title") + "\n":
             chunks.append(current.rstrip())
             current = ""
         current += line + "\n"
@@ -2883,12 +2883,12 @@ async def translation_enable(
     guild_key = str(interaction.guild_id)
     enabled = set(preferences.get(guild_key, []))
     if language.value in enabled:
-        answer = f"Translation into **{language.name}** is already enabled."
+        answer = ui_text(interaction, "translation_already_enabled").format(language=language.name)
     else:
         enabled.add(language.value)
         preferences[guild_key] = sorted(enabled)
         save_preferences()
-        answer = f"✅ Translation into **{language.name}** enabled for the whole server."
+        answer = ui_text(interaction, "translation_enabled").format(language=language.name)
     await interaction.response.send_message(answer, ephemeral=True)
 
 
@@ -2912,12 +2912,12 @@ async def translation_disable(
     guild_key = str(interaction.guild_id)
     enabled = set(preferences.get(guild_key, []))
     if language.value not in enabled:
-        answer = f"Translation into **{language.name}** is already disabled."
+        answer = ui_text(interaction, "translation_already_disabled").format(language=language.name)
     else:
         enabled.remove(language.value)
         preferences[guild_key] = sorted(enabled)
         save_preferences()
-        answer = f"⛔ Translation into **{language.name}** disabled for the whole server."
+        answer = ui_text(interaction, "translation_disabled").format(language=language.name)
     await interaction.response.send_message(answer, ephemeral=True)
 
 
@@ -2934,11 +2934,11 @@ async def translation_languages(interaction: discord.Interaction):
         if code in SUPPORTED_CODES
     ]
     if not enabled:
-        answer = "No translation languages are enabled. Use /translation_enable."
+        answer = ui_text(interaction, "translation_none_enabled")
     else:
         flags = " ".join(LANGUAGE_FLAGS[code] for code in sorted(enabled))
         names = ", ".join(LANGUAGE_NAMES[code] for code in sorted(enabled))
-        answer = f"🌐 **Enabled for this server:** {flags}\n{names}"
+        answer = ui_text(interaction, "translation_languages_title").format(flags=flags, names=names)
     await interaction.response.send_message(answer, ephemeral=True)
 
 
@@ -2957,12 +2957,12 @@ async def translation_channel_enable(
     channels = set(enabled_channels.get(guild_key, []))
     channel_id = str(channel.id)
     if channel_id in channels:
-        answer = f"Translations are already enabled in {channel.mention}."
+        answer = ui_text(interaction, "channel_translation_already_enabled").format(channel=channel.mention)
     else:
         channels.add(channel_id)
         enabled_channels[guild_key] = sorted(channels)
         save_enabled_channels()
-        answer = f"✅ Translations enabled in {channel.mention}."
+        answer = ui_text(interaction, "channel_translation_enabled").format(channel=channel.mention)
     await interaction.response.send_message(answer, ephemeral=True)
 
 
@@ -2981,12 +2981,12 @@ async def translation_channel_disable(
     channels = set(enabled_channels.get(guild_key, []))
     channel_id = str(channel.id)
     if channel_id not in channels:
-        answer = f"Translations are already disabled in {channel.mention}."
+        answer = ui_text(interaction, "channel_translation_already_disabled").format(channel=channel.mention)
     else:
         channels.remove(channel_id)
         enabled_channels[guild_key] = sorted(channels)
         save_enabled_channels()
-        answer = f"⛔ Translations disabled in {channel.mention}."
+        answer = ui_text(interaction, "channel_translation_disabled").format(channel=channel.mention)
     await interaction.response.send_message(answer, ephemeral=True)
 
 
@@ -3000,10 +3000,10 @@ async def translation_channel_disable(
 async def translation_channels(interaction: discord.Interaction):
     channels = enabled_channels.get(str(interaction.guild_id), [])
     if not channels:
-        answer = "No translation channels are enabled. Use /translation_channel_enable."
+        answer = ui_text(interaction, "translation_channels_none")
     else:
         mentions = [f"<#{channel_id}>" for channel_id in channels]
-        answer = "🌐 **Translation is enabled in:**\n" + "\n".join(mentions)
+        answer = ui_text(interaction, "translation_channels_title") + "\n" + "\n".join(mentions)
     await interaction.response.send_message(
         answer,
         ephemeral=True,
