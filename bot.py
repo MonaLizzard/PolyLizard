@@ -2543,7 +2543,7 @@ async def rock_paper_scissors(interaction: discord.Interaction, opponent: discor
         return
     if opponent.bot or opponent.id == interaction.user.id:
         await interaction.response.send_message(
-            "Choose another human member as your opponent.", ephemeral=True
+            ui_text(interaction, "game_choose_human"), ephemeral=True
         )
         return
 
@@ -2574,14 +2574,14 @@ async def gecko_hunt_start(interaction: discord.Interaction):
     except discord.HTTPException:
         log.exception("Could not verify bot owner for /gecko_hunt_start")
         await interaction.response.send_message(
-            "⛔ Could not verify the bot owner. Please try again later.",
+            ui_text(interaction, "owner_check_failed"),
             ephemeral=True,
         )
         return
 
     if interaction.user.id != owner_id:
         await interaction.response.send_message(
-            "⛔ This command is available only to the bot owner.",
+            ui_text(interaction, "owner_only"),
             ephemeral=True,
         )
         return
