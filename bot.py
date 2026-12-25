@@ -1649,7 +1649,7 @@ async def translation_cache_clear(interaction: discord.Interaction):
         save_translation_cache()
     log.info("TRANSLATION CACHE CLEARED by administrator: %s entries", removed)
     await interaction.response.send_message(
-        f"🧹 Translation cache cleared. Removed entries: {removed}. Server settings were not changed.",
+        ui_text(interaction, "translation_cache_cleared").format(count=removed),
         ephemeral=True,
     )
 
@@ -2109,14 +2109,12 @@ async def community_status(interaction: discord.Interaction):
     settings = community_settings.get(str(interaction.guild_id), {})
     if settings.get("enabled"):
         channel_id = settings.get("channel_id")
-        channel_text = f"<#{channel_id}>" if channel_id else "канал не выбран"
+        channel_text = f"<#{channel_id}>" if channel_id else ui_text(interaction, "channel_not_selected")
         answer = (
-            "🌅 **Утреннее приветствие: включено**\n"
-            f"Канал: {channel_text}\n"
-            "Расписание: ежедневно в 09:00 МСК."
+            ui_text(interaction, "morning_status_enabled").format(channel=channel_text)
         )
     else:
-        answer = "Утреннее приветствие отключено. Используйте /community_enable."
+        answer = ui_text(interaction, "morning_status_disabled")
     await interaction.response.send_message(
         answer,
         ephemeral=True,
@@ -2234,10 +2232,10 @@ async def bot_servers(interaction: discord.Interaction):
     lines = [
         f"**{index}. {discord.utils.escape_markdown(guild.name)}**"
         f"\nID: `{guild.id}`"
-        f"\nУчастников: {guild.member_count if guild.member_count is not None else 'неизвестно'}"
+        f"\n{ui_text(interaction, 'server_member_count')}: {guild.member_count if guild.member_count is not None else ui_text(interaction, 'unknown_value')}"
         for index, guild in enumerate(guilds, start=1)
     ]
-    header = f"🌐 **PolyLizard — список серверов**\nВсего серверов: **{len(guilds)}**\n\n"
+    header = ui_text(interaction, "server_list_header").format(count=len(guilds)) + "\n\n"
 
     chunks = []
     current = header
