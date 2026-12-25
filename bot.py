@@ -2071,7 +2071,7 @@ async def activity_top(interaction: discord.Interaction):
     leaderboard.sort(key=lambda item: (-item[1], item[0]))
     if not leaderboard:
         await interaction.response.send_message(
-            "🏆 The Catnip leaderboard is empty. Share photos, videos, or YouTube/Facebook links to earn Catnip!",
+            ui_text(interaction, "catnip_top_empty"),
             ephemeral=True,
         )
         return
@@ -2084,7 +2084,7 @@ async def activity_top(interaction: discord.Interaction):
         )
 
     await interaction.response.send_message(
-        "🏆 **Catnip Leaderboard — Top 10**\n\n"
+        f"{ui_text(interaction, 'catnip_top_title')}\n\n"
         + "\n".join(lines),
         ephemeral=False,
         allowed_mentions=discord.AllowedMentions.none(),
