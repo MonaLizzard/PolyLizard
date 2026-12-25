@@ -667,3 +667,10 @@ COMMAND_DESCRIPTIONS = {
 def translate_command_description(message: str, locale) -> str | None:
     language = get_user_language(type("LocaleContext", (), {"locale": locale})())
     return COMMAND_DESCRIPTIONS.get(message, {}).get(language)
+
+
+UI_TEXT.update({
+    "rock":{"en":"Rock","ru":"Камень","de":"Stein","fr":"Pierre","it":"Sasso","nl":"Steen","es":"Piedra","pt":"Pedra"},
+    "paper":{"en":"Paper","ru":"Бумага","de":"Papier","fr":"Feuille","it":"Carta","nl":"Papier","es":"Papel","pt":"Papel"},
+    "scissors":{"en":"Scissors","ru":"Ножницы","de":"Schere","fr":"Ciseaux","it":"Forbici","nl":"Schaar","es":"Tijeras","pt":"Tesoura"}
+})
