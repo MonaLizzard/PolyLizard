@@ -1115,6 +1115,13 @@ class RockPaperScissorsView(discord.ui.View):
     def __init__(self, challenger_id: int, opponent_id: int, locale_interaction=None):
         super().__init__(timeout=180)
         self.locale_interaction = locale_interaction
+        if locale_interaction is not None:
+            labels_by_emoji = {"🪨": "rock", "📄": "paper", "✂️": "scissors"}
+            for child in self.children:
+                if isinstance(child, discord.ui.Button):
+                    key = labels_by_emoji.get(str(child.emoji))
+                    if key:
+                        child.label = ui_text(locale_interaction, key)
         self.player_ids = {challenger_id, opponent_id}
         self.choices = {}
         self.message = None
