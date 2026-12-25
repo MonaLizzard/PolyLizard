@@ -665,7 +665,12 @@ COMMAND_DESCRIPTIONS = {
 
 
 def translate_command_description(message: str, locale) -> str | None:
-    language = get_user_language(type("LocaleContext", (), {"locale": locale})())
+    value = getattr(locale, "value", locale)
+    if not value:
+        return None
+    language = re.split(r"[-_]", str(value).lower(), maxsplit=1)[0]
+    if language not in SUPPORTED_UI_LANGUAGES:
+        return None
     return COMMAND_DESCRIPTIONS.get(message, {}).get(language)
 
 
@@ -765,7 +770,7 @@ COMMAND_DESCRIPTIONS.update({
     "Show enabled translation languages for this server (admins only)": {
         "ru":"Показать включённые языки перевода на сервере (только администраторы)","de":"Aktivierte Übersetzungssprachen für diesen Server anzeigen (nur Admins)",
         "fr":"Afficher les langues de traduction activées sur ce serveur (admins uniquement)","it":"Mostra le lingue di traduzione abilitate per questo server (solo amministratori)",
-        "nl":"Ingeschakelde vert talen voor deze server tonen (alleen beheerders)","es":"Mostrar los idiomas de traducción activados en este servidor (solo administradores)",
+        "nl":"Ingeschakelde vertaaltalen voor deze server tonen (alleen beheerders)","es":"Mostrar los idiomas de traducción activados en este servidor (solo administradores)",
         "pt":"Mostrar os idiomas de tradução ativados neste servidor (somente administradores)"
     },
     "Enable translations in a server channel (admins only)": {
